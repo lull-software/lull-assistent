@@ -131,7 +131,7 @@ With `"tools": { "t3": true }`, or the T3 Code switch in the app's settings, Cla
 - `t3_projects`, `t3_threads` and `t3_thread` read your projects, their threads and a thread's latest messages. They run without asking.
 - `t3_start_thread` gives a coding agent a new task in a project, and `t3_send_message` adds to a thread. Both ask you first, with the project or thread name and the whole message.
 
-Say "Hey Lull, have an agent in my app project add a dark mode" and Lull asks "Start a T3 Code thread in app" before anything starts. T3 Code has to be installed and running. Lull reads the project list from T3 Code's database, read-only, because `t3` has no command for it.
+Say "Hey Lull, have an agent in my app project add a dark mode" and Lull asks "Start a T3 Code thread in app" before anything starts. T3 Code has to be installed and running. Lull reads the project list from T3 Code's database, read-only, because `t3` has no command for it. `lull-assistent doctor` checks both.
 
 ## Privacy
 

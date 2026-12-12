@@ -397,6 +397,16 @@ async function doctorCommand() {
 		if (found) ok(`MCP server ${name} (${found})`);
 		else fix(`MCP server ${name}: "${server.command}" is not on PATH. Fix tools.servers.${name}.`);
 	}
+	if (config.tools.t3) {
+		const { readProjects } = await import('./engine/t3.ts');
+		const t3 = onPath('t3');
+		if (!t3) fix('tools.t3 is on, but t3 is not on PATH. Install T3 Code or turn it off.');
+		else
+			await readProjects().then(
+				(list) => ok(`T3 Code (${t3}), ${list.length} projects`),
+				(e: Error) => fix(`Could not read the T3 Code projects: ${e.message}`)
+			);
+	}
 	if (onPath('notify-send')) ok('Notifications (notify-send)');
 	else out('      notify-send missing: answers only show in the app and the bar');
 	try {
