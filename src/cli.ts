@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import { connect, DaemonError, type Client } from './client.ts';
 import type { Config } from './core/config.ts';
 import type { ServerEvent, Status } from './core/protocol.ts';
+import { enabledServers } from './core/tools.ts';
 import type { RouteId, TurnRecord } from './core/types.ts';
 import { readConfig } from './engine/config-file.ts';
 import { installModel, isInstalled, MODELS, type ModelId } from './engine/models.ts';
@@ -390,6 +391,11 @@ async function doctorCommand() {
 		if (other === config.provider) continue;
 		const c = config.providers[other].command;
 		out(`      ${other}: ${onPath(c) ? 'installed' : 'not installed'}`);
+	}
+	for (const [name, server] of enabledServers(config.tools.servers)) {
+		const found = onPath(server.command);
+		if (found) ok(`MCP server ${name} (${found})`);
+		else fix(`MCP server ${name}: "${server.command}" is not on PATH. Fix tools.servers.${name}.`);
 	}
 	if (onPath('notify-send')) ok('Notifications (notify-send)');
 	else out('      notify-send missing: answers only show in the app and the bar');
