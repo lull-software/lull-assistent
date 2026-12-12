@@ -66,7 +66,6 @@ export interface Daemon {
 	status(): Status;
 	dispatch(event: 'mute' | 'unmute' | 'toggle' | 'cancel'): Status;
 	say(text: string, route: RouteId): string | null;
-	/** Asks the user before a tool changes something, and resolves with the answer. */
 	ask(title: string, detail: string): Promise<{ allow: boolean; reason: string }>;
 	answer(allow: boolean): Status;
 	history(limit?: number): TurnRecord[];

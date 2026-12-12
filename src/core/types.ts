@@ -51,9 +51,7 @@ export interface Turn {
 /** A tool call that changes something, waiting for the user's yes. The turn waits with it. */
 export interface Question {
 	id: string;
-	/** What would happen, in one line. */
 	title: string;
-	/** What the user should read before saying yes, such as the message for an agent. */
 	detail: string;
 	askedAt: number;
 }

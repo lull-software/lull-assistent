@@ -98,7 +98,6 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: Logic.glyph(root.mode)
-    // Words are being taken down for a provider, a question waits, or something needs fixing.
     active: root.mode === "capturing" || root.mode === "asking" || root.mode === "problem"
     dimmed: root.mode === "off"
     tooltipText: root.tooltip

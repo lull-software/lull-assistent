@@ -50,7 +50,6 @@ export interface Status {
 	draft: { route: RouteId; text: string } | null;
 	/** The turn in progress, or else the last one. */
 	turn: Turn | null;
-	/** A tool call that waits for the user's yes or no. */
 	question: Question | null;
 	problems: Problem[];
 	engines: { listen: string; request: string | null; gate: string | null };
@@ -76,7 +75,6 @@ export interface Methods {
 	reload: { params: void; result: ConfigInfo };
 	/** Asks the user before a tool changes something. Answers once the user did, or after a minute. */
 	ask: { params: { title: string; detail: string }; result: { allow: boolean; reason: string } };
-	/** Answers the question that waits. */
 	answer: { params: { allow: boolean }; result: Status };
 }
 

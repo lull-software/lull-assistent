@@ -35,7 +35,6 @@ function knownProvider(id) {
   return Object.prototype.hasOwnProperty.call(PROVIDERS, id) ? id : "claude";
 }
 
-/** Text that keeps its line breaks: at most maxLines lines and max characters. */
 function clipLines(text, max, maxLines) {
   if (typeof text !== "string") return "";
   var lines = text.split("\n").map(function (l) { return l.replace(/\s+/g, " ").trim(); });
@@ -118,7 +117,6 @@ function parse(line) {
   return null;
 }
 
-/** What the widget shows: off, asking, muted, listening, problem, capturing, thinking or followup. */
 function modeOf(connected, status) {
   if (!connected || !status) return "off";
   // A question waits for an answer even while muted: the card has the buttons.
@@ -142,7 +140,6 @@ function request(id, method) {
   return JSON.stringify({ id: id, method: method }) + "\n";
 }
 
-/** The answer to a question: true or false, nothing else. */
 function answerRequest(id, allow) {
   return JSON.stringify({ id: id, method: "answer", params: { allow: allow === true } }) + "\n";
 }

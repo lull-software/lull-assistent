@@ -30,7 +30,6 @@ export function sampleTurn(id, minutesAgo, fields, now = Date.now()) {
 
 const NOTES = '/home/you/Documents/Lull/Ideas';
 
-/** Made-up MCP servers for the Tools settings. */
 export const SAMPLE_SERVERS = {
 	mail: {
 		command: 'uv',

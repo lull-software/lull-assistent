@@ -83,9 +83,7 @@ export type Event =
 	| { type: 'replyDelta'; turnId: string; text: string }
 	| { type: 'replyDone'; turnId: string; text: string; sessionId: string | null }
 	| { type: 'replyFailed'; turnId: string; error: TurnError }
-	/** The provider wants to use a tool that changes something. */
 	| { type: 'ask'; id: string; title: string; detail: string }
-	/** The user answered the question in the app, the bar or the CLI. */
 	| { type: 'answer'; allow: boolean }
 	| { type: 'cancel' };
 
@@ -101,9 +99,7 @@ export type Effect =
 	| { type: 'finished'; turn: Turn }
 	/** The daemon may drop the audio of these utterances. */
 	| { type: 'release'; utteranceIds: number[] }
-	/** Tell the user a question waits for them. */
 	| { type: 'asked'; question: Question }
-	/** Give the provider the answer. `reason` says why a no was a no. */
 	| { type: 'answered'; id: string; allow: boolean; reason: string };
 
 export interface Ctx {

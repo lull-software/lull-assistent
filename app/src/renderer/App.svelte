@@ -20,7 +20,6 @@
 	const orb = $derived.by((): OrbState => {
 		if (!online || !status) return 'offline';
 		if (status.muted) return 'muted';
-		// Lull listens for yes or no without the name, as after an answer.
 		if (question) return 'followup';
 		if (status.phase === 'listening') return status.speaking ? 'speaking' : 'listening';
 		return status.phase;

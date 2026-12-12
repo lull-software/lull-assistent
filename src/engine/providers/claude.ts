@@ -29,11 +29,9 @@ export interface ClaudeOptions {
 /** MCP servers for Claude, written to a file only the user can read: their env may hold keys. */
 export interface ClaudeMcp {
 	file: string;
-	/** MCP tools that run without asking. */
 	allowed: string[];
 }
 
-/** The MCP config Claude Code reads with --mcp-config: Lull's own server, then the user's. */
 export function mcpConfig(servers: Record<string, McpServer>, socket: string) {
 	const cli = fileURLToPath(new URL('../../cli.ts', import.meta.url));
 	const mcpServers: Record<
@@ -52,7 +50,6 @@ export function mcpConfig(servers: Record<string, McpServer>, socket: string) {
 	return { mcpServers };
 }
 
-/** Writes the MCP config next to the socket, or returns null when no server is on. */
 export function writeMcpConfig(servers: Record<string, McpServer>): ClaudeMcp | null {
 	if (!enabledServers(servers).length) return null;
 	const file = path.join(path.dirname(paths.socket), 'claude-mcp.json');

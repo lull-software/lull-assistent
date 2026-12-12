@@ -19,7 +19,6 @@ export interface McpServer {
 	command: string;
 	args: string[];
 	env: Record<string, string>;
-	/** False keeps the server in the list without giving it to Claude. */
 	enabled: boolean;
 	/** Tools that run without asking, such as tools that only read. Every other tool asks first. */
 	allow: string[];
@@ -57,7 +56,6 @@ export interface Config {
 	/** A PipeWire source name, or null for the default microphone. */
 	microphone: string | null;
 	startMuted: boolean;
-	/** What Claude may use besides its built-in tools. */
 	tools: {
 		/** MCP servers by name, in Claude Code's format plus `enabled` and `allow`. */
 		servers: Record<string, McpServer>;

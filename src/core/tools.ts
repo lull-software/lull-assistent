@@ -5,7 +5,6 @@ import { clip } from './messages.ts';
 // permission prompt: a call to a tool that is not allowed outright goes to the user first.
 
 export const LULL_SERVER = 'lull';
-/** The tool Claude Code calls to ask whether another tool may run. */
 export const APPROVE_TOOL = `mcp__${LULL_SERVER}__approve`;
 
 export function enabledServers(servers: Record<string, McpServer>): [string, McpServer][] {
@@ -16,7 +15,6 @@ export function allowedTools(servers: Record<string, McpServer>): string[] {
 	return enabledServers(servers).flatMap(([name, s]) => s.allow.map((t) => `mcp__${name}__${t}`));
 }
 
-/** What the user reads before a tool runs: what would happen, and the input it would get. */
 export function describeTool(
 	name: string,
 	input: Record<string, unknown>
