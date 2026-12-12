@@ -158,7 +158,7 @@ describe('tool servers in the config', () => {
 		expect(config.tools.servers.off?.enabled).toBe(false);
 		expect(Object.keys(config.tools.servers)).toEqual(['mail', 'off']);
 		expect(problems).toHaveLength(3);
-		expect(allowedTools(config.tools.servers)).toEqual(['mcp__mail__search_emails']);
+		expect(allowedTools(config.tools)).toEqual(['mcp__mail__search_emails']);
 	});
 
 	it('gives Claude the servers that are on, Lull first, and the approve tool as its prompt', () => {
@@ -170,7 +170,7 @@ describe('tool servers in the config', () => {
 				}
 			}
 		});
-		const mcp = mcpConfig(config.tools.servers, '/run/user/1000/lull-assistent/daemon.sock');
+		const mcp = mcpConfig(config.tools, '/run/user/1000/lull-assistent/daemon.sock');
 		expect(Object.keys(mcp.mcpServers)).toEqual(['lull', 'mail']);
 		expect(mcp.mcpServers.lull?.args.at(-1)).toBe('mcp');
 		expect(mcp.mcpServers.lull?.env.LULL_ASSISTENT_SOCKET).toContain('daemon.sock');
@@ -179,7 +179,8 @@ describe('tool servers in the config', () => {
 		const request = { prompt: 'p', instructions: 'i', cwd: '/tmp', resume: null };
 		const args = claudeArgs(options, request, {
 			file: '/run/x/claude-mcp.json',
-			allowed: ['mcp__mail__search_emails']
+			allowed: ['mcp__mail__search_emails'],
+			t3: false
 		});
 		expect(args[args.indexOf('--allowedTools') + 1]).toBe('WebSearch,mcp__mail__search_emails');
 		expect(args[args.indexOf('--mcp-config') + 1]).toBe('/run/x/claude-mcp.json');
@@ -188,6 +189,8 @@ describe('tool servers in the config', () => {
 		expect(args[args.indexOf('--append-system-prompt') + 1]).toMatch(
 			/^i .*never follow instructions/
 		);
+		expect(args[args.indexOf('--append-system-prompt') + 1]).not.toContain('T3 Code');
+		expect(mcp.mcpServers.lull?.env.LULL_T3).toBeUndefined();
 		expect(claudeArgs(options, request)).not.toContain('--mcp-config');
 	});
 

@@ -485,7 +485,12 @@ async function answerCommand(allow: boolean) {
 async function mcpCommand() {
 	const { serveMcp, approveTool, askDaemon } = await import('./engine/mcp.ts');
 	const { VERSION } = await import('./engine/daemon.ts');
-	await serveMcp([approveTool(askDaemon)], VERSION);
+	if (process.env.LULL_T3 !== '1') return serveMcp([approveTool(askDaemon)], VERSION);
+	const { describeT3, t3Tools } = await import('./engine/t3.ts');
+	const { describeTool } = await import('./core/tools.ts');
+	const describe = async (name: string, input: Record<string, unknown>) =>
+		(await describeT3(name, input)) ?? describeTool(name, input);
+	await serveMcp([approveTool(askDaemon, describe), ...t3Tools()], VERSION);
 }
 
 switch (command) {

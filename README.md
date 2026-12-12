@@ -96,6 +96,7 @@ Settings live in `~/.config/lull-assistent/config.json`. The file holds only wha
 | `sounds`, `notifications` | `true`                         | Chimes and desktop notifications                                                  |
 | `microphone`              | `null`                         | A PipeWire source name, or the default microphone                                 |
 | `tools.servers`           | `{}`                           | MCP servers Claude may use. See [Tools](#tools)                                   |
+| `tools.t3`                | `false`                        | Lets Claude see and start T3 Code threads. See [T3 Code](#t3-code)                |
 
 Whisper on the GPU needs `whisper-server` from [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on your PATH, built with Vulkan or ROCm. `lull-assistent setup` then downloads the model.
 
@@ -123,13 +124,22 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 - `"enabled": false` keeps a server in the list without giving it to Claude. The app's settings turn servers on and off.
 - Only Claude can use tools so far. Lull starts its own small MCP server, `lull-assistent mcp`, for the questions.
 
+### T3 Code
+
+With `"tools": { "t3": true }`, or the T3 Code switch in the app's settings, Claude can work with [T3 Code](https://github.com/pingdotgg/t3code) through the `t3` command:
+
+- `t3_projects`, `t3_threads` and `t3_thread` read your projects, their threads and a thread's latest messages. They run without asking.
+- `t3_start_thread` gives a coding agent a new task in a project, and `t3_send_message` adds to a thread. Both ask you first, with the project or thread name and the whole message.
+
+Say "Hey Lull, have an agent in my app project add a dark mode" and Lull asks "Start a T3 Code thread in app" before anything starts. T3 Code has to be installed and running. Lull reads the project list from T3 Code's database, read-only, because `t3` has no command for it.
+
 ## Privacy
 
 - Audio never touches the disk. It stays in memory until the gate has decided, and is dropped right after.
 - Background speech is never logged, saved or sent anywhere. Only requests are kept, in `~/.local/state/lull-assistent/history.jsonl`, readable by you only.
 - A request goes to the provider you chose, under that provider's terms. Lull adds no server of its own.
 - Claude runs with `--restricted`, web search and web fetch, and the MCP servers you turned on. A tool that is not in `allow` waits for your yes. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
-- What a tool returns, such as an email, goes to Claude as part of the request.
+- What a tool returns, such as an email or a T3 Code thread, goes to Claude as part of the request.
 
 ## What it talks to
 

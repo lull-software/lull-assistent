@@ -15,10 +15,9 @@ export interface Tool {
 	call(args: Record<string, unknown>): Promise<string>;
 }
 
-type Ask = (question: {
-	title: string;
-	detail: string;
-}) => Promise<{ allow: boolean; reason: string }>;
+type Question = { title: string; detail: string };
+type Ask = (question: Question) => Promise<{ allow: boolean; reason: string }>;
+type Describe = (name: string, input: Record<string, unknown>) => Promise<Question>;
 
 export const askDaemon: Ask = async (question) => {
 	const client = await connect();
@@ -30,7 +29,10 @@ export const askDaemon: Ask = async (question) => {
 };
 
 /** Claude Code's permission prompt: its answer must be JSON that allows or denies the call. */
-export function approveTool(ask: Ask): Tool {
+export function approveTool(
+	ask: Ask,
+	describe: Describe = async (name, input) => describeTool(name, input)
+): Tool {
 	return {
 		name: 'approve',
 		description: 'Asks the user whether a tool call may run.',
@@ -47,7 +49,7 @@ export function approveTool(ask: Ask): Tool {
 			const input = obj(args.input) ?? {};
 			let answer: { allow: boolean; reason: string };
 			try {
-				answer = await ask(describeTool(str(args.tool_name) ?? 'a tool', input));
+				answer = await ask(await describe(str(args.tool_name) ?? 'a tool', input));
 			} catch (e) {
 				answer = { allow: false, reason: `Lull could not ask the user: ${(e as Error).message}` };
 			}

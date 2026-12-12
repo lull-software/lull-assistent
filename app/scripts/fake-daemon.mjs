@@ -147,7 +147,10 @@ export async function startFakeDaemon(socketPath, { history = [], status = sampl
 
 	let current = structuredClone(status);
 	let turns = structuredClone(history);
-	let config = structuredClone({ ...DEFAULT_CONFIG, tools: { servers: SAMPLE_SERVERS } });
+	let config = structuredClone({
+		...DEFAULT_CONFIG,
+		tools: { servers: SAMPLE_SERVERS, t3: true }
+	});
 	const failures = new Map();
 	const subscribers = new Set();
 	const sockets = new Set();
