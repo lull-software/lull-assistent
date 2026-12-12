@@ -41,7 +41,6 @@ Rules:
 - "complete" is true when the utterance already holds the request or the idea itself, and false when it is only an opener ("hey Lull", "I got an idea").
 - The transcript can contain recognition errors. "Lull" often comes out as "Lol", "Lo", "Low", "Law", "Halo" or "Hello". An utterance that opens with such a word and then asks a question or gives a task is for the assistant.`;
 
-/** The system prompt, with the names the user gave the assistant besides Lull. */
 export function modelSystem(names: string[]): string {
 	const other = names.filter((n) => normalize(n) !== 'lull').map((n) => `"${n}"`);
 	const also = other.length

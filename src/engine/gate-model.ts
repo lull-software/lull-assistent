@@ -10,7 +10,6 @@ export interface GateModel {
 	warm(): Promise<void>;
 }
 
-/** names: what the user calls the assistant, as spokenNames gives them. */
 export function createGateModel(gate: Config['gate'], names: string[] = []): GateModel | null {
 	const { model } = gate;
 	if (!model) return null;

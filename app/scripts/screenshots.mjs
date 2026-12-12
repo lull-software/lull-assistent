@@ -220,7 +220,6 @@ try {
 
 	await page.getByRole('button', { name: 'Keep it' }).click();
 
-	// A name of your own. The hints use it from then on.
 	const name = page.getByLabel('Name to call it');
 	await name.fill('lull, mister AI');
 	await name.blur();

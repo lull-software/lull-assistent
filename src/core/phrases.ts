@@ -68,10 +68,6 @@ const SHORT_FORMS: Record<string, string> = {
 	dr: 'doctor'
 };
 
-/**
- * Words as they are compared with a name. A drawn-out word counts as the word ("heyyy" is hey), a
- * short form as the spoken word, and letters said one by one ("A. I.") as one word.
- */
 export function nameWords(text: string): string[] {
 	const out: string[] = [];
 	let spelling = false;
@@ -95,7 +91,6 @@ export interface WakeWords {
 	near: string[];
 	/** The shape of a misheard "Lull" right after a greeting ("hey Lowe"). Only makes the model look. */
 	fuzzy: RegExp | null;
-	/** The most words in a name or spelling. */
 	longest: number;
 }
 
@@ -121,7 +116,6 @@ export function wakeWords(configured: string[]): WakeWords {
 	return { strong, weak, near, fuzzy, longest };
 }
 
-/** The names as the user typed them, without a greeting in front ("hey mister AI" is "mister AI"). */
 export function spokenNames(configured: string[]): string[] {
 	const seen = new Set<string>();
 	const out: string[] = [];
@@ -136,7 +130,6 @@ export function spokenNames(configured: string[]): string[] {
 	return out;
 }
 
-/** The name the apps show in texts like Say "Hey Lull". The first one the user added, else Lull. */
 export function displayName(configured: string[]): string {
 	return spokenNames(configured).find((n) => n !== 'Lull') ?? 'Lull';
 }
@@ -146,7 +139,6 @@ export interface WakeHit {
 	rest: string[];
 }
 
-/** A name as the first words, or right after a greeting ("hey Lull, ..."). */
 export function findWake(text: string, wake: WakeWords): WakeHit | null {
 	const w = nameWords(text);
 	for (let i = 0; i < Math.min(w.length, 3); i++) {
@@ -179,7 +171,6 @@ function soundsApart(a: string, b: string): number {
 	return prev[b.length]!;
 }
 
-/** A spelling close enough to a name that the local model should look. */
 function nearName(spelling: string, name: string): boolean {
 	const allowed = name.length >= 10 ? 2 : 1;
 	return (
@@ -239,7 +230,6 @@ const HINTS = new Set([
 	'assistent'
 ]);
 
-/** A hint word anywhere, or something that sounds like a name near the start. */
 export function hasHint(text: string, wake: WakeWords): boolean {
 	const w = words(text);
 	if (w.some((x) => HINTS.has(x))) return true;

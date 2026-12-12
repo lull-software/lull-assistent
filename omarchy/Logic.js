@@ -80,12 +80,10 @@ function readQuestion(raw) {
   return { title: clip(raw.title, 160), detail: clipLines(raw.detail, 400, 8) };
 }
 
-/** The name the user gave the assistant: one line of at most 40 characters, else "Lull". */
 function readName(raw) {
   return clip(raw, 40) || "Lull";
 }
 
-/** A hint with the assistant's name in place of %1. */
 function withName(text, name) {
   return String(text).split("%1").join(name || "Lull");
 }
