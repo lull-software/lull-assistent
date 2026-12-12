@@ -59,6 +59,7 @@ export interface Config {
 	tools: {
 		/** MCP servers by name, in Claude Code's format plus `enabled` and `allow`. */
 		servers: Record<string, McpServer>;
+		t3: boolean;
 	};
 }
 
@@ -91,7 +92,7 @@ export const DEFAULT_CONFIG: Config = {
 	notifications: true,
 	microphone: null,
 	startMuted: false,
-	tools: { servers: {} }
+	tools: { servers: {}, t3: false }
 };
 
 export function machineSettings(config: Config): MachineSettings {

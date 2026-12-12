@@ -1,4 +1,4 @@
-import type { McpServer } from './config.ts';
+import type { Config, McpServer } from './config.ts';
 import { clip } from './messages.ts';
 
 // Tools Claude may use while it answers. Lull's own MCP server, "lull", is Claude Code's
@@ -11,8 +11,20 @@ export function enabledServers(servers: Record<string, McpServer>): [string, Mcp
 	return Object.entries(servers).filter(([, s]) => s.enabled);
 }
 
-export function allowedTools(servers: Record<string, McpServer>): string[] {
-	return enabledServers(servers).flatMap(([name, s]) => s.allow.map((t) => `mcp__${name}__${t}`));
+/** Lull's T3 Code tools that only read. The others ask first. */
+export const T3_READ_TOOLS = ['t3_projects', 't3_threads', 't3_thread'];
+
+/** True when Claude gets any MCP tool, so Lull's own server has to start. */
+export function hasTools(tools: Config['tools']): boolean {
+	return tools.t3 || enabledServers(tools.servers).length > 0;
+}
+
+export function allowedTools(tools: Config['tools']): string[] {
+	const mine = tools.t3 ? T3_READ_TOOLS.map((t) => `mcp__${LULL_SERVER}__${t}`) : [];
+	const theirs = enabledServers(tools.servers).flatMap(([name, s]) =>
+		s.allow.map((t) => `mcp__${name}__${t}`)
+	);
+	return [...mine, ...theirs];
 }
 
 export function describeTool(

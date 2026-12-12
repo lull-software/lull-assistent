@@ -1,0 +1,225 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { parseConfig } from '../src/core/config.ts';
+import { T3_READ_TOOLS, allowedTools, hasTools } from '../src/core/tools.ts';
+import { approveTool } from '../src/engine/mcp.ts';
+import { claudeArgs, mcpConfig } from '../src/engine/providers/claude.ts';
+import {
+	describeT3,
+	findProject,
+	runT3,
+	t3Tools,
+	type Project,
+	type RunT3
+} from '../src/engine/t3.ts';
+
+const PROJECTS: Project[] = [
+	{ id: '11111111-1111-4111-8111-111111111111', title: 'App', folder: '/home/you/code/app' },
+	{ id: '22222222-2222-4222-8222-222222222222', title: 'Site', folder: '/home/you/code/app/site' }
+];
+const THREAD = '33333333-3333-4333-8333-333333333333';
+
+function fakeT3(outputs: Record<string, unknown> = {}) {
+	const calls: { args: string[]; stdin: string | undefined }[] = [];
+	const run: RunT3 = async (args, stdin) => {
+		calls.push({ args, stdin });
+		const out = outputs[args.slice(0, 2).join(' ')];
+		if (out instanceof Error) throw out;
+		return JSON.stringify(out ?? {});
+	};
+	return { run, calls };
+}
+
+const tools = (run: RunT3, projects = async () => PROJECTS) =>
+	Object.fromEntries(t3Tools(run, projects).map((t) => [t.name, t]));
+
+describe('T3 Code tools', () => {
+	it('finds a project by id, folder or a folder inside it, and nothing else', () => {
+		expect(findProject(PROJECTS, PROJECTS[0]!.id)?.title).toBe('App');
+		expect(findProject(PROJECTS, '/home/you/code/app/')?.title).toBe('App');
+		expect(findProject(PROJECTS, '/home/you/code/app/src')?.title).toBe('App');
+		expect(findProject(PROJECTS, '/home/you/code/app/site/pages')?.title).toBe('Site');
+		expect(findProject(PROJECTS, '/home/you/code/apples')).toBeUndefined();
+		expect(findProject(PROJECTS, '--help')).toBeUndefined();
+		expect(findProject(PROJECTS, 7)).toBeUndefined();
+	});
+
+	it('lists projects, and says so when T3 Code cannot be read', async () => {
+		const { run } = fakeT3();
+		expect(await tools(run).t3_projects!.call({})).toBe(
+			'2 projects:\nApp: /home/you/code/app\nSite: /home/you/code/app/site'
+		);
+		expect(await tools(run, async () => []).t3_projects!.call({})).toBe('0 projects:');
+		const broken = tools(run, async () => Promise.reject(new Error('no such table')));
+		await expect(broken.t3_projects!.call({})).rejects.toThrow(
+			'Could not read the T3 Code projects: no such table'
+		);
+	});
+
+	it('lists threads of a known project by its id', async () => {
+		const thread = (n: number) => ({
+			threadId: `t-${n}`,
+			title: `Thread ${n}`,
+			status: 'completed',
+			settled: n === 0,
+			updatedAt: '2026-12-12T10:00:00Z'
+		});
+		const { run, calls } = fakeT3({
+			'thread list': Array.from({ length: 25 }, (_, n) => thread(n))
+		});
+		const out = await tools(run).t3_threads!.call({ project: '/home/you/code/app' });
+		expect(calls[0]!.args).toEqual(['thread', 'list', '--json', '--project', PROJECTS[0]!.id]);
+		expect(out.split('\n')).toHaveLength(20);
+		expect(out.split('\n')[0]).toBe('Thread 0 | t-0 | completed, settled | 2026-12-12T10:00:00Z');
+		await expect(tools(run).t3_threads!.call({ project: '/etc' })).rejects.toThrow(
+			'No T3 Code project'
+		);
+		expect(calls).toHaveLength(1);
+	});
+
+	it('reads a thread with a bounded number of messages', async () => {
+		const { run, calls } = fakeT3({
+			'thread show': {
+				thread: { title: 'Fix login', status: 'running' },
+				messages: [
+					{ role: 'user', text: 'Fix the login.' },
+					{ role: 'assistant', text: 'x'.repeat(3000) }
+				]
+			}
+		});
+		const t = tools(run).t3_thread!;
+		const out = await t.call({ thread: THREAD });
+		expect(out).toMatch(/^Fix login \(running\)\n\nuser: Fix the login\.\n\nassistant: x+…$/);
+		expect(out.length).toBeLessThan(1600);
+		await t.call({ thread: THREAD, messages: 99 });
+		await t.call({ thread: THREAD, messages: 0 });
+		expect(calls.map((c) => c.args[4])).toEqual(['6', '20', '6']);
+		await expect(t.call({ thread: '--help' })).rejects.toThrow('thread must be a thread id');
+		expect(calls).toHaveLength(3);
+	});
+
+	it('starts a thread and sends a message with the text on stdin, never as an argument', async () => {
+		const { run, calls } = fakeT3({ 'thread start': { threadId: THREAD } });
+		const t = tools(run);
+		const text = '--model x; rm -rf ~ $(whoami)';
+		expect(await t.t3_start_thread!.call({ project: '/home/you/code/app', message: text })).toBe(
+			`Started a thread in App: ${THREAD}.`
+		);
+		expect(await t.t3_send_message!.call({ thread: THREAD, message: text })).toBe('Sent.');
+		expect(calls).toEqual([
+			{
+				args: ['thread', 'start', '--json', '--generate-title', PROJECTS[0]!.id, '-'],
+				stdin: text
+			},
+			{ args: ['thread', 'send', '--json', THREAD, '-'], stdin: text }
+		]);
+	});
+
+	it('refuses a start or a send that could not be what the user approved', async () => {
+		const { run, calls } = fakeT3();
+		const t = tools(run);
+		await expect(t.t3_start_thread!.call({ project: '/tmp', message: 'Hi' })).rejects.toThrow(
+			'No T3 Code project'
+		);
+		await expect(
+			t.t3_start_thread!.call({ project: PROJECTS[0]!.id, message: ' ' })
+		).rejects.toThrow('message must not be empty');
+		await expect(t.t3_send_message!.call({ thread: '-x', message: 'Hi' })).rejects.toThrow(
+			'thread must be a thread id'
+		);
+		expect(calls).toHaveLength(0);
+	});
+
+	it('marks exactly the tools that only read', () => {
+		const readOnly = t3Tools(fakeT3().run, async () => PROJECTS)
+			.filter((t) => t.annotations?.readOnlyHint)
+			.map((t) => t.name);
+		expect(readOnly).toEqual(T3_READ_TOOLS);
+	});
+
+	it('asks with the names T3 Code shows', async () => {
+		const { run } = fakeT3({ 'thread show': { thread: { title: 'Fix login' } } });
+		const projects = async () => PROJECTS;
+		const input = { project: '/home/you/code/app', message: 'Add a dark mode.' };
+		expect(await describeT3('mcp__lull__t3_start_thread', input, run, projects)).toEqual({
+			title: 'Start a T3 Code thread in App',
+			detail: 'Add a dark mode.'
+		});
+		expect(
+			await describeT3(
+				'mcp__lull__t3_send_message',
+				{ thread: THREAD, message: 'Also tests.' },
+				run
+			)
+		).toEqual({ title: 'Send a message to the T3 Code thread "Fix login"', detail: 'Also tests.' });
+		const lost = fakeT3({ 'thread show': new Error('not found') }).run;
+		expect(
+			(await describeT3('mcp__lull__t3_send_message', { thread: '-x', message: 'Hi' }, lost))?.title
+		).toBe('Send a message to a T3 Code thread');
+		expect(await describeT3('mcp__mail__send', {}, run)).toBeNull();
+	});
+
+	it('puts that question to the user through the approve tool', async () => {
+		const asked: object[] = [];
+		const { run } = fakeT3();
+		const approve = approveTool(
+			async (q) => (asked.push(q), { allow: false, reason: 'No.' }),
+			async (name, input) => (await describeT3(name, input, run, async () => PROJECTS))!
+		);
+		const input = { project: '/home/you/code/app', message: 'Add a dark mode.' };
+		const reply = await approve.call({ tool_name: 'mcp__lull__t3_start_thread', input });
+		expect(JSON.parse(reply)).toEqual({ behavior: 'deny', message: 'No.' });
+		expect(asked).toEqual([{ title: 'Start a T3 Code thread in App', detail: 'Add a dark mode.' }]);
+	});
+
+	it('gives Claude the T3 tools only when they are on', () => {
+		const on = parseConfig({ tools: { t3: true } }).config.tools;
+		const off = parseConfig({}).config.tools;
+		expect(off.t3).toBe(false);
+		expect(hasTools(off)).toBe(false);
+		expect(hasTools(on)).toBe(true);
+		expect(allowedTools(on)).toEqual([
+			'mcp__lull__t3_projects',
+			'mcp__lull__t3_threads',
+			'mcp__lull__t3_thread'
+		]);
+		expect(mcpConfig(on, '/run/x/daemon.sock').mcpServers.lull?.env.LULL_T3).toBe('1');
+		const options = { command: 'claude', model: 'sonnet', tools: [] };
+		const request = { prompt: 'p', instructions: 'i', cwd: '/tmp', resume: null };
+		const args = claudeArgs(options, request, { file: 'f', allowed: allowedTools(on), t3: true });
+		expect(args[args.indexOf('--append-system-prompt') + 1]).toMatch(/T3 Code .*t3_start_thread/);
+		expect(args[args.indexOf('--allowedTools') + 1]).toBe(allowedTools(on).join(','));
+	});
+});
+
+describe('runT3', () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-t3-'));
+	afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const script = (name: string, body: string) => {
+		const file = path.join(dir, name);
+		fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+		return file;
+	};
+
+	it('passes each argument as one word and the message on stdin', async () => {
+		const log = path.join(dir, 'log');
+		const t3 = script(
+			'ok',
+			`for a in "$@"; do printf '%s\\n' "$a" >> "${log}"; done; cat > "${log}.in"; echo '{"ok":1}'`
+		);
+		const out = await runT3(t3)(['thread', 'send', 'a b', '$(x)', '-'], 'Hello\nthere');
+		expect(out.trim()).toBe('{"ok":1}');
+		expect(fs.readFileSync(log, 'utf8')).toBe('thread\nsend\na b\n$(x)\n-\n');
+		expect(fs.readFileSync(`${log}.in`, 'utf8')).toBe('Hello\nthere');
+	});
+
+	it("reports t3's error, and a missing t3", async () => {
+		const t3 = script('fail', 'echo "Thread not found." >&2; exit 1');
+		await expect(runT3(t3)(['thread', 'show', 'x'])).rejects.toThrow('Thread not found.');
+		await expect(runT3(path.join(dir, 'missing'))([])).rejects.toThrow(
+			'The t3 command is not installed.'
+		);
+	});
+});

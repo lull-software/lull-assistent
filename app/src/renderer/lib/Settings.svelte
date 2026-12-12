@@ -82,6 +82,20 @@
 
 		<section aria-labelledby="tools">
 			<h2 id="tools">Tools</h2>
+			<label class="check">
+				<input
+					type="checkbox"
+					checked={config.tools.t3}
+					onchange={(e) => lull.configure({ tools: { t3: e.currentTarget.checked } })}
+				/>
+				<span>
+					T3 Code
+					<span class="dim small block">
+						Sees your T3 Code projects and threads. Starting a thread or sending a message asks you
+						first.
+					</span>
+				</span>
+			</label>
 			{#each servers as [name, server] (name)}
 				<label class="check">
 					<input
@@ -98,12 +112,10 @@
 						</span>
 					</span>
 				</label>
-			{:else}
-				<p class="dim small">No tools yet.</p>
 			{/each}
 			<p class="dim small">
-				{config.provider === 'claude' ? 'Claude' : 'Only Claude'} can use these MCP servers when it answers.
-				Add one under "tools" in <span class="path">{lull.config?.path}</span>.
+				{config.provider === 'claude' ? 'Claude' : 'Only Claude'} can use these tools when it answers.
+				Add an MCP server under "tools" in <span class="path">{lull.config?.path}</span>.
 			</p>
 		</section>
 

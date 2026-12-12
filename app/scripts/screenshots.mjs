@@ -141,6 +141,25 @@ try {
 	});
 	await text('Say yes or no');
 	await shot('asking');
+
+	const task = sampleTurn('task', 0, {
+		request: 'Have an agent add a dark mode to the app',
+		heard: 'hey lull have an agent add a dark mode to the app',
+		status: 'thinking',
+		reply: ''
+	});
+	fake.set({
+		turn: task,
+		question: {
+			id: 'q2',
+			title: 'Start a T3 Code thread in app',
+			detail:
+				'Add a dark mode to the app. Follow the system setting by default, add a switch in Settings, and keep the current colours as the light theme.',
+			askedAt: Date.now()
+		}
+	});
+	await text('Start a T3 Code thread in app');
+	await shot('asking-t3');
 	fake.set({ question: null, turn: moon });
 
 	const answered = {

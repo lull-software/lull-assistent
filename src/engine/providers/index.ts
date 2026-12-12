@@ -7,7 +7,7 @@ import type { Provider } from './provider.ts';
 
 export function createProviders(config: Config): Record<ProviderId, Provider> {
 	return {
-		claude: claudeProvider(config.providers.claude, writeMcpConfig(config.tools.servers)),
+		claude: claudeProvider(config.providers.claude, writeMcpConfig(config.tools)),
 		codex: codexProvider(config.providers.codex),
 		antigravity: antigravityProvider(config.providers.antigravity)
 	};
