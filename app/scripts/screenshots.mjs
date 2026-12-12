@@ -233,13 +233,24 @@ try {
 	fake.set({ download: { model: 'parakeet-v3', done: 487e6, total: 487e6 } });
 	await text('Unpacking the speech model for Dutch');
 	await shot('settings-unpacking', { fullPage: true });
-	fake.set({ download: null, engines: { ...sampleStatus().engines, listen: 'parakeet-v3' } });
+	const downloadProblem = {
+		code: 'download',
+		message:
+			'The parakeet-v3 speech model did not download (fetch failed). Lull listens with moonshine-tiny-en and tries again when it restarts.'
+	};
+	fake.set({ download: null, problems: [downloadProblem] });
+	await text('could not set up the speech model for Dutch');
+	await shot('settings-download-failed', { fullPage: true });
+	fake.set({ problems: [], engines: { ...sampleStatus().engines, listen: 'parakeet-v3' } });
 	await text('Lull answers in the language you speak');
 	await shot('settings-dutch', { fullPage: true });
 
 	await page.getByRole('button', { name: 'Done' }).click();
 	await text('Say "Hey mister AI"');
 	await shot('listening-name');
+	fake.set({ problems: [downloadProblem] });
+	await text('Needs attention');
+	await shot('download-failed');
 } finally {
 	await app.close();
 	await fake?.close();

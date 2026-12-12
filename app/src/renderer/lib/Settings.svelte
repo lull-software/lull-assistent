@@ -68,6 +68,7 @@
 	];
 	const language = $derived(config && hearsDutch(config.listen) ? 'nl' : 'en');
 	const download = $derived(status?.download ?? null);
+	const downloadFailed = $derived(status?.problems.some((p) => p.code === 'download') ?? false);
 	const mb = (bytes: number) => Math.round(bytes / 2 ** 20);
 
 	const followUp = $derived((config?.timing.followUpMs ?? 0) > 0);
@@ -164,6 +165,11 @@
 						Until it is done, Lull listens in English.
 					</p>
 				</div>
+			{:else if downloadFailed}
+				<p class="small" role="status">
+					Lull could not set up the speech model for Dutch, so it listens in English. Choose English
+					and Dutch again to try once more.
+				</p>
 			{:else}
 				<p class="dim small">Lull answers in the language you speak.</p>
 			{/if}
