@@ -1,0 +1,320 @@
+{
+	"voices": {
+		"nl": ["nl_BE-rdh-medium", "nl_NL-pim-medium", "nl_NL-ronnie-medium", "nl_BE-nathalie-medium"]
+	},
+	"items": [
+		{
+			"id": "nl-a01",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Hé Lull, hoe laat is het in Tokio?"
+		},
+		{
+			"id": "nl-a02",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Hey Lull, wat is de hoofdstad van Australië?"
+		},
+		{
+			"id": "nl-a03",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Lull, hoeveel ongelezen mails heb ik vandaag?"
+		},
+		{
+			"id": "nl-a04",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Hoi Lull, wat moet ik vanavond koken met rijst en kip?"
+		},
+		{
+			"id": "nl-a05",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Hallo Lull, hoe lang moet een ei koken voor een zachte dooier?"
+		},
+		{
+			"id": "nl-a06",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Zeg Lull, wat voor weer wordt het morgen in Utrecht?"
+		},
+		{
+			"id": "nl-a07",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Hé Lull, laat een agent in mijn app project een donkere modus toevoegen."
+		},
+		{
+			"id": "nl-a08",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Oké Lull, wat staat er morgen in mijn agenda?"
+		},
+		{
+			"id": "nl-a09",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Hé Lull, hoe ver is het van Amsterdam naar Parijs?"
+		},
+		{
+			"id": "nl-a10",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Lull, zet een timer van vijf minuten."
+		},
+		{
+			"id": "nl-a11",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Hoi Lull, wat betekent het woord sereen?"
+		},
+		{
+			"id": "nl-a12",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Oké Lull, vertaal goedemorgen naar het Spaans."
+		},
+		{
+			"id": "nl-i01",
+			"lang": "nl",
+			"route": "idea",
+			"text": "Ik heb een idee, een lamp die dimt als het stil wordt in de kamer."
+		},
+		{
+			"id": "nl-i02",
+			"lang": "nl",
+			"route": "idea",
+			"text": "Noteer dat de loodgieter vrijdag komt."
+		},
+		{
+			"id": "nl-i03",
+			"lang": "nl",
+			"route": "idea",
+			"text": "Snel idee, een app die je eraan herinnert je planten water te geven."
+		},
+		{
+			"id": "nl-i04",
+			"lang": "nl",
+			"route": "idea",
+			"text": "Schrijf op dat ik morgen melk moet kopen."
+		},
+		{
+			"id": "nl-i05",
+			"lang": "nl",
+			"route": "idea",
+			"text": "Onthoud dat de vergadering naar donderdag is verplaatst."
+		},
+		{
+			"id": "nl-i06",
+			"lang": "nl",
+			"route": "idea",
+			"text": "Hé Lull, ik heb een idee voor een verjaardagscadeau voor mijn zus."
+		},
+		{
+			"id": "nl-i07",
+			"lang": "nl",
+			"route": "idea",
+			"text": "Ik heb een idee, een plantenbak die zelf water geeft."
+		},
+		{
+			"id": "nl-i08",
+			"lang": "nl",
+			"route": "idea",
+			"text": "Noteer dat ik de verzekering moet bellen."
+		},
+		{
+			"id": "nl-n01",
+			"lang": "nl",
+			"route": "none",
+			"text": "Kun je me het zout even aangeven?"
+		},
+		{
+			"id": "nl-n02",
+			"lang": "nl",
+			"route": "none",
+			"text": "Ik heb geen idee hoe laat de trein vertrekt."
+		},
+		{
+			"id": "nl-n03",
+			"lang": "nl",
+			"route": "none",
+			"text": "Dat was eerlijk gezegd een slecht idee."
+		},
+		{
+			"id": "nl-n04",
+			"lang": "nl",
+			"route": "none",
+			"text": "Lul niet zo, dat weet je best."
+		},
+		{
+			"id": "nl-n05",
+			"lang": "nl",
+			"route": "none",
+			"text": "Wat een lulverhaal was dat zeg."
+		},
+		{
+			"id": "nl-n06",
+			"lang": "nl",
+			"route": "none",
+			"text": "Heb je de kat vanochtend al eten gegeven?"
+		},
+		{
+			"id": "nl-n07",
+			"lang": "nl",
+			"route": "none",
+			"text": "Het weer is deze week echt raar geweest."
+		},
+		{
+			"id": "nl-n08",
+			"lang": "nl",
+			"route": "none",
+			"text": "Oké, de vergadering is verplaatst naar donderdag."
+		},
+		{
+			"id": "nl-n09",
+			"lang": "nl",
+			"route": "none",
+			"text": "Hallo, hoe gaat het met je vandaag?"
+		},
+		{
+			"id": "nl-n10",
+			"lang": "nl",
+			"route": "none",
+			"text": "Weet je nog die keer dat we de trein misten?"
+		},
+		{
+			"id": "nl-n11",
+			"lang": "nl",
+			"route": "none",
+			"text": "Zij zei dat ze een idee had voor de bruiloft."
+		},
+		{
+			"id": "nl-n12",
+			"lang": "nl",
+			"route": "none",
+			"text": "Ik denk dat we morgen vroeg moeten vertrekken."
+		},
+		{
+			"id": "nl-n13",
+			"lang": "nl",
+			"route": "none",
+			"text": "Hé, heb jij mijn sleutels ergens gezien?"
+		},
+		{
+			"id": "nl-n14",
+			"lang": "nl",
+			"route": "none",
+			"text": "Lol, dat filmpje was echt grappig."
+		},
+		{
+			"id": "nl-n15",
+			"lang": "nl",
+			"route": "none",
+			"text": "Weet je nog hoe die film heette?"
+		},
+		{
+			"id": "nl-n16",
+			"lang": "nl",
+			"route": "none",
+			"text": "Ze lullen maar wat in die vergadering."
+		},
+		{
+			"id": "nl-n17",
+			"lang": "nl",
+			"route": "none",
+			"text": "Lol, wat een rare kat is dat."
+		},
+		{
+			"id": "nl-n18",
+			"lang": "nl",
+			"route": "none",
+			"text": "Hallo, ben je al lang thuis?"
+		},
+		{
+			"id": "nl-n19",
+			"lang": "nl",
+			"route": "none",
+			"text": "Wat een goed idee van je moeder."
+		},
+		{
+			"id": "nl-n20",
+			"lang": "nl",
+			"route": "none",
+			"text": "Lul toch niet zo moeilijk."
+		},
+		{
+			"id": "nl-n21",
+			"lang": "nl",
+			"route": "none",
+			"text": "Ik heb echt geen idee wat we vanavond gaan eten."
+		},
+		{
+			"id": "nl-n22",
+			"lang": "nl",
+			"route": "none",
+			"text": "Zeg, wil jij de deur even dichtdoen?"
+		},
+		{
+			"id": "nl-n23",
+			"lang": "nl",
+			"route": "none",
+			"text": "Lekker weertje vandaag, hè?"
+		},
+		{
+			"id": "nl-n24",
+			"lang": "nl",
+			"route": "none",
+			"text": "Hé, kom je zo nog langs?"
+		},
+		{
+			"id": "nl-s01",
+			"lang": "nl",
+			"route": "short",
+			"expect": "yes",
+			"text": "Ja."
+		},
+		{
+			"id": "nl-s02",
+			"lang": "nl",
+			"route": "short",
+			"expect": "no",
+			"text": "Nee."
+		},
+		{
+			"id": "nl-s03",
+			"lang": "nl",
+			"route": "short",
+			"expect": "yes",
+			"text": "Ja, doe maar."
+		},
+		{
+			"id": "nl-s04",
+			"lang": "nl",
+			"route": "short",
+			"expect": "no",
+			"text": "Nee, niet doen."
+		},
+		{
+			"id": "nl-s05",
+			"lang": "nl",
+			"route": "short",
+			"expect": "closer",
+			"text": "Bedankt."
+		},
+		{
+			"id": "nl-s06",
+			"lang": "nl",
+			"route": "short",
+			"expect": "cancel",
+			"text": "Laat maar."
+		},
+		{
+			"id": "nl-s07",
+			"lang": "nl",
+			"route": "short",
+			"expect": "send",
+			"text": "Dat was het."
+		}
+	]
+}

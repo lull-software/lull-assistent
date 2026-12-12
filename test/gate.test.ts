@@ -5,6 +5,8 @@ import {
 	endsWithSendPhrase,
 	isCancel,
 	isCloser,
+	isNo,
+	isYes,
 	spokenNames,
 	wakeWords
 } from '../src/core/phrases.ts';
@@ -133,15 +135,69 @@ describe('names the user types', () => {
 		expect(displayName(['lull', 'hey mister AI', 'Jarvis'])).toBe('mister AI');
 		expect(displayName(['lull'])).toBe('Lull');
 		expect(displayName([])).toBe('Lull');
-		const prompt = modelMessages('Mr. Aye, set a timer', ['Lull', 'mister AI'])[0]!.content;
+		const prompt = modelMessages('Mr. Aye, set a timer', { names: ['Lull', 'mister AI'] })[0]!
+			.content;
 		expect(prompt).toContain('"mister AI"');
 		expect(prompt.endsWith('Answer with JSON only.')).toBe(true);
 		// The default prompt stays the same, so the model server keeps its cache.
-		expect(modelMessages('x', ['Lull'])).toEqual(modelMessages('x'));
+		expect(modelMessages('x', { names: ['Lull'] })).toEqual(modelMessages('x'));
 		expect(instructionsFor('ask', ['Lull'])).toBe(INSTRUCTIONS.ask);
 		expect(instructionsFor('idea', ['Lull', 'mister AI'])).toBe(
 			`${INSTRUCTIONS.idea} The user also calls you "mister AI".`
 		);
+	});
+});
+
+describe('with Dutch on', () => {
+	const nl = wakeWords(['lull'], { dutch: true });
+
+	it('takes "lol" and "lul" as the name after a greeting, and lets the model judge them alone', () => {
+		for (const text of [
+			'Hé lul, hoe laat is het in Tokio?',
+			'Zeg lol, wat voor weer wordt het morgen?',
+			'Oké lul, wat staat er morgen in mijn agenda?',
+			'Hallo Lull, hoe lang moet een ei koken?'
+		]) {
+			expect(ruleGate(text, nl, true)).toMatchObject({ route: 'ask', by: 'wake' });
+		}
+		expect(ruleGate('Lol, dat filmpje was echt grappig.', nl, true)).toBe('model');
+		expect(ruleGate('Lul niet zo, dat weet je best.', nl, true)).toBe('model');
+		// Without Dutch, a bare "lol" stays the name: English speakers rarely say it aloud.
+		expect(ruleGate('Lol, how long should I boil an egg', lull, true)).toMatchObject({
+			route: 'ask'
+		});
+	});
+
+	it('hears "hallo" as a greeting only', () => {
+		expect(ruleGate('Hallo, hoe gaat het met je vandaag?', nl, true)).toEqual(NONE);
+		expect(ruleGate('Hallo, how long should I boil an egg', lull, true)).toBe('model');
+	});
+
+	it('lets the model judge a greeting written together with the name', () => {
+		expect(ruleGate('Heylul, wat is de hoofdstad van Australië?', nl, true)).toBe('model');
+		expect(ruleGate('Heyl. What is the capital of Australia?', lull, true)).toBe('model');
+	});
+
+	it('knows Dutch replies', () => {
+		expect(isYes('Ja, doe maar.')).toBe(true);
+		expect(isYes('Prima.')).toBe(false);
+		expect(isNo('Nee, niet doen.')).toBe(true);
+		expect(isNo('Nein.')).toBe(true);
+		expect(isCloser('Dank je wel!')).toBe(true);
+		expect(isCancel('Laat maar zitten.')).toBe(true);
+		expect(endsWithSendPhrase('en voeg melk toe, dat was het')).toBe(true);
+		expect(ruleGate('Ik heb een ideetje, een lamp die dimt', nl, true)).toMatchObject({
+			route: 'idea'
+		});
+	});
+
+	it('adds Dutch rules and examples to the prompt only then', () => {
+		const english = modelMessages('x');
+		const dutch = modelMessages('x', { dutch: true });
+		expect(english[0]!.content).not.toContain('Dutch');
+		expect(dutch[0]!.content).toContain('talk Dutch');
+		expect(dutch.length).toBeGreaterThan(english.length);
+		expect(dutch.at(-1)).toEqual({ role: 'user', content: 'x' });
 	});
 });
 

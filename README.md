@@ -12,12 +12,12 @@ Speech goes through four steps. Each step is cheaper than the next and lets less
 
 1. A loudness gate drops silence before anything else runs.
 2. Silero voice detection cuts out stretches of speech.
-3. Moonshine tiny writes each stretch down, on the CPU, in about 42 ms.
+3. Moonshine tiny writes each stretch down, on the CPU, in about 42 ms. With Dutch on, Parakeet does, in about 0.35 s.
 4. A gate decides whether the sentence is for Lull. "Hey Lull" and idea phrases ("I got an idea", "note to self") count at once. Sentences with a hint word ("idea", "remember", something close to the name) go to a small local model in Ollama, llama3.2:1b by default. Everything else is dropped.
 
 Only a request reaches Claude, Codex or Antigravity. Optionally, a request is first transcribed again with Whisper large-v3-turbo on the GPU, for a better transcript than the listening model's.
 
-On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (median of five 60-second runs) and 213 MB of memory. Replaying a 75-second recording with background talk and four requests used about 1 s of CPU. On the synthetic test speech the gate sent none of 88 background sentences on and missed 12 of 80 requests. See [docs/benchmarks.md](docs/benchmarks.md) for how this was measured and where it falls short.
+On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (median of five 60-second runs) and 213 MB of memory. Replaying a 75-second recording with background talk and four requests used about 1 s of CPU. On the synthetic test speech the gate sent none of 88 background sentences on and missed 12 of 80 requests. In Dutch it sent 1 of 96 on and missed 2 of 80. See [docs/benchmarks.md](docs/benchmarks.md) for how this was measured and where it falls short.
 
 ## What you can say
 
@@ -26,7 +26,7 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 - **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `~/Documents/Lull/Ideas`. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
 - For a few seconds after an answer you can go on without "Hey Lull": "and what about New Zealand?". "Thanks" ends it.
 - **"Never mind"** cancels. **"That's it"** sends right away.
-- Dutch works for the idea phrases ("ik heb een idee", "noteer"). The listening model is English-only.
+- **Dutch** works once you pick "English and Dutch" under Settings, Language. Say "Hé Lull, hoe laat is het in Tokio?", "ik heb een idee", "ja, doe maar" or "dank je". Lull downloads Parakeet for it, 464 MB, and listens in English until that is done. Parakeet holds about 1 GB of memory and takes about nine times the processor time per sentence. With Dutch on, "lol" and "lul" only count as Lull after a greeting, because they are everyday Dutch words.
 
 A follow-up resumes the provider's own session, so the context stays with the provider and Lull sends only the new sentence. A new question within five minutes continues the last one. A new idea always starts a new note.
 
@@ -88,7 +88,7 @@ Settings live in `~/.config/lull-assistent/config.json`. The file holds only wha
 | `provider`                | `claude`                       | `claude`, `codex` or `antigravity`                                                |
 | `providers.claude`        | `sonnet`, web search and fetch | The model and the only tools Claude may use                                       |
 | `wakeWords`               | `["lull"]`                     | Names it answers to. A name can be more than one word, like `"mister AI"`         |
-| `listen`                  | Moonshine tiny, 1 thread       | The model that transcribes everything                                             |
+| `listen`                  | Moonshine tiny, 1 thread       | The model that transcribes everything. `parakeet-v3` also hears Dutch             |
 | `request`                 | `null`                         | A second, better model for requests only. `null` reuses the listening transcript  |
 | `gate`                    | Ollama, `llama3.2:1b`          | The local model. `"model": null` turns it off                                     |
 | `ideasDir`                | `~/Documents/Lull/Ideas`       | Where idea notes go                                                               |
@@ -144,11 +144,12 @@ Say "Hey Lull, have an agent in my app project add a dark mode" and Lull asks "S
 
 ## What it talks to
 
-| Destination                                             | When                                       |
-| ------------------------------------------------------- | ------------------------------------------ |
-| The provider CLI you chose, and through it the provider | Only for a request                         |
-| Ollama on `127.0.0.1:11434`                             | For sentences with a hint word             |
-| github.com and huggingface.co                           | `lull-assistent setup`, to download models |
+| Destination                                             | When                                                                      |
+| ------------------------------------------------------- | ------------------------------------------------------------------------- |
+| The provider CLI you chose, and through it the provider | Only for a request                                                        |
+| Ollama on `127.0.0.1:11434`                             | For sentences with a hint word                                            |
+| github.com and huggingface.co                           | `lull-assistent setup`, to download models                                |
+| github.com                                              | When the listening model you chose is missing, such as Parakeet for Dutch |
 
 ## Clients
 

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, parseConfig } from '../src/core/config.ts';
+import { DEFAULT_CONFIG, hearsDutch, parseConfig } from '../src/core/config.ts';
 import type { Turn } from '../src/core/types.ts';
 import { readConfig, writeConfig } from '../src/engine/config-file.ts';
 import { createHistory } from '../src/engine/history.ts';
@@ -98,6 +98,12 @@ describe('history', () => {
 });
 
 describe('config', () => {
+	it('hears Dutch with Parakeet or whisper.cpp, not with Moonshine', () => {
+		expect(hearsDutch(DEFAULT_CONFIG.listen)).toBe(false);
+		expect(hearsDutch({ engine: 'parakeet-v3', threads: 1 })).toBe(true);
+		expect(hearsDutch(parseConfig({ listen: { engine: 'whisper.cpp' } }).config.listen)).toBe(true);
+	});
+
 	it('takes names of up to 40 characters', () => {
 		expect(parseConfig({ wakeWords: ['lull', 'hey mister AI'] }).problems).toEqual([]);
 		for (const wakeWords of [['x'.repeat(41)], ['lull', '?!'], ['lull', 3]]) {

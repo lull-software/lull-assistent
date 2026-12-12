@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DEFAULT_CONFIG } from '../../../../src/core/config.ts';
+	import { DEFAULT_CONFIG, hearsDutch, type SpeechConfig } from '../../../../src/core/config.ts';
 	import { PROVIDER_NAMES } from '../../../../src/core/messages.ts';
 	import { PROVIDERS, type ProviderId } from '../../../../src/core/types.ts';
 	import { lull } from './state.svelte.ts';
@@ -50,6 +50,26 @@
 		const all = config.tools.servers;
 		void lull.configure({ tools: { servers: { ...all, [name]: { ...all[name], enabled } } } });
 	}
+
+	const LANGUAGES: { id: string; name: string; about: string; listen: SpeechConfig }[] = [
+		{
+			id: 'en',
+			name: 'English',
+			about: 'Moonshine tiny. About 100 MB of memory.',
+			listen: DEFAULT_CONFIG.listen
+		},
+		{
+			id: 'nl',
+			name: 'English and Dutch',
+			about:
+				'Parakeet, a 464 MB download. About 1 GB of memory and nine times the processor time per sentence.',
+			listen: { engine: 'parakeet-v3', threads: 1 }
+		}
+	];
+	const language = $derived(config && hearsDutch(config.listen) ? 'nl' : 'en');
+	const download = $derived(status?.download ?? null);
+	const downloadFailed = $derived(status?.problems.some((p) => p.code === 'download') ?? false);
+	const mb = (bytes: number) => Math.round(bytes / 2 ** 20);
 
 	const followUp = $derived((config?.timing.followUpMs ?? 0) > 0);
 	const keepHistory = $derived((config?.historySize ?? 0) > 0);
@@ -119,6 +139,42 @@
 			</p>
 		</section>
 
+		<section aria-labelledby="language">
+			<h2 id="language">Language</h2>
+			<div class="options" role="radiogroup" aria-labelledby="language">
+				{#each LANGUAGES as choice (choice.id)}
+					<button
+						type="button"
+						class="option"
+						role="radio"
+						aria-checked={language === choice.id}
+						onclick={() => lull.configure({ listen: choice.listen })}
+					>
+						<span class="name">{choice.name}</span>
+						<span class="dim small">{choice.about}</span>
+					</button>
+				{/each}
+			</div>
+			{#if download}
+				<div class="download" role="status">
+					<progress max={download.total || undefined} value={download.done}></progress>
+					<p class="small">
+						{download.total && download.done >= download.total
+							? 'Unpacking the speech model for Dutch.'
+							: `Downloading the speech model for Dutch, ${mb(download.done)}${download.total ? ` of ${mb(download.total)}` : ''} MB.`}
+						Until it is done, Lull listens in English.
+					</p>
+				</div>
+			{:else if downloadFailed}
+				<p class="small" role="status">
+					Lull could not set up the speech model for Dutch, so it listens in English. Choose English
+					and Dutch again to try once more.
+				</p>
+			{:else}
+				<p class="dim small">Lull answers in the language you speak.</p>
+			{/if}
+		</section>
+
 		<section aria-labelledby="listening">
 			<h2 id="listening">Listening</h2>
 			<label class="text">
@@ -134,7 +190,7 @@
 					Separate names with commas. A name can be more than one word, like "mister AI".{config.wakeWords.includes(
 						'lull'
 					)
-						? ' "Lull" also counts when the speech model writes "lol" or "lul".'
+						? ` "Lull" also counts when the speech model writes "lol" or "lul"${language === 'nl' ? ' after a greeting' : ''}.`
 						: ''}
 				</span>
 			</label>
@@ -284,6 +340,28 @@
 	.options {
 		display: grid;
 		gap: 4px;
+	}
+
+	.download {
+		display: grid;
+		gap: 8px;
+	}
+
+	progress {
+		width: 100%;
+		height: 4px;
+		border: 0;
+		border-radius: var(--lull-radius);
+		appearance: none;
+		background: var(--lull-track);
+	}
+
+	progress::-webkit-progress-bar {
+		background: var(--lull-track);
+	}
+
+	progress::-webkit-progress-value {
+		background: var(--lull-silver);
 	}
 
 	.option {

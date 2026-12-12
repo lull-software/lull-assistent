@@ -1,4 +1,4 @@
-import { MODEL_SCHEMA, modelMessages, parseModelReply } from '../core/gate.ts';
+import { MODEL_SCHEMA, modelMessages, parseModelReply, type PromptOptions } from '../core/gate.ts';
 import type { Config } from '../core/config.ts';
 import type { GateVerdict } from '../core/types.ts';
 
@@ -10,12 +10,15 @@ export interface GateModel {
 	warm(): Promise<void>;
 }
 
-export function createGateModel(gate: Config['gate'], names: string[] = []): GateModel | null {
+export function createGateModel(
+	gate: Config['gate'],
+	prompt: PromptOptions = {}
+): GateModel | null {
 	const { model } = gate;
 	if (!model) return null;
 	const base = gate.url.replace(/\/+$/, '');
 	const call = async (text: string): Promise<string> => {
-		const messages = modelMessages(text, names);
+		const messages = modelMessages(text, prompt);
 		const signal = AbortSignal.timeout(20_000);
 		if (gate.api === 'ollama') {
 			const res = await fetch(`${base}/api/chat`, {

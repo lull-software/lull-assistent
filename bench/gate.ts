@@ -1,12 +1,22 @@
 // Measures the gate on the benchmark corpus: how often it fires on ambient speech, how often it
 // misses a request, and what the local model costs. Usage:
-//   node bench/gate.ts <ollama-model|-> [stt-results.json] [--model-only] [--corpus <file>]
+//   node bench/gate.ts <ollama-model|-> [stt-results.json] [--model-only] [--corpus <file>] [--dutch]
 // With '-' only the fixed rules run. With an STT results file the gate reads what that speech
 // model heard instead of the reference text. An item with a "name" is judged with that name
-// added to "lull", as a user who typed it in Settings would have it.
+// added to "lull", as a user who typed it in Settings would have it. --dutch judges as Lull does
+// when its listening model hears Dutch. A "short" item is a reply such as "ja, doe maar": it
+// counts as right when the phrase lists read it as the reply it expects.
 import fs from 'node:fs';
 import { MODEL_SCHEMA, modelMessages, parseModelReply, ruleGate } from '../src/core/gate.ts';
-import { spokenNames, wakeWords } from '../src/core/phrases.ts';
+import {
+	endsWithSendPhrase,
+	isCancel,
+	isCloser,
+	isNo,
+	isYes,
+	spokenNames,
+	wakeWords
+} from '../src/core/phrases.ts';
 import type { GateVerdict } from '../src/core/types.ts';
 
 interface Item {
@@ -16,8 +26,11 @@ interface Item {
 	text: string;
 	lang: string;
 	name?: string;
+	expect?: string;
 }
 const args = process.argv.slice(2);
+const dutchAt = args.indexOf('--dutch');
+const dutch = dutchAt >= 0 && args.splice(dutchAt, 1).length > 0;
 const corpusAt = args.indexOf('--corpus');
 const corpusFile =
 	corpusAt >= 0 ? args.splice(corpusAt, 2)[1]! : new URL('./corpus.json', import.meta.url);
@@ -45,7 +58,7 @@ async function askModel(
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({
 			model,
-			messages: modelMessages(text, spokenNames(names)),
+			messages: modelMessages(text, { names: spokenNames(names), dutch }),
 			stream: false,
 			format: MODEL_SCHEMA,
 			think: false,
@@ -59,6 +72,23 @@ async function askModel(
 }
 
 if (useModel) await askModel('warm up', ['lull']);
+const replyOf = (text: string) =>
+	isYes(text)
+		? 'yes'
+		: isNo(text)
+			? 'no'
+			: isCloser(text)
+				? 'closer'
+				: isCancel(text)
+					? 'cancel'
+					: endsWithSendPhrase(text)
+						? 'send'
+						: 'nothing';
+const replies = items
+	.filter((it) => it.route === 'short')
+	.map((it) => ({ id: it.id, input: it.input, want: it.expect, got: replyOf(it.input) }));
+items = items.filter((it) => it.route !== 'short');
+
 const rows = [];
 let modelCalls = 0;
 const modelMs: number[] = [];
@@ -66,7 +96,7 @@ for (const it of items) {
 	const names = namesOf(it);
 	let v: GateVerdict | 'model' = modelOnly
 		? 'model'
-		: ruleGate(it.input, wakeWords(names), useModel);
+		: ruleGate(it.input, wakeWords(names, { dutch }), useModel);
 	if (v === 'model') {
 		const r = await askModel(it.input, names);
 		modelCalls++;
@@ -81,15 +111,19 @@ const median = (xs: number[]) =>
 	xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]! : 0;
 const summary = {
 	model: useModel ? model : 'rules only',
-	mode: modelOnly ? 'model only' : 'rules then model',
+	mode: (modelOnly ? 'model only' : 'rules then model') + (dutch ? ', Dutch' : ''),
 	input: sttFile && sttFile !== '--model-only' ? sttFile.split('/').pop() : 'reference text',
 	items: rows.length,
 	falseTriggers: `${neg.filter((r) => r.got !== 'none').length}/${neg.length}`,
 	misses: `${pos.filter((r) => r.got === 'none').length}/${pos.length}`,
 	wrongRoute: pos.filter((r) => r.got !== 'none' && r.got !== r.want).length,
 	modelCalls,
-	modelMsMedian: Math.round(median(modelMs))
+	modelMsMedian: Math.round(median(modelMs)),
+	...(replies.length && {
+		replies: `${replies.filter((r) => r.got === r.want).length}/${replies.length}`
+	})
 };
 console.log(JSON.stringify(summary));
 if (process.env.GATE_DETAILS)
-	for (const r of rows.filter((r) => r.got !== r.want)) console.log(JSON.stringify(r));
+	for (const r of [...rows, ...replies].filter((r) => r.got !== r.want))
+		console.log(JSON.stringify(r));
