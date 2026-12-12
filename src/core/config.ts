@@ -59,7 +59,6 @@ export interface Config {
 	tools: {
 		/** MCP servers by name, in Claude Code's format plus `enabled` and `allow`. */
 		servers: Record<string, McpServer>;
-		/** Lull's T3 Code tools: read projects and threads, and start or message a thread. */
 		t3: boolean;
 	};
 }
