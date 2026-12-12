@@ -29,13 +29,18 @@ src/client.ts        socket client for the CLI and the apps
 bench/               gate benchmark, session builder, speech-to-text benchmark scripts
 test/                vitest: machine, gate, providers, notes, history, config
 docs/                architecture, protocol, benchmarks
+app/                 the Electron app: src/main holds the socket, src/renderer is Svelte 5 with the
+                     lull-brand tokens, scripts/fake-daemon.mjs serves made-up data for the demo and screenshots
 ```
 
 ## Checks
 
 ```sh
-npm test && npm run check
+npm test && npm run check && npm run lint
+cd app && npm run check && npm run lint && npm run screenshots
 ```
+
+`npm run screenshots` runs Electron on Chromium's headless platform against the fake daemon. Look at every image after a change to the window.
 
 An end-to-end check, with no network and no microphone:
 

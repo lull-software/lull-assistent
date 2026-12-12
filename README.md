@@ -118,7 +118,24 @@ Whisper on the GPU needs `whisper-server` from [whisper.cpp](https://github.com/
 The daemon is the only part that listens. Clients talk to it over a Unix socket, `$XDG_RUNTIME_DIR/lull-assistent/daemon.sock`, with JSON lines. See [docs/protocol.md](docs/protocol.md).
 
 - The CLI in this repository.
-- The Lull assistent app (Electron) and the Omarchy bar widget follow in their own pull requests.
+- The Lull assistent app, in `app/`. See below.
+- The Omarchy bar widget follows in its own pull request.
+
+## The app
+
+![The app while Lull listens: the last idea, a box to type in, and earlier requests](docs/app-listening.png)
+
+The app shows what Lull is doing, the last answer and what you asked before. You can type a question or an idea, mute the microphone and change the settings. It is a client like the others, so closing it never stops Lull. When Lull is not running, the app offers to start it.
+
+```sh
+cd app
+npm install
+npm start             # builds and opens the app
+npm run demo          # the app against a stand-in daemon with made-up requests
+npm run screenshots   # every state at desktop and phone width, into app/out/screenshots
+```
+
+There is no installable package yet. Run it from the checkout.
 
 ## Development
 
@@ -133,4 +150,4 @@ lull-assistent daemon --audio-file test.wav --fake-provider --exit-when-done
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The licence does not cover the name Lull or the Lull logo. lull.software keeps all rights to both. If you fork Lull assistent, give your fork another name and another mark.

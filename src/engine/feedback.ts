@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Sound } from '../core/machine.ts';
-import type { ProviderId, TurnRecord } from '../core/types.ts';
+import { notification } from '../core/messages.ts';
+import type { TurnRecord } from '../core/types.ts';
 import { encodeWav } from './audio.ts';
 import { onPath } from './proc.ts';
 
@@ -47,12 +48,6 @@ function render(notes: [number, number, number][]): Float32Array {
 	}
 	return out;
 }
-
-const NAMES: Record<ProviderId, string> = {
-	claude: 'Claude',
-	codex: 'Codex',
-	antigravity: 'Antigravity'
-};
 
 export function createFeedback(
 	dir: string,
@@ -101,35 +96,6 @@ export function createFeedback(
 			]);
 		}
 	};
-}
-
-export function notification(turn: TurnRecord): { title: string; body: string } | null {
-	const name = NAMES[turn.provider];
-	if (turn.status === 'done') {
-		if (turn.route === 'idea') {
-			const heading = /^#\s+(.+)$/m.exec(turn.reply)?.[1] ?? 'Idea';
-			return { title: 'Idea saved', body: heading };
-		}
-		return { title: 'Lull', body: clip(turn.reply, 600) };
-	}
-	if (turn.status !== 'failed' || !turn.error) return null;
-	const reason: Record<string, string> = {
-		limit: `${name} hit its usage limit.`,
-		not_signed_in: `Sign in to ${name} first.`,
-		not_installed: `${name} is not installed.`,
-		session_lost: `${name} lost the conversation. Ask again.`,
-		timeout: `${name} took too long.`
-	};
-	const why = reason[turn.error.code] ?? `${name} failed: ${clip(turn.error.message, 200)}`;
-	if (turn.route === 'idea' && turn.note) {
-		return { title: 'Idea saved without an answer', body: `${why} Your words are in the note.` };
-	}
-	return { title: 'Lull could not answer', body: why };
-}
-
-function clip(text: string, max: number): string {
-	const t = text.trim();
-	return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 
 /** Notification daemons read a little HTML; provider text must not become markup. */
