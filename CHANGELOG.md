@@ -3,6 +3,7 @@
 ## 0.1.0 (unreleased)
 
 - Tools: Claude can use MCP servers from `tools.servers`. Tools in `allow` run at once, and every other tool waits for a spoken "yes", the app, the bar card or `lull-assistent allow`.
+- Dutch: pick "English and Dutch" in Settings, and the daemon downloads Parakeet and switches to it when it is ready. Dutch replies ("ja, doe maar", "nee", "dank je"), greetings ("hallo", "zeg", "oké") and gate examples. With Dutch on, "lol" and "lul" count as Lull only after a greeting.
 - Names of your own, also of more than one word, such as "mister AI". "Mr." counts as "mister", letters spoken one by one as one word, and a name that comes out a little wrong goes to the local model. The app and the bar say "Hey" with your name.
 - T3 Code: with `tools.t3`, Claude can read T3 Code projects and threads, and start a thread or send it a message after you say yes.
 

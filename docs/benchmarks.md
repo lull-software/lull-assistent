@@ -63,6 +63,30 @@ What this does not show: the corpus is small and was written by the same person 
 
 These are 12 sentences in synthetic voices, and the person who wrote the matching also picked the names. A short or common name fires on everyday talk. With the name "AI", the rules take "AI is changing everything" as a request.
 
+## Dutch
+
+With "English and Dutch" chosen, Parakeet v3 listens instead of Moonshine tiny, and the gate knows Dutch phrases. `bench/corpus-nl.json` holds 44 Dutch sentences (12 questions, 8 ideas, 24 background) and 7 short replies such as "Ja, doe maar". `bench/stt/clips.py <S> bench/corpus-nl.json` speaks them with four Dutch voices, 204 clips in all.
+
+| Speech model, threads | Clips                 | Wall per clip (median) | CPU per clip (median) | Memory loaded | Word errors |
+| --------------------- | --------------------- | ---------------------- | --------------------- | ------------- | ----------- |
+| Moonshine tiny, 1     | 168 English           | 40 ms                  | 40 ms                 | 105 MB        | 8.8%        |
+| Parakeet v3, 1        | 172 English and Dutch | 343 ms                 | 342 ms                | 1001 MB       | 5.2%        |
+| Parakeet v3, 1        | 204 Dutch             | 369 ms                 | 368 ms                | 1018 MB       | 9.9%        |
+| Parakeet v3, 2        | 204 Dutch             | 215 ms                 | 486 ms                | 986 MB        | 9.9%        |
+
+One run each. Lull uses one thread. A second one saves about 150 ms per sentence for a third more CPU, and both write the same words. The gate then judged what Parakeet wrote (`node bench/gate.ts llama3.2:1b <stt-results.json> --corpus bench/corpus-nl.json --dutch`).
+
+| Version                | Background sent on | Requests missed | Short replies read right | Local model calls |
+| ---------------------- | ------------------ | --------------- | ------------------------ | ----------------- |
+| Before Dutch was added | 35 of 96           | 15 of 80        | 19 of 28                 | 57                |
+| With Dutch on          | 1 of 96            | 2 of 80         | 28 of 28                 | 61                |
+
+One run each. Before, "Lol, dat filmpje was echt grappig" and "Lul niet zo" counted as the name, "Hallo, hoe gaat het" looked like a misheard "Hallo Lull", and the local model took "ik heb geen idee" for an idea. With Dutch on, "lol" and "lul" count only after a greeting, "hallo" is only a greeting, and the local model gets Dutch rules and five Dutch examples. Parakeet often writes "Hé Lull" as "Hey lul" or as one word, "Heylul". The one background sentence sent on was "Ten zei dat ze een idee had", where Parakeet misheard "Zij".
+
+The Dutch rules were written after looking at the failures on the first 30 sentences, so those numbers are optimistic. 14 sentences were written after the tuning and then added. On them the gate sent 0 of 32 background clips on and missed 1 of 24 requests, where the version before Dutch sent 18 on and missed 4.
+
+English with Dutch on was measured on the 172 clips of the speech-to-text corpus. Parakeet's transcripts gave 0 of 90 false triggers and 9 of 82 misses with the Dutch prompt, against 14 of 82 with the English one. With Dutch off nothing changes. The prompt is the same as before, and Moonshine's numbers above stay at 0 of 88 and 12 of 80.
+
 ## End to end
 
 `bench/session.py` builds a 75-second recording: seven background sentences from two other voices at half volume, an idea in two parts ("Hey, I got an idea" and then the idea), a question with a follow-up, and a note to self, over quiet noise at about -60 dBFS.
