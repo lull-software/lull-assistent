@@ -170,7 +170,10 @@ try {
 			'On average about 384,400 kilometres. Light covers that in a little over a second, and the Apollo crews took about three days.'
 	};
 	fake.finish({ ...answered, note: null });
-	fake.set({ phase: 'followup', turn: answered });
+	fake.set({ phase: 'talking', turn: answered });
+	await text('Reading the answer');
+	await shot('talking');
+	fake.set({ phase: 'followup' });
 	await text('Anything else?');
 	await shot('follow-up');
 
@@ -244,9 +247,36 @@ try {
 	await text('Lull answers in the language you speak');
 	await shot('settings-dutch', { fullPage: true });
 
+	await page.getByRole('radio', { name: 'Warm' }).click();
+	await text('supertonic-3 M5');
+	await shot('settings-voice', { fullPage: true });
+	fake.set({
+		engines: { ...fake.status.engines, voice: null },
+		download: { model: 'supertonic-3', done: 52e6, total: 128_774_318 }
+	});
+	await text('Downloading the voice');
+	await shot('settings-voice-downloading', { fullPage: true });
+	fake.set({
+		download: null,
+		problems: [
+			{
+				code: 'voice',
+				message:
+					'The supertonic-3 voice did not download (fetch failed). Lull shows answers without reading them and tries again when it restarts.'
+			}
+		]
+	});
+	await text('without reading them');
+	await shot('settings-voice-failed', { fullPage: true });
+	fake.set({ problems: [], engines: { ...fake.status.engines, voice: 'supertonic-3 M5' } });
+
 	await page.getByRole('button', { name: 'Done' }).click();
 	await text('Say "Hey mister AI"');
 	await shot('listening-name');
+	fake.set({ phase: 'talking', route: null });
+	await text('Trying the voice');
+	await shot('trying-voice');
+	fake.set({ phase: 'listening' });
 	fake.set({ problems: [downloadProblem] });
 	await text('Needs attention');
 	await shot('download-failed');

@@ -68,6 +68,11 @@
 					title: 'Anything else?',
 					sub: `Go on without "Hey ${status.name || 'Lull'}", or say thanks.`
 				};
+			case 'talking':
+				return {
+					title: status.route ? 'Reading the answer' : 'Trying the voice',
+					sub: 'Say "stop" to cut it short.'
+				};
 		}
 	});
 </script>
@@ -122,7 +127,9 @@
 						<button class="primary" type="button" onclick={lull.toggleMute}>
 							{status.muted ? 'Unmute' : 'Mute'}
 						</button>
-						{#if busy}
+						{#if status.phase === 'talking'}
+							<button class="ghost" type="button" onclick={lull.cancel}>Stop</button>
+						{:else if busy}
 							<button class="ghost" type="button" onclick={lull.cancel}>Cancel</button>
 						{/if}
 					{:else if connection.state === 'offline' && connection.canStart}

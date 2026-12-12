@@ -1,6 +1,13 @@
 <script lang="ts" module>
 	export type OrbState =
-		'offline' | 'muted' | 'listening' | 'speaking' | 'capturing' | 'thinking' | 'followup';
+		| 'offline'
+		| 'muted'
+		| 'listening'
+		| 'speaking'
+		| 'capturing'
+		| 'thinking'
+		| 'followup'
+		| 'talking';
 </script>
 
 <script lang="ts">
@@ -98,6 +105,22 @@
 		background: radial-gradient(circle at 50% 35%, var(--lull-track), var(--lull-elevated) 72%);
 	}
 
+	/* Lull talks: rings go out from it, the way sound is drawn. */
+	.talking {
+		box-shadow: 0 0 56px rgba(230, 231, 234, 0.12);
+	}
+
+	.talking::before {
+		opacity: 1;
+		border: 1px solid var(--lull-mid);
+		animation: ripple 1.8s ease-out infinite;
+	}
+
+	.talking .core {
+		background: radial-gradient(circle at 50% 35%, var(--lull-quiet), var(--lull-elevated) 72%);
+		animation: breathe 1.2s ease-in-out infinite;
+	}
+
 	.muted .core,
 	.offline .core {
 		background: var(--lull-surface);
@@ -122,6 +145,17 @@
 		}
 		50% {
 			transform: scale(1.025);
+		}
+	}
+
+	@keyframes ripple {
+		from {
+			transform: scale(0.95);
+			opacity: 0.7;
+		}
+		to {
+			transform: scale(1.22);
+			opacity: 0;
 		}
 	}
 

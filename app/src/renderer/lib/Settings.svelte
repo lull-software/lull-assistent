@@ -1,5 +1,11 @@
 <script lang="ts">
-	import { DEFAULT_CONFIG, hearsDutch, type SpeechConfig } from '../../../../src/core/config.ts';
+	import {
+		DEFAULT_CONFIG,
+		hearsDutch,
+		VOICE_MODEL,
+		type SpeechConfig,
+		type VoiceId
+	} from '../../../../src/core/config.ts';
 	import { PROVIDER_NAMES } from '../../../../src/core/messages.ts';
 	import { PROVIDERS, type ProviderId } from '../../../../src/core/types.ts';
 	import { lull } from './state.svelte.ts';
@@ -67,9 +73,44 @@
 		}
 	];
 	const language = $derived(config && hearsDutch(config.listen) ? 'nl' : 'en');
-	const download = $derived(status?.download ?? null);
+	const downloads = $derived(status?.download ?? null);
+	const download = $derived(downloads?.model === VOICE_MODEL ? null : downloads);
 	const downloadFailed = $derived(status?.problems.some((p) => p.code === 'download') ?? false);
 	const mb = (bytes: number) => Math.round(bytes / 2 ** 20);
+
+	// Supertonic's own words for its voices, shortened.
+	const VOICE_ROWS: { label: string; voices: { id: VoiceId; name: string }[] }[] = [
+		{
+			label: "Women's voices",
+			voices: [
+				{ id: 'F1', name: 'Calm' },
+				{ id: 'F2', name: 'Bright' },
+				{ id: 'F3', name: 'Clear' },
+				{ id: 'F4', name: 'Crisp' },
+				{ id: 'F5', name: 'Gentle' }
+			]
+		},
+		{
+			label: "Men's voices",
+			voices: [
+				{ id: 'M1', name: 'Lively' },
+				{ id: 'M2', name: 'Deep' },
+				{ id: 'M3', name: 'Polished' },
+				{ id: 'M4', name: 'Soft' },
+				{ id: 'M5', name: 'Warm' }
+			]
+		}
+	];
+	const voiceDownload = $derived(downloads?.model === VOICE_MODEL ? downloads : null);
+	const voiceProblem = $derived(
+		status?.problems.find((p) => p.code === 'voice' || p.code === 'player') ?? null
+	);
+	const voiceReady = $derived(status?.engines.voice != null);
+
+	async function pickVoice(id: VoiceId) {
+		if (config?.speak.voice !== id) await lull.configure({ speak: { voice: id } });
+		void lull.previewVoice();
+	}
 
 	const followUp = $derived((config?.timing.followUpMs ?? 0) > 0);
 	const keepHistory = $derived((config?.historySize ?? 0) > 0);
@@ -172,6 +213,59 @@
 				</p>
 			{:else}
 				<p class="dim small">Lull answers in the language you speak.</p>
+			{/if}
+		</section>
+
+		<section aria-labelledby="voice">
+			<h2 id="voice">Reading aloud</h2>
+			<label class="check">
+				<input
+					type="checkbox"
+					checked={config.speak.enabled}
+					onchange={(e) => lull.configure({ speak: { enabled: e.currentTarget.checked } })}
+				/>
+				<span>
+					Read answers aloud
+					<span class="dim small block">
+						When you ask out loud. Typed questions stay quiet. Say "stop" to cut it short.
+					</span>
+				</span>
+			</label>
+			{#if config.speak.enabled}
+				{#each VOICE_ROWS as row (row.label)}
+					<div class="voices">
+						<span class="dim small">{row.label}</span>
+						<div class="row" role="radiogroup" aria-label={row.label}>
+							{#each row.voices as v (v.id)}
+								<button
+									type="button"
+									class="voice"
+									role="radio"
+									aria-checked={config.speak.voice === v.id}
+									disabled={!voiceReady}
+									onclick={() => pickVoice(v.id)}>{v.name}</button
+								>
+							{/each}
+						</div>
+					</div>
+				{/each}
+				{#if voiceDownload}
+					<div class="download" role="status">
+						<progress max={voiceDownload.total || undefined} value={voiceDownload.done}></progress>
+						<p class="small">
+							{voiceDownload.total && voiceDownload.done >= voiceDownload.total
+								? 'Unpacking the voice.'
+								: `Downloading the voice, ${mb(voiceDownload.done)}${voiceDownload.total ? ` of ${mb(voiceDownload.total)}` : ''} MB.`}
+							Until it is done, answers are only shown.
+						</p>
+					</div>
+				{:else if voiceProblem}
+					<p class="small" role="status">{voiceProblem.message}</p>
+				{:else if voiceReady}
+					<p class="dim small">Choose a voice to hear it. Every voice speaks English and Dutch.</p>
+				{:else}
+					<p class="dim small">The voice is waiting for the speech model to download first.</p>
+				{/if}
 			{/if}
 		</section>
 
@@ -299,6 +393,8 @@
 					</dd>
 					<dt>Local model</dt>
 					<dd>{status.engines.gate ?? 'Off: only the name and idea phrases count'}</dd>
+					<dt>Voice</dt>
+					<dd>{status.engines.voice ?? 'Off'}</dd>
 					<dt>Processor</dt>
 					<dd>{status.stats.cpuPercent}% of one core</dd>
 					<dt>Memory</dt>
@@ -392,6 +488,40 @@
 	.text {
 		display: grid;
 		gap: 6px;
+	}
+
+	.voices {
+		display: grid;
+		gap: 6px;
+	}
+
+	.row {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+		gap: 4px;
+	}
+
+	.voice {
+		padding: 10px 12px;
+		border: 0;
+		border-radius: var(--lull-radius);
+		background: var(--lull-surface);
+		color: var(--lull-mid);
+	}
+
+	.voice:hover:not(:disabled) {
+		background: var(--lull-hover);
+	}
+
+	.voice[aria-checked='true'] {
+		background: var(--lull-elevated);
+		box-shadow: inset 0 -2px 0 var(--lull-silver);
+		color: var(--lull-silver);
+		font-weight: 500;
+	}
+
+	.voice:disabled {
+		opacity: 0.5;
 	}
 
 	.check {
