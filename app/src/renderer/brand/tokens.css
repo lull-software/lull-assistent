@@ -1,0 +1,23 @@
+/* Copied from lull-software/lull-brand (tokens.css, generated from tokens.json). Change the brand there, then copy it again. */
+:root {
+	color-scheme: dark;
+	--lull-bg: #0a0a0b;
+	--lull-surface: #111113;
+	--lull-elevated: #151618;
+	--lull-hover: #1b1c1f;
+	--lull-hover-strong: #1e1f23;
+	--lull-track: #26272b;
+	--lull-quiet: #3a3c42;
+	--lull-check-border: #6a6d75;
+	--lull-dim: #7e8189;
+	--lull-soft: #9a9da4;
+	--lull-mid: #c2c5cb;
+	--lull-check-fill: #d6d8dd;
+	--lull-silver: #e6e7ea;
+	--lull-brushed: linear-gradient(180deg, #f2f3f5, #c2c5cb);
+	--lull-font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+	--lull-font-mono: ui-monospace, 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', monospace;
+	--lull-radius: 2px;
+	--lull-cut: 16px;
+	--lull-cut-small: 10px;
+}

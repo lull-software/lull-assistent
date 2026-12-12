@@ -1,0 +1,76 @@
+import type { ConfigInfo, Status } from '../../../../src/core/protocol.ts';
+import type { RouteId, TurnRecord } from '../../../../src/core/types.ts';
+import type { Connection, LullApi } from '../../api.ts';
+
+// The window's state: what the daemon last said, kept in sync through the main process.
+
+const api = (window as unknown as { lull: LullApi }).lull;
+
+export type View = 'home' | 'settings';
+
+class Lull {
+	connection = $state<Connection>({ state: 'connecting' });
+	status = $state<Status | null>(null);
+	history = $state<TurnRecord[]>([]);
+	config = $state<ConfigInfo | null>(null);
+	view = $state<View>('home');
+	/** The last thing that went wrong in the window, shown until the next action. */
+	error = $state<string | null>(null);
+
+	constructor() {
+		api.onConnection((c) => this.#setConnection(c));
+		api.onEvent((event) => {
+			if (event.event === 'status') this.status = event.data;
+			else
+				this.history = [...this.history.filter((t) => t.id !== event.data.id), event.data].slice(
+					-200
+				);
+		});
+		void api.connection().then((c) => this.#setConnection(c));
+	}
+
+	#setConnection(c: Connection) {
+		const was = this.connection.state;
+		this.connection = c;
+		if (c.state === 'connected' && was !== 'connected') void this.refresh();
+		if (c.state !== 'connected') this.status = null;
+	}
+
+	async refresh() {
+		await this.#try(async () => {
+			// The status event may have gone out before this window was listening.
+			this.status = await api.call('status');
+			this.history = await api.call('history', { limit: 100 });
+			this.config = await api.call('config');
+		});
+	}
+
+	async #try(fn: () => Promise<unknown>) {
+		this.error = null;
+		try {
+			await fn();
+		} catch (e) {
+			this.error = (e as Error).message.replace(
+				/^Error invoking remote method '[^']+': (Error: )?/,
+				''
+			);
+		}
+	}
+
+	toggleMute = () => this.#try(() => api.call('toggle'));
+	cancel = () => this.#try(() => api.call('cancel'));
+	start = () => this.#try(() => api.startDaemon());
+	open = (path: string) => this.#try(() => api.openPath(path));
+	say = (text: string, route: RouteId) => this.#try(() => api.call('say', { text, route }));
+	clearHistory = () =>
+		this.#try(async () => {
+			await api.call('clearHistory');
+			this.history = [];
+		});
+	configure = (patch: Record<string, unknown>) =>
+		this.#try(async () => {
+			this.config = await api.call('configure', { patch });
+		});
+}
+
+export const lull = new Lull();

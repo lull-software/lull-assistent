@@ -1,0 +1,280 @@
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { DEFAULT_CONFIG } from '../../src/core/config.ts';
+
+// A stand-in for the daemon with made-up turns, for the screenshots and the demo. It speaks the
+// daemon's JSON lines (docs/protocol.md) and never listens to anything.
+
+const MINUTE = 60_000;
+
+/** A finished turn with made-up content, minutesAgo before now. */
+export function sampleTurn(id, minutesAgo, fields, now = Date.now()) {
+	const startedAt = now - minutesAgo * MINUTE;
+	return {
+		id,
+		conversationId: id,
+		route: 'ask',
+		provider: 'claude',
+		heard: fields.request,
+		reply: '',
+		status: 'done',
+		error: null,
+		startedAt,
+		endedAt: startedAt + 4200,
+		typed: false,
+		note: null,
+		...fields
+	};
+}
+
+const NOTES = '/home/you/Documents/Lull/Ideas';
+
+/** A few days of made-up requests, oldest first, as the daemon's history returns them. */
+export function sampleHistory(now = Date.now()) {
+	const t = (id, minutesAgo, fields) => sampleTurn(id, minutesAgo, fields, now);
+	return [
+		t('flour', 60 * 51, {
+			typed: true,
+			request: 'Convert 180 grams of flour to cups',
+			reply:
+				'About 1 and a half cups of plain flour. Spoon it into the cup and level it off, or it packs down and you get too much.'
+		}),
+		t('book-club', 60 * 31, {
+			route: 'idea',
+			request:
+				'I got an idea. A book club where everyone reads a different book on the same subject.',
+			reply:
+				'# A book club with one subject and many books\n\nEveryone reads their own book on a shared subject and brings back what it taught them.\n\n- One subject a month\n- Ten minutes each to share\n- A shared list of what was read',
+			note: `${NOTES}/2026-12-11 0915 A book club with one subject and many books.md`
+		}),
+		t('stretch', 60 * 26, {
+			provider: 'codex',
+			request: 'What is a good stretch for a stiff lower back?',
+			status: 'failed',
+			error: { code: 'limit', message: 'You have hit your usage limit.' }
+		}),
+		t('egg', 190, {
+			request: 'How long do I boil an egg for a soft yolk?',
+			reply:
+				'Six and a half minutes in water that is already boiling, then straight into cold water. The white sets and the yolk stays runny.'
+		}),
+		t('australia', 39, {
+			conversationId: 'capitals',
+			request: 'What is the capital of Australia?',
+			reply:
+				'Canberra. It was built as a compromise between Sydney and Melbourne, which both wanted the title.'
+		}),
+		t('new-zealand', 38, {
+			conversationId: 'capitals',
+			request: 'And New Zealand?',
+			reply: 'Wellington, at the southern tip of the North Island.'
+		}),
+		t('lamp', 4, {
+			route: 'idea',
+			request: 'I got an idea. A lamp that dims itself when the room goes quiet.',
+			reply:
+				'# A lamp that dims when the room goes quiet\n\nA bedside lamp that notices when the talking stops and fades out over a few minutes.\n\n- Listens for silence only and records nothing\n- Fades out over ten minutes\n- A tap on the lamp brings it back',
+			note: `${NOTES}/2026-12-12 1712 A lamp that dims when the room goes quiet.md`
+		})
+	];
+}
+
+export function sampleStatus(now = Date.now()) {
+	return {
+		version: JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url))).version,
+		protocol: 1,
+		pid: 4242,
+		muted: false,
+		speaking: false,
+		phase: 'listening',
+		route: null,
+		provider: 'claude',
+		draft: null,
+		turn: null,
+		problems: [],
+		engines: { listen: 'moonshine-tiny-en', request: null, gate: 'llama3.2:1b' },
+		stats: {
+			startedAt: now - 3 * 60 * MINUTE,
+			audioSeconds: 10_800,
+			vadSeconds: 2_380,
+			utterances: 312,
+			speechSeconds: 1_460,
+			gated: 6,
+			modelCalls: 21,
+			turns: 6,
+			cpuSeconds: 23.8,
+			cpuPercent: 0.22,
+			rssMb: 213
+		}
+	};
+}
+
+const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
+function merge(base, patch) {
+	const out = structuredClone(base);
+	for (const [k, v] of Object.entries(patch))
+		out[k] = isObject(v) && isObject(out[k]) ? merge(out[k], v) : v;
+	return out;
+}
+
+/**
+ * Serves the fake daemon on socketPath. The returned handle changes what it reports:
+ * set() merges into the status, finish() records a turn, failNext() makes the next call of a
+ * method fail, close() stops it as if the daemon quit.
+ */
+export async function startFakeDaemon(socketPath, { history = [], status = sampleStatus() } = {}) {
+	fs.mkdirSync(path.dirname(socketPath), { recursive: true, mode: 0o700 });
+	fs.rmSync(socketPath, { force: true });
+
+	let current = structuredClone(status);
+	let turns = structuredClone(history);
+	let config = structuredClone(DEFAULT_CONFIG);
+	const failures = new Map();
+	const subscribers = new Set();
+	const sockets = new Set();
+
+	const broadcast = (event) => {
+		const line = JSON.stringify(event) + '\n';
+		for (const s of subscribers) s.write(line);
+	};
+	const set = (patch) => {
+		current = { ...current, ...structuredClone(patch) };
+		broadcast({ event: 'status', data: current });
+		return current;
+	};
+	const finish = (turn) => {
+		turns = [...turns.filter((t) => t.id !== turn.id), structuredClone(turn)];
+		broadcast({ event: 'turn', data: turn });
+	};
+	const configInfo = () => ({ path: '~/.config/lull-assistent/config.json', config, problems: [] });
+
+	function handle(method, params = {}) {
+		const failure = failures.get(method);
+		if (failure) {
+			failures.delete(method);
+			throw failure;
+		}
+		switch (method) {
+			case 'status':
+				return current;
+			case 'mute':
+				return set({ muted: true, speaking: false });
+			case 'unmute':
+				return set({ muted: false });
+			case 'toggle':
+				return set({ muted: !current.muted, speaking: false });
+			case 'cancel': {
+				const turn =
+					current.turn?.status === 'thinking'
+						? { ...current.turn, status: 'cancelled' }
+						: current.turn;
+				if (turn !== current.turn) finish({ ...turn, note: null, endedAt: Date.now() });
+				return set({ phase: 'listening', route: null, draft: null, turn });
+			}
+			case 'say':
+				return { turnId: reply(params.text, params.route ?? 'ask') };
+			case 'history':
+				return turns.slice(-(params.limit ?? 50));
+			case 'clearHistory':
+				turns = [];
+				return null;
+			case 'config':
+				return configInfo();
+			case 'configure':
+				config = merge(config, params.patch ?? {});
+				if (config.provider !== current.provider) set({ provider: config.provider });
+				return configInfo();
+			default:
+				throw { code: 'unknown_method', message: `Unknown method ${method}.` };
+		}
+	}
+
+	/** Answers a typed request word by word, the way a provider streams. */
+	function reply(text, route) {
+		const id = `typed-${Date.now()}`;
+		const words = (
+			route === 'idea'
+				? `# ${text.split(/\s+/).slice(0, 6).join(' ')}\n\nA made-up note from the demo daemon.\n\n- Nothing was sent anywhere`
+				: `You asked: ${text}. This made-up answer comes from the demo daemon, word by word.`
+		).split(' ');
+		let turn = sampleTurn(id, 0, { route, request: text, typed: true, status: 'thinking' });
+		set({ phase: 'thinking', route, draft: null, turn });
+		let i = 0;
+		const timer = setInterval(() => {
+			if (current.turn?.id !== id || current.turn.status !== 'thinking')
+				return clearInterval(timer);
+			turn = { ...turn, reply: words.slice(0, ++i).join(' ') };
+			if (i < words.length) return set({ turn });
+			clearInterval(timer);
+			turn = { ...turn, status: 'done', endedAt: Date.now() };
+			finish({ ...turn, note: route === 'idea' ? `${NOTES}/demo.md` : null });
+			set({ phase: 'followup', turn });
+			setTimeout(
+				() => current.phase === 'followup' && set({ phase: 'listening', route: null }),
+				8000
+			);
+		}, 90);
+		return id;
+	}
+
+	const server = net.createServer((socket) => {
+		sockets.add(socket);
+		socket.setEncoding('utf8');
+		let buffer = '';
+		socket.on('data', (chunk) => {
+			buffer += chunk;
+			let nl;
+			while ((nl = buffer.indexOf('\n')) !== -1) {
+				const line = buffer.slice(0, nl);
+				buffer = buffer.slice(nl + 1);
+				let request;
+				try {
+					request = JSON.parse(line);
+				} catch {
+					continue;
+				}
+				const { id, method, params } = request;
+				try {
+					if (method === 'subscribe') subscribers.add(socket);
+					const result = handle(method === 'subscribe' ? 'status' : method, params ?? undefined);
+					socket.write(JSON.stringify({ id, result }) + '\n');
+				} catch (error) {
+					socket.write(
+						JSON.stringify({
+							id,
+							error: { code: error.code ?? 'failed', message: error.message }
+						}) + '\n'
+					);
+				}
+			}
+		});
+		socket.on('error', () => {});
+		socket.on('close', () => {
+			sockets.delete(socket);
+			subscribers.delete(socket);
+		});
+	});
+	await new Promise((resolve, reject) => {
+		server.once('error', reject);
+		server.listen(socketPath, resolve);
+	});
+	fs.chmodSync(socketPath, 0o600);
+
+	return {
+		get status() {
+			return current;
+		},
+		get history() {
+			return turns;
+		},
+		set,
+		finish,
+		failNext: (method, code, message) => failures.set(method, { code, message }),
+		close: () =>
+			new Promise((resolve) => {
+				for (const s of sockets) s.destroy();
+				server.close(() => resolve());
+			})
+	};
+}

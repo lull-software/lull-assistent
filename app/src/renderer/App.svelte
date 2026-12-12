@@ -1,0 +1,253 @@
+<script lang="ts">
+	import { PROVIDER_NAMES } from '../../../src/core/messages.ts';
+	import Composer from './lib/Composer.svelte';
+	import History from './lib/History.svelte';
+	import Logo from './lib/Logo.svelte';
+	import Orb, { type OrbState } from './lib/Orb.svelte';
+	import Settings from './lib/Settings.svelte';
+	import { lull } from './lib/state.svelte.ts';
+	import TurnView from './lib/TurnView.svelte';
+
+	const connection = $derived(lull.connection);
+	const status = $derived(lull.status);
+	const online = $derived(connection.state === 'connected' && status !== null);
+	const provider = $derived(status ? PROVIDER_NAMES[status.provider] : 'the provider');
+	const current = $derived(status?.turn ?? null);
+	const earlier = $derived([...lull.history].reverse().filter((t) => t.id !== current?.id));
+	const busy = $derived(status?.phase === 'capturing' || status?.phase === 'thinking');
+
+	const orb = $derived.by((): OrbState => {
+		if (!online || !status) return 'offline';
+		if (status.muted) return 'muted';
+		if (status.phase === 'listening') return status.speaking ? 'speaking' : 'listening';
+		return status.phase;
+	});
+
+	const headline = $derived.by((): { title: string; sub: string } => {
+		if (connection.state === 'starting') {
+			return { title: 'Starting', sub: 'Loading the speech models. This takes a few seconds.' };
+		}
+		if (connection.state === 'offline') {
+			return {
+				title: 'Lull assistent is not running',
+				sub:
+					connection.reason ||
+					(connection.canStart
+						? 'Start it to listen. It keeps running when you close this window.'
+						: 'Install it first. The README has the steps.')
+			};
+		}
+		if (!status) return { title: 'Connecting', sub: '' };
+		if (status.muted)
+			return { title: 'Muted', sub: 'The microphone is closed. You can still type.' };
+		switch (status.phase) {
+			case 'listening':
+				return {
+					title: 'Listening',
+					sub: 'Say "Hey Lull" to ask something, or "I got an idea" to keep one.'
+				};
+			case 'capturing':
+				return {
+					title: status.route === 'idea' ? 'Taking down your idea' : 'Go on',
+					sub: status.draft?.text ? `"${status.draft.text}"` : ''
+				};
+			case 'thinking':
+				return { title: `Asking ${provider}`, sub: '' };
+			case 'followup':
+				return { title: 'Anything else?', sub: 'Go on without "Hey Lull", or say thanks.' };
+		}
+	});
+</script>
+
+<div class="app">
+	<header>
+		<div class="brand">
+			<Logo />
+			<span>Lull assistent</span>
+		</div>
+		{#if online}
+			<button
+				class="ghost"
+				type="button"
+				onclick={() => (lull.view = lull.view === 'home' ? 'settings' : 'home')}
+			>
+				{lull.view === 'home' ? 'Settings' : 'Done'}
+			</button>
+		{/if}
+	</header>
+
+	{#if lull.error}
+		<p class="error" role="alert">{lull.error}</p>
+	{/if}
+
+	{#if online && lull.view === 'settings'}
+		<Settings />
+	{:else}
+		<main>
+			<div class="now">
+				<section class="state" aria-live="polite">
+					<Orb state={orb} />
+					<div class="words">
+						<h1>{headline.title}</h1>
+						{#if headline.sub}
+							<p class="sub">{headline.sub}</p>
+						{/if}
+					</div>
+				</section>
+
+				{#if status?.problems.length}
+					<section class="problems" aria-labelledby="problems">
+						<h2 id="problems" class="small">Needs attention</h2>
+						{#each status.problems as problem (problem.code)}
+							<p>{problem.message}</p>
+						{/each}
+					</section>
+				{/if}
+
+				<div class="controls">
+					{#if online && status}
+						<button class="primary" type="button" onclick={lull.toggleMute}>
+							{status.muted ? 'Unmute' : 'Mute'}
+						</button>
+						{#if busy}
+							<button class="ghost" type="button" onclick={lull.cancel}>Cancel</button>
+						{/if}
+					{:else if connection.state === 'offline' && connection.canStart}
+						<button class="primary" type="button" onclick={lull.start}>Start Lull assistent</button>
+					{/if}
+				</div>
+
+				{#if online && current}
+					<div class="card">
+						<TurnView turn={current} />
+					</div>
+				{/if}
+
+				{#if online}
+					<Composer disabled={status?.phase === 'thinking'} />
+				{/if}
+			</div>
+
+			{#if online}
+				<div class="earlier">
+					<History turns={earlier} />
+				</div>
+			{/if}
+		</main>
+	{/if}
+</div>
+
+<style>
+	.app {
+		max-width: 1120px;
+		margin: 0 auto;
+		padding: 18px 32px 40px;
+		display: grid;
+		gap: 28px;
+	}
+
+	header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 44px;
+	}
+
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		color: var(--lull-silver);
+	}
+
+	main {
+		display: grid;
+		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+		gap: 56px;
+		align-items: start;
+	}
+
+	.now {
+		display: grid;
+		gap: 24px;
+	}
+
+	.state {
+		display: flex;
+		align-items: center;
+		gap: 28px;
+		min-height: 140px;
+	}
+
+	.words {
+		display: grid;
+		gap: 6px;
+	}
+
+	h1 {
+		font-size: 32px;
+		font-weight: 300;
+		line-height: 1.2;
+		color: var(--lull-silver);
+	}
+
+	.sub {
+		color: var(--lull-soft);
+		max-width: 44ch;
+	}
+
+	.controls {
+		display: flex;
+		gap: 8px;
+		min-height: 44px;
+	}
+
+	/* No red: a problem is silver at weight 500. */
+	.problems {
+		display: grid;
+		gap: 6px;
+		padding: 14px 16px;
+		background: var(--lull-surface);
+		color: var(--lull-silver);
+		font-weight: 500;
+	}
+
+	.problems h2 {
+		font-weight: 400;
+		color: var(--lull-soft);
+	}
+
+	.error {
+		padding: 10px 14px;
+		background: var(--lull-surface);
+		color: var(--lull-silver);
+		font-weight: 500;
+	}
+
+	.earlier {
+		padding-top: 8px;
+	}
+
+	@media (max-width: 820px) {
+		.app {
+			padding: 12px 18px 32px;
+			gap: 20px;
+		}
+
+		main {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 36px;
+		}
+
+		.state {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 20px;
+			min-height: 0;
+		}
+
+		h1 {
+			font-size: 28px;
+		}
+	}
+</style>

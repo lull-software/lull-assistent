@@ -1,0 +1,188 @@
+import electron from 'electron';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { _electron } from 'playwright';
+import { sampleHistory, sampleStatus, sampleTurn, startFakeDaemon } from './fake-daemon.mjs';
+
+// Screenshots of every state of the window, against the fake daemon, with no microphone and no
+// window on screen (Chromium's headless platform). Usage: npm run screenshots [-- <folder>]
+
+const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = path.resolve(process.argv[2] ?? path.join(appDir, 'out/screenshots'));
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-assistent-shots-'));
+const runtime = process.env.XDG_RUNTIME_DIR || scratch;
+const socket = path.join(runtime, `lull-assistent-shots-${process.pid}`, 'daemon.sock');
+const SIZES = { desktop: [1100, 760], phone: [390, 844] };
+
+fs.mkdirSync(outDir, { recursive: true });
+
+const app = await _electron.launch({
+	executablePath: electron,
+	args: [appDir, '--ozone-platform=headless', '--force-device-scale-factor=2'],
+	env: {
+		...process.env,
+		LULL_ASSISTENT_SOCKET: socket,
+		// Electron keeps its own profile here, away from a real copy of the app.
+		XDG_CONFIG_HOME: path.join(scratch, 'config')
+	}
+});
+const page = await app.firstWindow();
+let fake = null;
+
+async function resize([width, height]) {
+	await app.evaluate(
+		({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h),
+		[width, height]
+	);
+	await page.waitForFunction(([w]) => window.innerWidth === w, [width]);
+}
+
+/** Both widths of the current state. fullPage also catches what is below the fold. */
+async function shot(name, { fullPage = false } = {}) {
+	// A full page has nothing to scroll, and the scrollbar would leave a strip of the width out.
+	const noScrollbar = fullPage
+		? await page.addStyleTag({ content: 'html { scrollbar-width: none !important; }' })
+		: null;
+	for (const [kind, size] of Object.entries(SIZES)) {
+		await resize(size);
+		await page.waitForTimeout(450);
+		await page.screenshot({ path: path.join(outDir, `${name}-${kind}.png`), fullPage });
+	}
+	await noScrollbar?.evaluate((el) => el.remove());
+	await resize(SIZES.desktop);
+	console.log(name);
+}
+
+/** Pretends the main process said something about the connection; for states that need a real daemon to fail. */
+async function connection(value) {
+	await app.evaluate(
+		({ BrowserWindow }, v) =>
+			BrowserWindow.getAllWindows()[0].webContents.send('lull:connection', v),
+		value
+	);
+}
+
+const text = (t) => page.getByText(t, { exact: false }).first().waitFor();
+
+try {
+	await resize(SIZES.desktop);
+
+	// Nothing on the socket yet.
+	await text('Start it to listen');
+	await shot('not-running');
+	await connection({ state: 'starting' });
+	await text('Loading the speech models');
+	await shot('starting');
+	await connection({
+		state: 'offline',
+		reason: 'It did not start. Run lull-assistent doctor in a terminal to see why.',
+		canStart: true
+	});
+	await text('did not start');
+	await shot('did-not-start');
+
+	// A first run: no history yet. The app retries the socket every 2 seconds.
+	const first = sampleStatus();
+	first.stats = {
+		...first.stats,
+		utterances: 0,
+		speechSeconds: 0,
+		gated: 0,
+		modelCalls: 0,
+		turns: 0
+	};
+	fake = await startFakeDaemon(socket, { status: first });
+	await text('Nothing yet');
+	await shot('first-run');
+
+	// A few days in. A new connection loads the history.
+	await fake.close();
+	const history = sampleHistory();
+	const lamp = history.at(-1);
+	fake = await startFakeDaemon(socket, { history, status: { ...sampleStatus(), turn: lamp } });
+	await text('Saved to your ideas');
+	await shot('listening', { fullPage: true });
+
+	fake.set({
+		phase: 'capturing',
+		route: 'ask',
+		speaking: true,
+		draft: { route: 'ask', text: 'how far away is the moon' }
+	});
+	await text('Go on');
+	await shot('capturing');
+
+	const moon = sampleTurn('moon', 0, {
+		request: 'How far away is the moon?',
+		heard: 'hey lull how far away is the moon',
+		status: 'thinking',
+		reply: 'On average about 384,400 kilometres. Light covers that in'
+	});
+	fake.set({ phase: 'thinking', speaking: false, draft: null, turn: moon });
+	await text('Asking Claude');
+	await shot('thinking');
+
+	const answered = {
+		...moon,
+		status: 'done',
+		endedAt: Date.now(),
+		reply:
+			'On average about 384,400 kilometres. Light covers that in a little over a second, and the Apollo crews took about three days.'
+	};
+	fake.finish({ ...answered, note: null });
+	fake.set({ phase: 'followup', turn: answered });
+	await text('Anything else?');
+	await shot('follow-up');
+
+	// Typed at the moment a spoken request went out: the daemon refuses it.
+	fake.failNext('say', 'busy', 'Lull is still answering. Cancel it first.');
+	await page.getByLabel('Question').fill('What is the time in Tokyo?');
+	await page.getByRole('button', { name: 'Ask', exact: true }).last().click();
+	await text('still answering');
+	await shot('busy');
+	await page.reload();
+
+	fake.set({ phase: 'listening', route: null, muted: true });
+	await text('The microphone is closed');
+	await shot('muted');
+
+	const failed = sampleTurn('japanese', 0, {
+		request: 'Translate good morning into Japanese',
+		status: 'failed',
+		error: { code: 'limit', message: 'usage limit reached' }
+	});
+	fake.finish(failed);
+	fake.set({
+		muted: false,
+		turn: failed,
+		problems: [
+			{ code: 'mic', message: 'pw-record stopped (1): no microphone found' },
+			{
+				code: 'gate',
+				message: 'The local model at http://127.0.0.1:11434 did not answer (fetch failed).'
+			}
+		]
+	});
+	await text('Needs attention');
+	await shot('needs-attention');
+
+	fake.set({ problems: [], turn: answered });
+	await page.getByRole('button', { name: /book club/ }).click();
+	await text('Show less');
+	await shot('history-open', { fullPage: true });
+
+	await page.getByRole('button', { name: 'Settings' }).click();
+	await text('Answers come from');
+	await shot('settings', { fullPage: true });
+	await page.getByRole('button', { name: 'Clear history' }).click();
+	await text('This cannot be undone');
+	await shot('settings-clear', { fullPage: true });
+} finally {
+	await app.close();
+	await fake?.close();
+	fs.rmSync(scratch, { recursive: true, force: true });
+	fs.rmSync(path.dirname(socket), { recursive: true, force: true });
+}
+console.log(`Saved in ${outDir}`);
