@@ -4,7 +4,7 @@
 // Everything from the socket is untrusted. It is checked and trimmed here, and the widget shows
 // it as plain text only. Tested in test/omarchy.test.ts.
 
-var PHASES = ["listening", "capturing", "thinking", "followup"];
+var PHASES = ["listening", "capturing", "thinking", "followup", "talking"];
 var TURN_STATUSES = ["transcribing", "thinking", "done", "failed", "cancelled"];
 var FAILURES = ["limit", "not_signed_in", "not_installed", "session_lost", "timeout"];
 var PROVIDERS = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" };
@@ -18,6 +18,7 @@ var GLYPHS = {
   capturing: "\u{F036C}", // md-microphone
   thinking: "\u{F0B7B}", // md-chat_processing
   followup: "\u{F0368}", // md-message_reply_text
+  talking: "\u{F057E}", // md-volume_high
   asking: "\u{F0817}" // md-comment_question
 };
 
