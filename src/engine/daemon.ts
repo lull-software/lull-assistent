@@ -479,7 +479,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 	// ---- a listening model that is not installed yet ----
 
-	/** Downloads the configured listening model, then listens with it. */
 	function fetchListen() {
 		const id = speechModelId(config.listen);
 		if (download?.id === id) return;

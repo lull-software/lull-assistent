@@ -225,7 +225,6 @@ try {
 	await name.blur();
 	await text('needs no "Hey mister AI"');
 	await shot('settings-name', { fullPage: true });
-	// Dutch: the daemon downloads Parakeet and keeps listening in English meanwhile.
 	await page.getByRole('radio', { name: /English and Dutch/ }).click();
 	fake.set({ download: { model: 'parakeet-v3', done: 196e6, total: 487e6 } });
 	await text('Downloading the speech model for Dutch');

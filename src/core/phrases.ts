@@ -17,7 +17,7 @@ export function words(text: string): string[] {
 	return n ? n.split(' ') : [];
 }
 
-/** Words that may come before the wake word: "hey Lull", "okay Lull", "hé Lull", "zeg Lull". */
+/** Words that may come before the wake word: "hey Lull", "okay Lull", "hé Lull". */
 const GREETINGS = new Set([
 	'hey',
 	'hi',
