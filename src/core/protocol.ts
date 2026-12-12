@@ -1,0 +1,100 @@
+import type { Config } from './config.ts';
+import type { ProviderId, RouteId, Turn, TurnRecord } from './types.ts';
+
+// The daemon's API: JSON objects, one per line, over a Unix socket only the user can open
+// ($XDG_RUNTIME_DIR/lull-assistent/daemon.sock). The app, the bar widget and the CLI all
+// use it. See docs/protocol.md.
+
+export const PROTOCOL_VERSION = 1;
+
+/** Something the user may need to fix: a missing model, a microphone that failed, ... */
+export interface Problem {
+	code: string;
+	message: string;
+}
+
+export type PhaseName = 'listening' | 'capturing' | 'thinking' | 'followup';
+
+export interface Stats {
+	startedAt: number;
+	/** Audio received, in seconds. */
+	audioSeconds: number;
+	/** Audio the loudness gate passed on to voice detection. The rest cost almost nothing. */
+	vadSeconds: number;
+	/** Stretches of speech transcribed. */
+	utterances: number;
+	speechSeconds: number;
+	/** Utterances the gate sent on: the wake word, an idea phrase or the local model said yes. */
+	gated: number;
+	/** Utterances that needed the local model. */
+	modelCalls: number;
+	/** Requests sent to a provider. */
+	turns: number;
+	/** The daemon's own CPU time since it started, and its share of one core over the last minute. */
+	cpuSeconds: number;
+	cpuPercent: number;
+	rssMb: number;
+}
+
+export interface Status {
+	version: string;
+	protocol: number;
+	pid: number;
+	muted: boolean;
+	/** Someone is talking right now (voice detected). Never says what. */
+	speaking: boolean;
+	phase: PhaseName;
+	route: RouteId | null;
+	provider: ProviderId;
+	/** The request being captured, as heard so far. */
+	draft: { route: RouteId; text: string } | null;
+	/** The turn in progress, or else the last one. */
+	turn: Turn | null;
+	problems: Problem[];
+	engines: { listen: string; request: string | null; gate: string | null };
+	stats: Stats;
+}
+
+export interface Methods {
+	status: { params: void; result: Status };
+	/** Answers with the status, then sends events on the same connection. */
+	subscribe: { params: void; result: Status };
+	mute: { params: void; result: Status };
+	unmute: { params: void; result: Status };
+	toggle: { params: void; result: Status };
+	cancel: { params: void; result: Status };
+	/** A typed request, as if spoken. */
+	say: { params: { text: string; route?: RouteId }; result: { turnId: string } };
+	history: { params: { limit?: number } | void; result: TurnRecord[] };
+	clearHistory: { params: void; result: null };
+	config: { params: void; result: ConfigInfo };
+	/** Merges settings into the config file and applies them. */
+	configure: { params: { patch: Record<string, unknown> }; result: ConfigInfo };
+	/** Reads the config file again. */
+	reload: { params: void; result: ConfigInfo };
+}
+
+export type Method = keyof Methods;
+
+export interface ConfigInfo {
+	path: string;
+	config: Config;
+	problems: string[];
+}
+
+export interface Request {
+	id: number | string;
+	method: Method;
+	params?: unknown;
+}
+
+export type Response =
+	{ id: number | string; result: unknown } | { id: number | string | null; error: Problem };
+
+export type ServerEvent =
+	| { event: 'status'; data: Status }
+	/** A turn finished: answered, failed or cancelled. */
+	| { event: 'turn'; data: TurnRecord };
+
+/** The longest line either side may send. */
+export const MAX_LINE = 256 * 1024;
