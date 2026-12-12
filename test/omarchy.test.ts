@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +14,16 @@ const read = (file: string) => fs.readFileSync(path.join(dir, file), 'utf8');
 const Logic: Record<string, any> = {};
 vm.runInNewContext(read('Logic.js').replace(/^\.pragma library$/m, ''), Logic);
 
-const MODES = ['off', 'muted', 'listening', 'problem', 'capturing', 'thinking', 'followup'];
+const MODES = [
+	'off',
+	'muted',
+	'listening',
+	'problem',
+	'capturing',
+	'thinking',
+	'followup',
+	'asking'
+];
 
 const status = (fields: Record<string, unknown> = {}) => ({
 	version: '0.1.0',
@@ -26,6 +36,7 @@ const status = (fields: Record<string, unknown> = {}) => ({
 	provider: 'claude',
 	draft: null,
 	turn: null,
+	question: null,
 	problems: [],
 	engines: {},
 	stats: {},
@@ -151,6 +162,17 @@ describe('what the bar shows', () => {
 		expect(Logic.modeOf(true, s({}))).toBe('listening');
 	});
 
+	it('shows a question while a turn waits for it, also when muted', () => {
+		const question = { id: 'q', title: 'Use create_event from calendar', detail: 'a: 1\n\nb:   2' };
+		const asking = s({ phase: 'thinking', muted: true, question });
+		expect(asking.question).toEqual({ title: question.title, detail: 'a: 1\nb: 2' });
+		expect(Logic.modeOf(true, asking)).toBe('asking');
+		expect(s({ phase: 'listening', question }).question).toBeNull();
+		expect(s({ phase: 'thinking', question: { title: 42 } }).question).toBeNull();
+		const long = s({ phase: 'thinking', question: { title: 't', detail: 'x\n'.repeat(20) } });
+		expect(long.question.detail.split('\n')).toHaveLength(8);
+	});
+
 	it('has a glyph for every mode', () => {
 		for (const mode of MODES) expect(Logic.glyph(mode)).toMatch(/^[\u{F0000}-\u{FFFFF}]$/u);
 		expect(Logic.glyph('nonsense')).toBe(Logic.glyph('off'));
@@ -159,6 +181,8 @@ describe('what the bar shows', () => {
 	it('sends only fixed requests', () => {
 		expect(JSON.parse(Logic.request(4, 'toggle'))).toEqual({ id: 4, method: 'toggle' });
 		expect(Logic.request(1, 'subscribe').endsWith('\n')).toBe(true);
+		expect(JSON.parse(Logic.answerRequest(5, true)).params).toEqual({ allow: true });
+		expect(JSON.parse(Logic.answerRequest(6, 'yes')).params).toEqual({ allow: false });
 	});
 });
 
@@ -184,6 +208,13 @@ describe('the QML', () => {
 		expect(source).not.toMatch(/\bLabel\s*\{|RichText|StyledText|MarkdownText/);
 	});
 
+	const qmllint = ['/usr/lib/qt6/bin/qmllint', '/usr/bin/qmllint'].find((p) => fs.existsSync(p));
+	it.skipIf(!qmllint)('parses', () => {
+		const files = qml.map((f) => path.join(dir, f));
+		const lint = spawnSync(qmllint!, files, { encoding: 'utf8' });
+		expect(`${lint.stdout}${lint.stderr}`).not.toMatch(/\[syntax\]/);
+	});
+
 	it('runs no commands', () => {
 		expect(source).not.toMatch(/\.run\(|Process\s*\{|execDetached|startDetached/);
 	});
@@ -193,7 +224,7 @@ describe('the QML', () => {
 		const nl = JSON.parse(read('i18n/nl.json'));
 		expect(Object.keys(nl).sort()).toEqual(Object.keys(en).sort());
 		// Every key the QML names, also inside a condition such as t.typed ? "turn.typed" : ...
-		const keys = /"((?:state|hint|turn|failure|action|off)\.[A-Za-z_.]+|title)"/g;
+		const keys = /"((?:state|hint|turn|failure|action|off|question)\.[A-Za-z_.]+|title)"/g;
 		const used = new Set<string>([...source.matchAll(keys)].map((m) => m[1] ?? ''));
 		expect(used).toContain('turn.typed');
 		for (const mode of MODES) used.add(`state.${mode}`).add(`hint.${mode}`);

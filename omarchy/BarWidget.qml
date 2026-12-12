@@ -8,7 +8,7 @@ import "Logic.js" as Logic
 
 // Lull assistent in the bar: whether it listens, a click to mute, and the last answer on a right
 // click. It follows the daemon over its socket (docs/protocol.md). It never hears audio itself,
-// and it sends only fixed requests: subscribe, toggle and cancel.
+// and it sends only fixed requests: subscribe, toggle, cancel, and yes or no to a question.
 
 BarWidget {
   id: root
@@ -27,7 +27,7 @@ BarWidget {
   property int retryMs: 1000
 
   readonly property string mode: Logic.modeOf(connected, lull)
-  readonly property bool busy: mode === "capturing" || mode === "thinking"
+  readonly property bool busy: mode === "capturing" || mode === "thinking" || mode === "asking"
 
   readonly property string stateText: {
     if (mode === "thinking") return strings.t("state.thinking").arg(Logic.providerName(lull.provider))
@@ -42,6 +42,12 @@ BarWidget {
   function send(method) {
     if (!socket.connected) return
     socket.write(Logic.request(nextId++, method))
+    socket.flush()
+  }
+
+  function answer(allow) {
+    if (!socket.connected) return
+    socket.write(Logic.answerRequest(nextId++, allow))
     socket.flush()
   }
 
@@ -92,12 +98,11 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: Logic.glyph(root.mode)
-    // Words are being taken down for a provider, or something needs fixing.
-    active: root.mode === "capturing" || root.mode === "problem"
+    active: root.mode === "capturing" || root.mode === "asking" || root.mode === "problem"
     dimmed: root.mode === "off"
     tooltipText: root.tooltip
     onPressed: function(mouseButton) {
-      if (mouseButton === Qt.RightButton) {
+      if (mouseButton === Qt.RightButton || root.mode === "asking") {
         root.popupOpen = !root.popupOpen
       } else if (root.connected) {
         root.send("toggle")

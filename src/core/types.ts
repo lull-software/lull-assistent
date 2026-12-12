@@ -48,6 +48,14 @@ export interface Turn {
 	typed: boolean;
 }
 
+/** A tool call that changes something, waiting for the user's yes. The turn waits with it. */
+export interface Question {
+	id: string;
+	title: string;
+	detail: string;
+	askedAt: number;
+}
+
 /** A finished turn as the history keeps it. */
 export interface TurnRecord extends Turn {
 	/** The idea note this turn wrote, if any. */

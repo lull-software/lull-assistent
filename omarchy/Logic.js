@@ -17,7 +17,8 @@ var GLYPHS = {
   problem: "\u{F1989}", // md-microphone_question
   capturing: "\u{F036C}", // md-microphone
   thinking: "\u{F0B7B}", // md-chat_processing
-  followup: "\u{F0368}" // md-message_reply_text
+  followup: "\u{F0368}", // md-message_reply_text
+  asking: "\u{F0817}" // md-comment_question
 };
 
 /** One line of plain text, at most max characters. Anything but a string gives "". */
@@ -32,6 +33,13 @@ function providerName(id) {
 
 function knownProvider(id) {
   return Object.prototype.hasOwnProperty.call(PROVIDERS, id) ? id : "claude";
+}
+
+function clipLines(text, max, maxLines) {
+  if (typeof text !== "string") return "";
+  var lines = text.split("\n").map(function (l) { return l.replace(/\s+/g, " ").trim(); });
+  var kept = lines.filter(function (l) { return l; }).slice(0, maxLines).join("\n");
+  return kept.length > max ? kept.slice(0, max - 1) + "…" : kept;
 }
 
 /** The heading of an idea note, or "". */
@@ -67,6 +75,11 @@ function readTurn(raw) {
   };
 }
 
+function readQuestion(raw) {
+  if (!raw || typeof raw !== "object" || typeof raw.title !== "string" || !raw.title.trim()) return null;
+  return { title: clip(raw.title, 160), detail: clipLines(raw.detail, 400, 8) };
+}
+
 /** The parts of the daemon's status the widget uses, or null when it does not look like one. */
 function readStatus(raw) {
   if (!raw || typeof raw !== "object" || PHASES.indexOf(raw.phase) < 0) return null;
@@ -85,6 +98,7 @@ function readStatus(raw) {
     provider: knownProvider(raw.provider),
     draft: raw.draft && typeof raw.draft === "object" ? clip(raw.draft.text, 200) : "",
     turn: readTurn(raw.turn),
+    question: raw.phase === "thinking" ? readQuestion(raw.question) : null,
     problems: problems
   };
 }
@@ -103,9 +117,10 @@ function parse(line) {
   return null;
 }
 
-/** What the widget shows: off, muted, listening, problem, capturing, thinking or followup. */
 function modeOf(connected, status) {
   if (!connected || !status) return "off";
+  // A question waits for an answer even while muted: the card has the buttons.
+  if (status.question) return "asking";
   if (status.muted) return "muted";
   if (status.phase !== "listening") return status.phase;
   return status.problems.length ? "problem" : "listening";
@@ -123,4 +138,8 @@ function failureKey(code) {
 /** A request for the socket. Only fixed method names; nothing the daemon sent goes back. */
 function request(id, method) {
   return JSON.stringify({ id: id, method: method }) + "\n";
+}
+
+function answerRequest(id, allow) {
+  return JSON.stringify({ id: id, method: "answer", params: { allow: allow === true } }) + "\n";
 }

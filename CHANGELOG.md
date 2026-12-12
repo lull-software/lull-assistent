@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+- Tools: Claude can use MCP servers from `tools.servers`. Tools in `allow` run at once, and every other tool waits for a spoken "yes", the app, the bar card or `lull-assistent allow`.
+
 - The daemon: loudness gate, Silero VAD, Moonshine tiny, a three-tier gate with a local model in Ollama, and a state machine for requests, ideas, follow-ups and cancelling.
 - Providers: Claude Code, Codex and Antigravity, through their CLIs, with resumed sessions for follow-ups.
 - Ideas are saved as Markdown notes with frontmatter, also when the provider fails.

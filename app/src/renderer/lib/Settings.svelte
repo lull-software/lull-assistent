@@ -43,6 +43,14 @@
 		confirmClear = false;
 	}
 
+	const servers = $derived(Object.entries(config?.tools.servers ?? {}));
+
+	function setServer(name: string, enabled: boolean) {
+		if (!config) return;
+		const all = config.tools.servers;
+		void lull.configure({ tools: { servers: { ...all, [name]: { ...all[name], enabled } } } });
+	}
+
 	const followUp = $derived((config?.timing.followUpMs ?? 0) > 0);
 	const keepHistory = $derived((config?.historySize ?? 0) > 0);
 </script>
@@ -69,6 +77,33 @@
 			</div>
 			<p class="dim small">
 				Lull starts the app you are signed in to. It never sees your password or a key.
+			</p>
+		</section>
+
+		<section aria-labelledby="tools">
+			<h2 id="tools">Tools</h2>
+			{#each servers as [name, server] (name)}
+				<label class="check">
+					<input
+						type="checkbox"
+						checked={server.enabled}
+						onchange={(e) => setServer(name, e.currentTarget.checked)}
+					/>
+					<span>
+						{name}
+						<span class="dim small block">
+							{server.allow.length
+								? `${server.allow.join(', ')} run without asking. Other tools ask you first.`
+								: 'Every tool asks you first.'}
+						</span>
+					</span>
+				</label>
+			{:else}
+				<p class="dim small">No tools yet.</p>
+			{/each}
+			<p class="dim small">
+				{config.provider === 'claude' ? 'Claude' : 'Only Claude'} can use these MCP servers when it answers.
+				Add one under "tools" in <span class="path">{lull.config?.path}</span>.
 			</p>
 		</section>
 
@@ -296,6 +331,10 @@
 	.buttons {
 		display: flex;
 		gap: 8px;
+	}
+
+	.path {
+		overflow-wrap: anywhere;
 	}
 
 	dl {

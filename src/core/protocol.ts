@@ -1,5 +1,5 @@
 import type { Config } from './config.ts';
-import type { ProviderId, RouteId, Turn, TurnRecord } from './types.ts';
+import type { ProviderId, Question, RouteId, Turn, TurnRecord } from './types.ts';
 
 // The daemon's API: JSON objects, one per line, over a Unix socket only the user can open
 // ($XDG_RUNTIME_DIR/lull-assistent/daemon.sock). The app, the bar widget and the CLI all
@@ -50,6 +50,7 @@ export interface Status {
 	draft: { route: RouteId; text: string } | null;
 	/** The turn in progress, or else the last one. */
 	turn: Turn | null;
+	question: Question | null;
 	problems: Problem[];
 	engines: { listen: string; request: string | null; gate: string | null };
 	stats: Stats;
@@ -72,6 +73,9 @@ export interface Methods {
 	configure: { params: { patch: Record<string, unknown> }; result: ConfigInfo };
 	/** Reads the config file again. */
 	reload: { params: void; result: ConfigInfo };
+	/** Asks the user before a tool changes something. Answers once the user did, or after a minute. */
+	ask: { params: { title: string; detail: string }; result: { allow: boolean; reason: string } };
+	answer: { params: { allow: boolean }; result: Status };
 }
 
 export type Method = keyof Methods;

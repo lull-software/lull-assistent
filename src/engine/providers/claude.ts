@@ -1,3 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { McpServer } from '../../core/config.ts';
+import { TOOLS_NOTE } from '../../core/prompts.ts';
+import { APPROVE_TOOL, LULL_SERVER, allowedTools, enabledServers } from '../../core/tools.ts';
+import { paths } from '../paths.ts';
 import type { Exit } from '../proc.ts';
 import {
 	ProviderError,
@@ -19,13 +26,52 @@ export interface ClaudeOptions {
 	tools: string[];
 }
 
+/** MCP servers for Claude, written to a file only the user can read: their env may hold keys. */
+export interface ClaudeMcp {
+	file: string;
+	allowed: string[];
+}
+
+export function mcpConfig(servers: Record<string, McpServer>, socket: string) {
+	const cli = fileURLToPath(new URL('../../cli.ts', import.meta.url));
+	const mcpServers: Record<
+		string,
+		{ command: string; args: string[]; env: Record<string, string> }
+	> = {
+		[LULL_SERVER]: {
+			command: process.execPath,
+			args: [cli, 'mcp'],
+			env: { LULL_ASSISTENT_SOCKET: socket }
+		}
+	};
+	for (const [name, s] of enabledServers(servers)) {
+		mcpServers[name] = { command: s.command, args: s.args, env: s.env };
+	}
+	return { mcpServers };
+}
+
+export function writeMcpConfig(servers: Record<string, McpServer>): ClaudeMcp | null {
+	if (!enabledServers(servers).length) return null;
+	const file = path.join(path.dirname(paths.socket), 'claude-mcp.json');
+	fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+	fs.writeFileSync(file, JSON.stringify(mcpConfig(servers, paths.socket)), { mode: 0o600 });
+	fs.chmodSync(file, 0o600);
+	return { file, allowed: allowedTools(servers) };
+}
+
 const LOST = /no conversation found/i;
 
 /**
  * Claude Code in print mode, on the user's own subscription. `--restricted` drops the tools that
- * run code or edit files and ignores settings files, so only the tools named here exist.
+ * run code or edit files and ignores settings files, so only the tools named here and the
+ * servers in the MCP config exist. A call to a tool that is not allowed outright goes to Lull's
+ * approve tool, which asks the user.
  */
-export function claudeArgs(options: ClaudeOptions, request: ProviderRequest): string[] {
+export function claudeArgs(
+	options: ClaudeOptions,
+	request: ProviderRequest,
+	mcp: ClaudeMcp | null = null
+): string[] {
 	const args = [
 		'-p',
 		'--output-format',
@@ -40,9 +86,11 @@ export function claudeArgs(options: ClaudeOptions, request: ProviderRequest): st
 		'--model',
 		options.model,
 		'--append-system-prompt',
-		request.instructions
+		mcp ? request.instructions + TOOLS_NOTE : request.instructions
 	];
-	if (options.tools.length) args.push('--allowedTools', options.tools.join(','));
+	const allowed = [...options.tools, ...(mcp?.allowed ?? [])];
+	if (allowed.length) args.push('--allowedTools', allowed.join(','));
+	if (mcp) args.push('--mcp-config', mcp.file, '--permission-prompt-tool', APPROVE_TOOL);
 	if (request.resume) args.push('--resume', request.resume);
 	return args;
 }
@@ -84,7 +132,7 @@ export function claudeParser(resume: string | null): StreamParser {
 	};
 }
 
-export function claudeProvider(options: ClaudeOptions): Provider {
+export function claudeProvider(options: ClaudeOptions, mcp: ClaudeMcp | null = null): Provider {
 	return {
 		id: 'claude',
 		label: 'Claude',
@@ -92,7 +140,7 @@ export function claudeProvider(options: ClaudeOptions): Provider {
 		run(request, onText) {
 			return runCli(
 				this,
-				claudeArgs(options, request),
+				claudeArgs(options, request, mcp),
 				request.prompt,
 				request.cwd,
 				claudeParser(request.resume),

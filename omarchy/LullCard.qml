@@ -4,8 +4,8 @@ import qs.Commons as Commons
 import qs.Ui
 import "Logic.js" as Logic
 
-// The card a right click opens: the state, what needs fixing, how to start Lull, and the last
-// request with its answer. Every text from the daemon is shown as plain text.
+// The card a right click opens: the state, a question that waits, what needs fixing, how to
+// start Lull, and the last request with its answer. Every text from the daemon is plain text.
 
 Column {
   id: content
@@ -13,6 +13,7 @@ Column {
   required property var widget
   readonly property var lull: widget.lull
   readonly property var turn: lull ? lull.turn : null
+  readonly property var question: lull ? lull.question : null
   readonly property color quiet: Qt.darker(Commons.Color.popups.text, 1.3)
 
   spacing: Style.space(10)
@@ -61,6 +62,47 @@ Column {
     visible: content.widget.mode === "off"
     text: strings.t("off.help")
     font.pixelSize: Style.font.bodySmall
+  }
+
+  Column {
+    visible: content.question !== null
+    width: parent.width
+    spacing: Style.space(6)
+
+    PlainText {
+      text: strings.t("question.label").arg(Logic.providerName(content.lull ? content.lull.provider : ""))
+      font.pixelSize: Style.font.caption
+      color: content.quiet
+    }
+    PlainText {
+      text: content.question ? content.question.title : ""
+      font.bold: true
+    }
+    PlainText {
+      visible: text !== ""
+      text: content.question ? content.question.detail : ""
+    }
+    Row {
+      spacing: Style.space(6)
+
+      Button {
+        text: strings.t("action.allow")
+        foreground: Commons.Color.popups.text
+        bordered: true
+        onClicked: content.widget.answer(true)
+      }
+      Button {
+        text: strings.t("action.deny")
+        foreground: Commons.Color.popups.text
+        bordered: true
+        onClicked: content.widget.answer(false)
+      }
+    }
+    PlainText {
+      text: strings.t("question.hint")
+      font.pixelSize: Style.font.caption
+      color: content.quiet
+    }
   }
 
   PlainText {

@@ -15,10 +15,12 @@
 	const current = $derived(status?.turn ?? null);
 	const earlier = $derived([...lull.history].reverse().filter((t) => t.id !== current?.id));
 	const busy = $derived(status?.phase === 'capturing' || status?.phase === 'thinking');
+	const question = $derived(status?.question ?? null);
 
 	const orb = $derived.by((): OrbState => {
 		if (!online || !status) return 'offline';
 		if (status.muted) return 'muted';
+		if (question) return 'followup';
 		if (status.phase === 'listening') return status.speaking ? 'speaking' : 'listening';
 		return status.phase;
 	});
@@ -38,6 +40,14 @@
 			};
 		}
 		if (!status) return { title: 'Connecting', sub: '' };
+		if (question) {
+			return {
+				title: 'Say yes or no',
+				sub: status.muted
+					? 'The microphone is closed, so answer below.'
+					: `${provider} asks before it changes something.`
+			};
+		}
 		if (status.muted)
 			return { title: 'Muted', sub: 'The microphone is closed. You can still type.' };
 		switch (status.phase) {
@@ -116,6 +126,21 @@
 						<button class="primary" type="button" onclick={lull.start}>Start Lull assistent</button>
 					{/if}
 				</div>
+
+				{#if online && question}
+					<section class="question" aria-labelledby="question-title">
+						<p class="small dim">{provider} wants to</p>
+						<h2 id="question-title">{question.title}</h2>
+						{#if question.detail}
+							<p class="detail">{question.detail}</p>
+						{/if}
+						<div class="answers">
+							<button class="primary" type="button" onclick={() => lull.answer(true)}>Allow</button>
+							<button class="ghost" type="button" onclick={() => lull.answer(false)}>Don't</button>
+						</div>
+						<p class="small dim">With no answer, Lull says no after a minute.</p>
+					</section>
+				{/if}
 
 				{#if online && current}
 					<div class="card">
@@ -226,6 +251,35 @@
 
 	.earlier {
 		padding-top: 8px;
+	}
+
+	.question {
+		display: grid;
+		gap: 8px;
+		padding: 16px 18px;
+		border-radius: var(--lull-radius);
+		background: var(--lull-elevated);
+		box-shadow: inset 2px 0 0 var(--lull-silver);
+	}
+
+	.question h2 {
+		font-size: 18px;
+		font-weight: 500;
+		color: var(--lull-silver);
+	}
+
+	.detail {
+		color: var(--lull-mid);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		max-height: 240px;
+		overflow: auto;
+	}
+
+	.answers {
+		display: flex;
+		gap: 8px;
+		margin-top: 6px;
 	}
 
 	@media (max-width: 820px) {

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Sound } from '../core/machine.ts';
 import { notification } from '../core/messages.ts';
-import type { TurnRecord } from '../core/types.ts';
+import type { Question, TurnRecord } from '../core/types.ts';
 import { encodeWav } from './audio.ts';
 import { onPath } from './proc.ts';
 
@@ -93,6 +93,16 @@ export function createFeedback(
 				`--urgency=${turn.status === 'failed' ? 'normal' : 'low'}`,
 				escape(message.title),
 				escape(message.body)
+			]);
+		},
+		ask(question: Question) {
+			if (!enabled().notifications || !notifier) return;
+			const body = [question.detail, 'Say yes or no, or answer in the app.'].filter(Boolean);
+			run(notifier, [
+				'--app-name=Lull',
+				'--urgency=normal',
+				escape(question.title),
+				escape(body.join('\n\n'))
 			]);
 		}
 	};

@@ -124,6 +124,25 @@ try {
 	await text('Asking Claude');
 	await shot('thinking');
 
+	const invite = sampleTurn('invite', 0, {
+		request: 'Put the dentist on Friday at ten in my calendar',
+		heard: 'hey lull put the dentist on friday at ten in my calendar',
+		status: 'thinking',
+		reply: ''
+	});
+	fake.set({
+		turn: invite,
+		question: {
+			id: 'q1',
+			title: 'Use create_event from calendar',
+			detail: 'title: Dentist\nstart: Friday 10:00\nlength: 30 minutes',
+			askedAt: Date.now()
+		}
+	});
+	await text('Say yes or no');
+	await shot('asking');
+	fake.set({ question: null, turn: moon });
+
 	const answered = {
 		...moon,
 		status: 'done',
