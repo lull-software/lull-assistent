@@ -283,14 +283,16 @@ describe('reading answers aloud', () => {
 		[1200, { type: 'timeout', timer: 'capture' }],
 		[3000, { type: 'replyDone', turnId: 'id1', text: '**Twenty past nine.**', sessionId: 's1' }]
 	];
+	const say = (id: string, text: string, more = false, lang = 'en') =>
+		({ type: 'speak', id, text, more, lang }) as const;
 
 	it('says the answer instead of chiming, and opens the follow-up once it is said', () => {
 		const said = run(asked, talking);
-		expect(said.state.phase).toMatchObject({ kind: 'talking', id: 'id1' });
-		expect(said.effects).toContainEqual({ type: 'speak', id: 'id1', text: 'Twenty past nine.' });
+		expect(said.state.phase).toMatchObject({ kind: 'talking', id: 'id3' });
+		expect(said.effects).toContainEqual(say('id3', 'Twenty past nine.'));
 		expect(said.effects).not.toContainEqual({ type: 'sound', sound: 'done' });
 
-		const done = run([[9000, { type: 'spoken', id: 'id1' }]], said.state);
+		const done = run([[9000, { type: 'spoken', id: 'id3' }]], said.state);
 		expect(done.state.phase).toMatchObject({ kind: 'followup', until: 17_000 });
 		expect(done.effects).toEqual([{ type: 'timer', timer: 'followup', at: 17_000 }]);
 	});
@@ -303,8 +305,8 @@ describe('reading answers aloud', () => {
 
 		const stopped = run([[5000, heard('Lull, stop.')]], said.state);
 		expect(stopped.state.phase.kind).toBe('listening');
-		expect(stopped.effects).toContainEqual({ type: 'hush', id: 'id1' });
-		const late = run([[6000, { type: 'spoken', id: 'id1' }]], stopped.state);
+		expect(stopped.effects).toContainEqual({ type: 'hush', id: 'id3' });
+		const late = run([[6000, { type: 'spoken', id: 'id3' }]], stopped.state);
 		expect(late.state.phase.kind).toBe('listening');
 		expect(late.effects).toEqual([]);
 	});
@@ -314,7 +316,7 @@ describe('reading answers aloud', () => {
 		for (const event of [{ type: 'cancel' }, { type: 'mute' }] as Event[]) {
 			const { state, effects } = run([[4000, event]], said.state);
 			expect(state.phase.kind).toBe('listening');
-			expect(effects).toContainEqual({ type: 'hush', id: 'id1' });
+			expect(effects).toContainEqual({ type: 'hush', id: 'id3' });
 		}
 	});
 
@@ -325,7 +327,7 @@ describe('reading answers aloud', () => {
 			said.state,
 			'next'
 		);
-		expect(typed.effects).toContainEqual({ type: 'hush', id: 'id1' });
+		expect(typed.effects).toContainEqual({ type: 'hush', id: 'id3' });
 		expect(runEffect(typed.effects)?.resume).toBe('s1');
 	});
 
@@ -333,6 +335,7 @@ describe('reading answers aloud', () => {
 		const typed = run(
 			[
 				[0, { type: 'typed', text: 'what time is it in tokyo', route: 'ask' }],
+				[1000, { type: 'replyDelta', turnId: 'id1', text: 'Twenty past nine. It is' }],
 				[2000, { type: 'replyDone', turnId: 'id1', text: 'Twenty past nine.', sessionId: null }]
 			],
 			talking
@@ -359,6 +362,7 @@ describe('reading answers aloud', () => {
 				[0, heard('I got an idea', ideaOpener)],
 				[1000, heard('a lamp that dims when I talk')],
 				[2400, { type: 'timeout', timer: 'capture' }],
+				[3000, { type: 'replyDelta', turnId: 'id1', text: '# A dimming lamp\n\nA lamp. It' }],
 				[
 					4000,
 					{ type: 'replyDone', turnId: 'id1', text: '# A dimming lamp\n\nA lamp.', sessionId: null }
@@ -366,24 +370,176 @@ describe('reading answers aloud', () => {
 			],
 			talking
 		);
-		expect(idea.effects).toContainEqual({
-			type: 'speak',
-			id: 'id1',
-			text: 'Idea saved: A dimming lamp.'
-		});
+		expect(idea.effects.filter((e) => e.type === 'speak')).toEqual([
+			say('id3', 'Idea saved: A dimming lamp.')
+		]);
 	});
 
 	it('plays a voice sample, and listens again afterwards without a follow-up', () => {
 		const sample = run([[0, { type: 'preview', text: 'Hi, this is how I sound.' }]], talking);
 		expect(sample.state.phase).toMatchObject({ kind: 'talking', conversation: null });
-		expect(sample.effects).toEqual([
-			{ type: 'speak', id: 'id1', text: 'Hi, this is how I sound.' }
-		]);
+		expect(sample.effects).toEqual([say('id1', 'Hi, this is how I sound.')]);
 		const done = run([[3000, { type: 'spoken', id: 'id1' }]], sample.state);
 		expect(done.state.phase.kind).toBe('listening');
 		expect(done.effects).toEqual([]);
 
 		const busy = run([...asked.slice(0, 2), [1500, { type: 'preview', text: 'Hi.' }]], talking);
 		expect(busy.state.phase.kind).toBe('thinking');
+	});
+});
+
+describe('reading an answer while it streams in', () => {
+	const talking = initialState({ ...settings, speak: true }, false);
+	const say = (id: string, text: string, more = false, lang = 'en') =>
+		({ type: 'speak', id, text, more, lang }) as const;
+	const delta = (at: number, text: string): [number, Event] => [
+		at,
+		{ type: 'replyDelta', turnId: 'id1', text }
+	];
+	const asked: [number, Event][] = [
+		[0, heard('hey lull what is the capital of australia', ask)],
+		[1200, { type: 'timeout', timer: 'capture' }],
+		delta(2000, 'Canberra is the capital'),
+		delta(2100, 'Canberra is the capital of Australia. About'),
+		delta(2200, 'Canberra is the capital of Australia. About 470 thousand people live there.')
+	];
+	const full = 'Canberra is the capital of Australia. About 470 thousand people live there.';
+	const done: [number, Event] = [
+		2300,
+		{ type: 'replyDone', turnId: 'id1', text: full, sessionId: 's1' }
+	];
+
+	it('starts on the first whole sentence and says the rest once the answer is done', () => {
+		const streaming = run(asked, talking);
+		expect(streaming.state.phase).toMatchObject({ kind: 'thinking', reading: { talk: 'id3' } });
+		expect(streaming.effects.filter((e) => e.type === 'speak')).toEqual([
+			say('id3', 'Canberra is the capital of Australia.', true)
+		]);
+
+		const finished = run([done], streaming.state, 'later');
+		expect(finished.state.phase).toMatchObject({ kind: 'talking', id: 'id3' });
+		expect(finished.effects).toContainEqual(say('id3', 'About 470 thousand people live there.'));
+		expect(finished.effects).not.toContainEqual({ type: 'sound', sound: 'done' });
+		const followUp = run([[9000, { type: 'spoken', id: 'id3' }]], finished.state);
+		expect(followUp.state.phase.kind).toBe('followup');
+	});
+
+	it('ends the talk with nothing more to say once a long answer was cut short', () => {
+		const long = Array.from({ length: 30 }, (_, i) => `This is sentence number ${i + 1}.`);
+		const streaming = run([...asked.slice(0, 2), delta(2000, long.join(' '))], talking);
+		const [first] = streaming.effects.filter((e) => e.type === 'speak');
+		expect(first).toMatchObject({
+			more: true,
+			text: expect.stringMatching(/The rest is on screen\.$/)
+		});
+		const finished = run(
+			[[2300, { type: 'replyDone', turnId: 'id1', text: long.join(' '), sessionId: null }]],
+			streaming.state,
+			'later'
+		);
+		expect(finished.effects.filter((e) => e.type === 'speak')).toEqual([say('id3', '')]);
+	});
+
+	it('hears itself while it reads, and "stop" lets the answer finish on screen only', () => {
+		const streaming = run(asked, talking);
+		const echo = run([[2250, heard('Canberra is the capital of Australia.')]], streaming.state);
+		expect(echo.state.phase).toMatchObject({ kind: 'thinking', reading: { talk: 'id3' } });
+		expect(echo.effects).toEqual([{ type: 'release', utteranceIds: [uid] }]);
+
+		const stopped = run([[2250, heard('stop')], done], streaming.state);
+		expect(stopped.effects).toContainEqual({ type: 'hush', id: 'id3' });
+		expect(stopped.effects.filter((e) => e.type === 'speak')).toEqual([]);
+		expect(stopped.effects).not.toContainEqual({ type: 'sound', sound: 'done' });
+		expect(stopped.state.phase.kind).toBe('listening');
+		expect(stopped.state.lastTurn).toMatchObject({ status: 'done', reply: full });
+	});
+
+	it('takes cancel as Stop while it reads, and the request goes on', () => {
+		const streaming = run(asked, talking);
+		const stopped = run([[2250, { type: 'cancel' }]], streaming.state);
+		expect(stopped.effects).toEqual([{ type: 'hush', id: 'id3' }]);
+		expect(stopped.state.phase.kind).toBe('thinking');
+		const cancelled = run([[2260, { type: 'cancel' }]], stopped.state);
+		expect(cancelled.effects).toContainEqual({ type: 'abort', turnId: 'id1' });
+	});
+
+	it('stops reading on mute or a failure', () => {
+		const streaming = run(asked, talking);
+		const muted = run([[2250, { type: 'mute' }], done], streaming.state);
+		expect(muted.effects).toContainEqual({ type: 'hush', id: 'id3' });
+		expect(muted.effects.filter((e) => e.type === 'speak')).toEqual([]);
+
+		const failed = run(
+			[[2250, { type: 'replyFailed', turnId: 'id1', error: { code: 'failed', message: 'x' } }]],
+			streaming.state
+		);
+		expect(failed.effects).toContainEqual({ type: 'hush', id: 'id3' });
+		expect(failed.effects).toContainEqual({ type: 'sound', sound: 'error' });
+	});
+
+	it('stops talking to ask, hears the answer, and reads on after the tool ran', () => {
+		const steps: [number, Event][] = [
+			[0, heard('hey lull mail bob that I am late', ask)],
+			[1200, { type: 'timeout', timer: 'capture' }],
+			delta(2000, 'I will mail Bob now. One'),
+			delta(2050, 'I will mail Bob now. One moment.'),
+			[2100, { type: 'ask', id: 'q1', title: 'Send mail?', detail: 'To Bob' }]
+		];
+		const asking = run(steps, talking);
+		expect(asking.effects).toContainEqual(say('id3', 'I will mail Bob now.', true));
+		expect(asking.effects).toContainEqual({ type: 'hush', id: 'id3' });
+		expect(asking.state.phase).toMatchObject({ kind: 'thinking', reading: { talk: null } });
+
+		const yes = run([[2500, heard('yes')]], asking.state, 'later');
+		expect(yes.effects).toContainEqual({ type: 'answered', id: 'q1', allow: true, reason: '' });
+
+		const after = run(
+			[
+				delta(3000, ''),
+				delta(3100, 'Done, Bob knows. Anything'),
+				[
+					3200,
+					{
+						type: 'replyDone',
+						turnId: 'id1',
+						text: 'Done, Bob knows. Anything else?',
+						sessionId: null
+					}
+				]
+			],
+			yes.state,
+			'later'
+		);
+		expect(after.effects.filter((e) => e.type === 'speak')).toEqual([
+			say('later1', 'One moment.', true),
+			say('later1', 'Done, Bob knows.', true),
+			say('later1', 'Anything else?')
+		]);
+	});
+
+	it('reads the end of a message the provider left for a tool, then the answer', () => {
+		const steps: [number, Event][] = [
+			[0, heard('hey lull what is the weather', ask)],
+			[1200, { type: 'timeout', timer: 'capture' }],
+			delta(2000, 'Let me look that up.'),
+			delta(2100, ''),
+			delta(5000, 'It is 8 degrees.'),
+			[5100, { type: 'replyDone', turnId: 'id1', text: 'It is 8 degrees.', sessionId: null }]
+		];
+		const { effects } = run(steps, talking);
+		expect(effects.filter((e) => e.type === 'speak')).toEqual([
+			say('id3', 'Let me look that up.', true),
+			say('id3', 'It is 8 degrees.')
+		]);
+	});
+
+	it('reads a Dutch answer as Dutch from its first sentence', () => {
+		const steps: [number, Event][] = [
+			[0, heard('hey lull wat is de hoofdstad van australie', ask)],
+			[1200, { type: 'timeout', timer: 'capture' }],
+			delta(2000, 'Canberra. Het')
+		];
+		const { effects } = run(steps, talking);
+		expect(effects).toContainEqual(say('id3', 'Canberra.', true, 'nl'));
 	});
 });

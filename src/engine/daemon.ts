@@ -47,7 +47,7 @@ import {
 	speechModelId,
 	type SpeechEngine
 } from './speech.ts';
-import { createVoice, findPlayer, TAIL_MS, type VoiceOutput } from './voice.ts';
+import { createVoice, findPlayer, TAIL_MS, type Script, type VoiceOutput } from './voice.ts';
 
 // The daemon wires the parts together:
 //   microphone → loudness gate → voice detection → listening model → gate → state machine
@@ -366,7 +366,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				questions.delete(effect.id);
 				return;
 			case 'speak': {
-				const said = speak(effect.id, effect.text).catch((e) => log(`voice: ${String(e)}`));
+				if (talk?.id === effect.id) {
+					talk.script.add(effect.text, effect.lang);
+					if (!effect.more) talk.script.end();
+					return;
+				}
+				const said = speak(effect).catch((e) => log(`voice: ${String(e)}`));
 				running.add(said);
 				void said.finally(() => running.delete(said));
 				return;
@@ -379,14 +384,18 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 	// ---- reading aloud ----
 
-	let talk: { id: string; stop: AbortController } | null = null;
+	let talk: { id: string; stop: AbortController; script: Script } | null = null;
 
-	async function speak(id: string, text: string) {
+	async function speak(effect: Extract<Effect, { type: 'speak' }>) {
+		const { id } = effect;
 		const stop = new AbortController();
-		talk = { id, stop };
 		try {
 			if (!voice) throw new Error('Lull has nowhere to play the voice.');
-			await voice.say(text, stop.signal);
+			const { script, done } = voice.talk(stop.signal);
+			talk = { id, stop, script };
+			script.add(effect.text, effect.lang);
+			if (!effect.more) script.end();
+			await done;
 			setProblem('voice', null);
 		} catch (e) {
 			setProblem('voice', `Lull could not read the answer aloud (${(e as Error).message}).`);
@@ -492,7 +501,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			name: displayName(config.wakeWords),
 			muted: state.muted,
 			speaking: !state.muted && listener.speaking,
-			phase: phase.kind,
+			// An answer read aloud while it still streams in is talking too.
+			phase: phase.kind === 'thinking' && phase.reading?.talk ? 'talking' : phase.kind,
 			route:
 				phase.kind === 'capturing'
 					? phase.draft.route

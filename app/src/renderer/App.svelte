@@ -159,7 +159,9 @@
 				{/if}
 
 				{#if online}
-					<Composer disabled={status?.phase === 'thinking'} />
+					<Composer
+						disabled={status?.phase === 'thinking' || status?.turn?.status === 'thinking'}
+					/>
 				{/if}
 			</div>
 

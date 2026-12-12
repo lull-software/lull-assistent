@@ -153,17 +153,20 @@ export function sentences(text: string): string[] {
 		.filter((s) => /[\p{L}\p{N}]/u.test(s));
 }
 
-export function spokenAnswer(turn: Turn): string {
-	if (turn.route === 'idea') {
-		const title = noteTitle(turn.reply);
-		if (!title) return '';
-		const lang = languageOf(title, languageOf(turn.request ?? turn.heard));
-		return lang === 'nl' ? `Idee bewaard: ${title}.` : `Idea saved: ${title}.`;
-	}
-	const all = sentences(plainSpeech(turn.reply));
+/** Markdown at the end of a streaming answer that reads differently once it is closed. */
+const UNCLOSED =
+	/\[[^\]\n]*(?:\](?:\([^)\n]*)?)?$|(?<!`)`[^`\n]*$|<[^<>\n]{0,40}$|(?:^|\n)[ \t]*\|[^\n]*$/;
+
+/**
+ * The sentences of an answer that Lull reads aloud, cut after about 700 characters. While the
+ * answer still streams in, its last sentence and an unclosed link, code, tag or table row wait.
+ */
+export function readable(reply: string, done: boolean): string[] {
+	const open = done ? null : UNCLOSED.exec(reply);
+	const all = sentences(plainSpeech(open ? reply.slice(0, open.index) : reply));
 	const kept: string[] = [];
 	let length = 0;
-	for (const s of all) {
+	for (const s of done ? all : all.slice(0, -1)) {
 		if (kept.length && length + s.length > MAX_CHARS) {
 			kept.push(REST[languageOf(kept.join(' '))]);
 			break;
@@ -171,5 +174,15 @@ export function spokenAnswer(turn: Turn): string {
 		kept.push(s);
 		length += s.length + 1;
 	}
-	return kept.join(' ');
+	return kept;
+}
+
+export function spokenAnswer(turn: Turn): string {
+	if (turn.route === 'idea') {
+		const title = noteTitle(turn.reply);
+		if (!title) return '';
+		const lang = languageOf(title, languageOf(turn.request ?? turn.heard));
+		return lang === 'nl' ? `Idee bewaard: ${title}.` : `Idea saved: ${title}.`;
+	}
+	return readable(turn.reply, true).join(' ');
 }
