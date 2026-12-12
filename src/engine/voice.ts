@@ -2,13 +2,13 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import sherpa, { type OfflineTts } from 'sherpa-onnx-node';
 import { VOICE_MODEL, VOICES, type Config } from '../core/config.ts';
-import { languageOf, sentences, speakable } from '../core/spoken.ts';
+import { languageOf, sentences, speakable, type Lang } from '../core/spoken.ts';
 import { concat, encodeWav } from './audio.ts';
 import { isInstalled, modelFile } from './models.ts';
 import { onPath } from './proc.ts';
 
 // Each sentence is made while the one before it plays, so the first words come within a second
-// however long the answer is.
+// however long the answer is. An answer that is still streaming in is said as its sentences come.
 
 export type VoiceOutput = { kind: 'speakers' } | { kind: 'file'; file: string };
 
@@ -24,13 +24,60 @@ const QUIET = 0.005;
 /** How long the room may echo the last word before Lull listens for a follow-up. */
 export const TAIL_MS = 300;
 
+/** The text of one talk, handed over as it comes in. */
+export interface Script {
+	add(text: string, lang: Lang): void;
+	/** Nothing more follows: the talk ends once all of it is said. */
+	end(): void;
+}
+
 export interface Voice {
 	readonly label: string;
 	/** Loads the model now, so the first answer does not wait for it. */
 	warm(): void;
-	/** Says the text. Resolves once the last sound has played, or soon after the signal aborts. */
-	say(text: string, signal: AbortSignal): Promise<void>;
+	/**
+	 * Starts a talk. `done` resolves once the last sound has played after the script ended, or
+	 * soon after the signal aborts.
+	 */
+	talk(signal: AbortSignal): { script: Script; done: Promise<void> };
 	close(): void;
+}
+
+/** How far ahead of the player Lull keeps silence while it waits for the next sentence. */
+const AHEAD_S = 0.15;
+
+function queue() {
+	const items: { text: string; lang: Lang }[] = [];
+	let ended = false;
+	let wake: () => void = () => {};
+	return {
+		add(text: string, lang: Lang) {
+			if (text.trim()) items.push({ text, lang });
+			wake();
+		},
+		end() {
+			ended = true;
+			wake();
+		},
+		/** The next text, null once the script ended, or undefined while more may come. */
+		take() {
+			return items.shift() ?? (ended ? null : undefined);
+		},
+		/** Resolves on new text, the end or an abort, or after `ms`. */
+		wait(ms: number, signal: AbortSignal) {
+			return new Promise<void>((resolve) => {
+				const done = () => {
+					clearTimeout(timer);
+					signal.removeEventListener('abort', done);
+					wake = () => {};
+					resolve();
+				};
+				const timer = setTimeout(done, ms);
+				signal.addEventListener('abort', done);
+				wake = done;
+			});
+		}
+	};
 }
 
 export function findPlayer(): ((rate: number) => [string, string[]]) | null {
@@ -123,52 +170,71 @@ export function createVoice(
 	/** One take at a time on the one model. A stopped take still ends the sentence it is making. */
 	let last: Promise<void> = Promise.resolve();
 
-	async function sayNow(text: string, signal: AbortSignal) {
+	async function sayNow(script: ReturnType<typeof queue>, signal: AbortSignal) {
 		if (!isInstalled(VOICE_MODEL)) throw new Error(`The ${VOICE_MODEL} voice is not installed.`);
 		const engine = await load();
 		const sid = VOICES.indexOf(settings().voice);
-		const fallback = languageOf(text);
-		const pause = new Float32Array(Math.round(PAUSE_S * engine.sampleRate));
+		const rate = engine.sampleRate;
+		const pause = new Float32Array(Math.round(PAUSE_S * rate));
 		let player: ReturnType<typeof spawn> | null = null;
 		let exited: Promise<void> = Promise.resolve();
+		// Seconds of sound written to the player, and when it began to play them.
+		let queued = 0;
+		let since = 0;
+		const play = (samples: Float32Array) => {
+			if (!queued) since = performance.now();
+			queued += samples.length / rate;
+			player!.stdin!.write(Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength));
+		};
 		const stop = () => player?.kill('SIGTERM');
 		signal.addEventListener('abort', stop);
 		try {
 			let first = true;
-			for (const sentence of sentences(text)) {
-				if (signal.aborted) return;
-				const lang = languageOf(sentence, fallback);
-				const audio = await engine.generateAsync({
-					text: speakable(sentence, lang),
-					sid,
-					speed: 1,
-					generationConfig: { sid, speed: 1, numSteps: STEPS, extra: { lang } }
-				});
-				if (signal.aborted) return;
-				const parts = first ? [trim(audio.samples)] : [pause, trim(audio.samples)];
-				first = false;
-				if (output.kind === 'file') {
-					written.push(...parts);
+			for (;;) {
+				const next = script.take();
+				if (next === null || signal.aborted) break;
+				if (next === undefined) {
+					// The player's stream must not run dry while the next sentence is made, so it gets silence.
+					const ahead = queued - (performance.now() - since) / 1000;
+					if (player && ahead < AHEAD_S) play(new Float32Array(Math.round(AHEAD_S * rate)));
+					await script.wait(50, signal);
 					continue;
 				}
-				if (!player) {
-					const command = findPlayer()?.(engine.sampleRate);
-					if (!command) throw new Error('No audio player found: install pipewire (pw-play).');
-					player = spawn(command[0], command[1], { stdio: ['pipe', 'ignore', 'ignore'] });
-					const child = player;
-					exited = new Promise((resolve, reject) => {
-						child.on('error', reject);
-						child.on('close', () => resolve());
+				for (const sentence of sentences(next.text)) {
+					if (signal.aborted) return;
+					const lang = languageOf(sentence, next.lang);
+					const audio = await engine.generateAsync({
+						text: speakable(sentence, lang),
+						sid,
+						speed: 1,
+						generationConfig: { sid, speed: 1, numSteps: STEPS, extra: { lang } }
 					});
-					// A stop returns before awaiting it, and an unhandled rejection ends the daemon.
-					exited.catch(() => {});
-					child.stdin!.on('error', () => {});
+					if (signal.aborted) return;
+					const parts = first ? [trim(audio.samples)] : [pause, trim(audio.samples)];
+					first = false;
+					if (output.kind === 'file') {
+						written.push(...parts);
+						continue;
+					}
+					if (!player) {
+						const command = findPlayer()?.(rate);
+						if (!command) throw new Error('No audio player found: install pipewire (pw-play).');
+						player = spawn(command[0], command[1], { stdio: ['pipe', 'ignore', 'ignore'] });
+						const child = player;
+						exited = new Promise((resolve, reject) => {
+							child.on('error', reject);
+							child.on('close', () => resolve());
+						});
+						// A stop returns before awaiting it, and an unhandled rejection ends the daemon.
+						exited.catch(() => {});
+						child.stdin!.on('error', () => {});
+					}
+					for (const p of parts) play(p);
 				}
-				for (const p of parts)
-					player.stdin!.write(Buffer.from(p.buffer, p.byteOffset, p.byteLength));
 			}
+			if (signal.aborted) return;
 			if (output.kind === 'file') {
-				fs.writeFileSync(output.file, encodeWav(concat(written), engine.sampleRate));
+				fs.writeFileSync(output.file, encodeWav(concat(written), rate));
 				return;
 			}
 			player?.stdin!.end();
@@ -187,10 +253,11 @@ export function createVoice(
 		warm() {
 			if (isInstalled(VOICE_MODEL)) load().catch(() => {});
 		},
-		say(text, signal) {
-			const turn = last.then(() => sayNow(text, signal));
-			last = turn.catch(() => {});
-			return turn;
+		talk(signal) {
+			const script = queue();
+			const done = last.then(() => sayNow(script, signal));
+			last = done.catch(() => {});
+			return { script, done };
 		},
 		close
 	};

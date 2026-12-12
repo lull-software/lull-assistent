@@ -43,6 +43,8 @@ Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_lon
 
 `ask` is for Lull's own MCP server: Claude Code calls it before a tool that is not allowed outright. It is refused at once when no request is running or another question waits. A question also ends with no when the request is cancelled or ends.
 
+Lull starts reading an answer aloud while it still streams in, and the phase is `talking` from then on. `cancel` then stops the voice and the answer still arrives. A second `cancel` stops the request.
+
 `configure` merges objects key by key and replaces anything else, so `{"patch": {"timing": {"followUpMs": 0}}}` changes one setting. A patch that would not parse is refused and nothing is written.
 
 ## Events
@@ -58,21 +60,21 @@ After `subscribe`, the daemon sends events without an `id`:
 
 ## Status
 
-| Field      | Meaning                                                                                                                                                                                                                               |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `phase`    | `listening`, `capturing` (taking down a request), `thinking` (waiting for the provider), `talking` (reading the answer or a voice sample aloud) or `followup` (a few seconds after an answer, when speech continues the conversation) |
-| `name`     | The first name the user gave the assistant besides Lull, as typed, such as `mister AI`. Else `Lull`                                                                                                                                   |
-| `muted`    | The microphone is closed                                                                                                                                                                                                              |
-| `speaking` | Someone is talking right now. It never says what                                                                                                                                                                                      |
-| `route`    | `ask` or `idea` while capturing, thinking, talking about an answer or in a follow-up, else `null`                                                                                                                                     |
-| `provider` | `claude`, `codex` or `antigravity`                                                                                                                                                                                                    |
-| `draft`    | While capturing: `{"route", "text"}`, the request as heard so far                                                                                                                                                                     |
-| `turn`     | The request in progress, else the last one. `heard`, `request`, `reply` (grows while the answer streams), `status`, `error`                                                                                                           |
-| `question` | While thinking: `{"id", "title", "detail", "askedAt"}`, a tool call that waits for the user's yes or no. Else `null`                                                                                                                  |
-| `problems` | `[{"code", "message"}]`: things the user can fix, such as a missing model or a microphone that failed                                                                                                                                 |
-| `engines`  | `{"listen", "request", "gate", "voice"}`: the models in use. `voice` is `null` when answers are not read aloud                                                                                                                        |
-| `download` | `{"model", "done", "total"}` in bytes while the daemon downloads the listening model or the voice you chose, else `null`. Lull listens and shows answers meanwhile                                                                    |
-| `stats`    | Counts since the daemon started, and its CPU (`cpuPercent` over the last minute) and memory                                                                                                                                           |
+| Field      | Meaning                                                                                                                                                                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `phase`    | `listening`, `capturing` (taking down a request), `thinking` (waiting for the provider), `talking` (reading the answer or a voice sample aloud, also while the answer still streams in) or `followup` (a few seconds after an answer, when speech continues the conversation) |
+| `name`     | The first name the user gave the assistant besides Lull, as typed, such as `mister AI`. Else `Lull`                                                                                                                                                                           |
+| `muted`    | The microphone is closed                                                                                                                                                                                                                                                      |
+| `speaking` | Someone is talking right now. It never says what                                                                                                                                                                                                                              |
+| `route`    | `ask` or `idea` while capturing, thinking, talking about an answer or in a follow-up, else `null`                                                                                                                                                                             |
+| `provider` | `claude`, `codex` or `antigravity`                                                                                                                                                                                                                                            |
+| `draft`    | While capturing: `{"route", "text"}`, the request as heard so far                                                                                                                                                                                                             |
+| `turn`     | The request in progress, else the last one. `heard`, `request`, `reply` (grows while the answer streams), `status`, `error`                                                                                                                                                   |
+| `question` | While thinking: `{"id", "title", "detail", "askedAt"}`, a tool call that waits for the user's yes or no. Else `null`                                                                                                                                                          |
+| `problems` | `[{"code", "message"}]`: things the user can fix, such as a missing model or a microphone that failed                                                                                                                                                                         |
+| `engines`  | `{"listen", "request", "gate", "voice"}`: the models in use. `voice` is `null` when answers are not read aloud                                                                                                                                                                |
+| `download` | `{"model", "done", "total"}` in bytes while the daemon downloads the listening model or the voice you chose, else `null`. Lull listens and shows answers meanwhile                                                                                                            |
+| `stats`    | Counts since the daemon started, and its CPU (`cpuPercent` over the last minute) and memory                                                                                                                                                                                   |
 
 Background speech never appears in a status or event. `draft` and `turn` only hold speech the gate sent on.
 

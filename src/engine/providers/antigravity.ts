@@ -41,6 +41,8 @@ export function antigravityParser(): StreamParser {
 	let sessionId: string | null = null;
 	let response: string | null = null;
 	let failure: string | null = null;
+	const answer = () =>
+		response !== null && !failure ? { text: response.trim(), sessionId } : null;
 	return {
 		event(o) {
 			if (o.event === 'init') sessionId = str(o.conversation_id) ?? sessionId;
@@ -54,8 +56,10 @@ export function antigravityParser(): StreamParser {
 		},
 		// The stream shows steps, not the text as it grows, so the answer appears when it is done.
 		text: () => '',
+		answer,
 		finish(exit: Exit): ProviderReply | ProviderError {
-			if (response !== null && !failure) return { text: response.trim(), sessionId };
+			const reply = answer();
+			if (reply) return reply;
 			const message = failure ?? lastError(exit.stderr);
 			const code = classify(`${message} ${exit.stderr}`, LOST);
 			if (code === 'session_lost') {

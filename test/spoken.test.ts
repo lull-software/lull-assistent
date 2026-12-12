@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { isHush } from '../src/core/phrases.ts';
-import { languageOf, plainSpeech, sentences, speakable, spokenAnswer } from '../src/core/spoken.ts';
+import {
+	languageOf,
+	plainSpeech,
+	readable,
+	sentences,
+	speakable,
+	spokenAnswer
+} from '../src/core/spoken.ts';
 import type { Turn } from '../src/core/types.ts';
 
 const turn = (reply: string, patch: Partial<Turn> = {}): Turn => ({
@@ -68,6 +75,33 @@ describe('what Lull says aloud', () => {
 		expect(spokenAnswer(turn('# Dimming lamp\n\nA lamp.', { route: 'idea' }))).toBe(
 			'Idea saved: Dimming lamp.'
 		);
+	});
+
+	it('reads a streaming answer one whole sentence at a time', () => {
+		expect(readable('It is 12.', false)).toEqual([]);
+		expect(readable('It is 12.5 degrees. Take', false)).toEqual(['It is 12.5 degrees.']);
+		expect(readable('It is 12.5 degrees. Take a coat!', false)).toEqual(['It is 12.5 degrees.']);
+		expect(readable('It is 12.5 degrees. Take a coat!', true)).toEqual([
+			'It is 12.5 degrees.',
+			'Take a coat!'
+		]);
+	});
+
+	it('never takes back a sentence it gave out while the answer streamed', () => {
+		const answers = [
+			'## Tokyo time\nIt is **twenty past nine** in [Mr. Sato](https://example.com/a.b). ' +
+				'Shops open at 10.30. See `date --utc` or <laugh> https://example.com. Bye!',
+			'Here is the plan:\n1. Buy milk.\n2. Call Bob, e.g. after 5 p.m.\n\n```sh\necho "a. b."\n```\nDone.',
+			'| Day | Temp |\n|---|---|\n| Mon. | 12. |\n\nIt is cold. Wear a coat.',
+			Array.from({ length: 30 }, (_, i) => `This is sentence number ${i + 1}.`).join(' ')
+		];
+		for (const answer of answers) {
+			const final = readable(answer, true);
+			for (let end = 0; end <= answer.length; end++) {
+				const early = readable(answer.slice(0, end), false);
+				expect(final.slice(0, early.length), answer.slice(0, end)).toEqual(early);
+			}
+		}
 	});
 
 	it('says nothing when the answer is only code', () => {

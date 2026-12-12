@@ -126,6 +126,38 @@ lull-assistent daemon --audio-file session.wav --fake-provider --exit-when-done 
 
 Answer time through the Claude adapter, one run each: 2.1 s for a new question, 1.3 s for a follow-up.
 
+## From question to first word
+
+`bench/answer.ts` asks Claude five short questions the way the daemon does, each with the MCP servers from the config and without, in alternating order, and saves each answer's events with their times. `bench/first-word.ts` runs the daemon live with three stand-ins: a microphone that plays "Hey Lull, what is the capital of Australia" from the end-to-end recording, a Claude that replays the saved answers with their timing, and a player that notes when the first sound arrives and plays nothing. Parakeet v3, Silero VAD, the local gate model and the voice are real.
+
+```sh
+node bench/answer.ts --runs 5 --record answers
+node bench/first-word.ts --session session.wav --recordings answers --questions 2
+```
+
+Claude (Sonnet) through the adapter, in milliseconds after it started. Two sets of 5 runs per side, 0 errors:
+
+|                      | With the MCP servers, median | Range        | Without, median | Range        |
+| -------------------- | ---------------------------- | ------------ | --------------- | ------------ |
+| Claude Code is up    | 662                          | 623 to 750   | 152             | 141 to 237   |
+| First words          | 1175                         | 1019 to 1318 | 840             | 698 to 972   |
+| First whole sentence | 1580                         | 1374 to 1669 | 1263            | 998 to 1384  |
+| The answer is in     | 2127                         | 1803 to 2481 | 1854            | 1521 to 2029 |
+| Claude Code exited   | 2916                         | 2566 to 3226 | 2442            | 2087 to 2660 |
+
+The MCP servers were Lull's own, which answers `initialize` in 104 ms, and a Thunderbird mail server started with `uv`, which takes 465 ms (5 runs each). Claude Code waits for both before it asks the model. After the answer it tidies up for another 787 ms, or 582 ms without the servers. Lull used to wait for that, and for the whole answer, before it said a word.
+
+From the end of the question to the first sound, 6 rounds of 2 questions per side, in alternating order, with the same five recorded answers on both sides. Every question was answered and read:
+
+|                                              | Median  | Range           |
+| -------------------------------------------- | ------- | --------------- |
+| Before: reading once Claude exited           | 6524 ms | 5890 to 6817 ms |
+| After: reading from the first whole sentence | 5103 ms | 4671 to 5278 ms |
+
+That is 1.4 s sooner. Of the 5.1 s left, 1.9 s is Lull making sure you are done: voice detection waits for 0.5 s of silence, and Lull waits 1.4 s more in case the request goes on (`timing.endSilenceMs`). Claude's first sentence takes about 1.6 s, as above. The rest is the transcript, the gate and the voice's first sentence. Each question starts a new daemon, so the voice makes its first sentence right after it loaded.
+
+What this does not cover: Claude's own speed changes with the network and the load on Anthropic's side, and the replay plays five answers recorded in one evening. The stand-in player leaves out PipeWire starting a stream. It is one question, said by one voice, in a quiet recording.
+
 ## Idle
 
 Five runs of 60 seconds on the real microphone, after 10 seconds of warm-up, in a quiet room: no utterance was heard in any run. CPU time comes from `/proc/<pid>/stat`.

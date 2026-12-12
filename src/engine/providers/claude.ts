@@ -107,6 +107,7 @@ export function claudeParser(resume: string | null): StreamParser {
 	let current = '';
 	let result: string | null = null;
 	let failure: string | null = null;
+	const answer = () => (result !== null && !failure ? { text: result.trim(), sessionId } : null);
 	return {
 		event(o) {
 			sessionId = str(o.session_id) ?? sessionId;
@@ -126,8 +127,10 @@ export function claudeParser(resume: string | null): StreamParser {
 			}
 		},
 		text: () => current,
+		answer,
 		finish(exit: Exit): ProviderReply | ProviderError {
-			if (result !== null && !failure) return { text: result.trim(), sessionId };
+			const reply = answer();
+			if (reply) return reply;
 			const message = [failure, lastError(exit.stderr)].filter(Boolean).join(': ');
 			const code = classify(`${message} ${exit.stderr}`, LOST);
 			// A resume that failed before any turn ran means the session is gone.

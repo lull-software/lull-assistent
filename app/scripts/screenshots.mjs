@@ -162,6 +162,13 @@ try {
 	await shot('asking-t3');
 	fake.set({ question: null, turn: moon });
 
+	fake.set({
+		phase: 'talking',
+		turn: { ...moon, reply: 'On average about 384,400 kilometres. Light covers that in a' }
+	});
+	await text('Reading the answer');
+	await shot('talking-streaming');
+
 	const answered = {
 		...moon,
 		status: 'done',

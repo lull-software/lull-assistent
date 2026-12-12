@@ -31,6 +31,10 @@ export function fakeProvider(delayMs = 30): Provider {
 			});
 			return {
 				done,
+				exited: done.then(
+					() => {},
+					() => {}
+				),
 				abort() {
 					clearTimeout(timer);
 					reject(new ProviderError('aborted', 'Cancelled.'));

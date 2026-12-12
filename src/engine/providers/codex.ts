@@ -51,6 +51,10 @@ export function codexParser(): StreamParser {
 	const messageIds: string[] = [];
 	let failure: string | null = null;
 	let completed = false;
+	const answer = () => {
+		const reply = messages.at(-1);
+		return completed && !failure && reply !== undefined ? { text: reply.trim(), sessionId } : null;
+	};
 	return {
 		event(o) {
 			if (o.type === 'thread.started') sessionId = str(o.thread_id) ?? sessionId;
@@ -73,9 +77,10 @@ export function codexParser(): StreamParser {
 			else if (o.type === 'turn.completed') completed = true;
 		},
 		text: () => messages.at(-1) ?? '',
+		answer,
 		finish(exit: Exit): ProviderReply | ProviderError {
-			const reply = messages.at(-1);
-			if (completed && !failure && reply !== undefined) return { text: reply.trim(), sessionId };
+			const reply = answer();
+			if (reply) return reply;
 			const message = failure ?? lastError(exit.stderr);
 			const code = classify(`${message} ${exit.stderr}`, LOST);
 			if (code === 'session_lost') {
