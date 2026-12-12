@@ -1,0 +1,3 @@
+#!/usr/bin/env node
+// Runs the TypeScript source directly: Node strips the types (22.18 and later).
+import '../src/cli.ts';

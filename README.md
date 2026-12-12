@@ -1,0 +1,136 @@
+# Lull assistent
+
+Lull assistent is a voice assistant that listens on your own computer and only asks a cloud AI when you talk to it. Say "Hey Lull, how long should I boil an egg" and Claude answers. Say "I got an idea" and the idea is saved as a Markdown note. Everything else you say stays on the machine and is forgotten.
+
+It uses the subscriptions you already have. Lull runs the official command-line tools you are signed in to, Claude Code, Codex or Antigravity, and never sees a password, token or API key.
+
+It is one of Lull's apps. The central Lull app is [`lull-software/lull-app`](https://github.com/lull-software/lull-app).
+
+## How it decides
+
+Speech goes through four steps. Each step is cheaper than the next and lets less through:
+
+1. A loudness gate drops silence before anything else runs.
+2. Silero voice detection cuts out stretches of speech.
+3. Moonshine tiny writes each stretch down, on the CPU, in about 42 ms.
+4. A gate decides whether the sentence is for Lull. "Hey Lull" and idea phrases ("I got an idea", "note to self") count at once. Sentences with a hint word ("idea", "remember", something like "Lull") go to a small local model in Ollama, llama3.2:1b by default. Everything else is dropped.
+
+Only a request reaches Claude, Codex or Antigravity. Optionally, a request is first transcribed again with Whisper large-v3-turbo on the GPU, for a better transcript than the listening model's.
+
+On a Ryzen 7 5800X, listening in a quiet room costs about 0.2% of one CPU core. Replaying a 75-second recording with background talk and four requests used 1.0 s of CPU. On the test recordings the gate sent no background sentence to a provider. See [docs/benchmarks.md](docs/benchmarks.md) for how this was measured and where it falls short.
+
+## What you can say
+
+- **"Hey Lull, ..."** asks a question. The answer shows as a notification, in the app and in the bar.
+- **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `~/Documents/Lull/Ideas`. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
+- For a few seconds after an answer you can go on without "Hey Lull": "and what about New Zealand?". "Thanks" ends it.
+- **"Never mind"** cancels. **"That's it"** sends right away.
+- Dutch works for the idea phrases ("ik heb een idee", "noteer"). The listening model is English-only.
+
+A follow-up resumes the provider's own session, so the context stays with the provider and Lull sends only the new sentence. A new question within five minutes continues the last one. A new idea always starts a new note.
+
+## Install
+
+Lull assistent needs Linux with PipeWire, Node 22.18 or later, and at least one provider CLI that you are signed in to:
+
+| Provider              | CLI                                                                 | Sign in                 |
+| --------------------- | ------------------------------------------------------------------- | ----------------------- |
+| Claude (Pro or Max)   | [Claude Code](https://docs.claude.com/en/docs/claude-code) `claude` | `claude`, then `/login` |
+| ChatGPT (Plus or Pro) | [Codex](https://github.com/openai/codex) `codex`                    | `codex login`           |
+| Google AI (Gemini)    | [Antigravity](https://antigravity.google) `agy`                     | `agy`                   |
+
+The Gemini CLI no longer serves individual accounts, so Gemini goes through Antigravity.
+
+```sh
+git clone https://github.com/lull-software/lull-assistent
+cd lull-assistent
+npm install
+npm link                  # puts lull-assistent on your PATH
+lull-assistent setup      # downloads the speech models (30 MB) and checks their SHA-256
+lull-assistent doctor     # checks the microphone, Ollama and the provider CLI
+lull-assistent daemon     # starts listening
+```
+
+For the local model, install [Ollama](https://ollama.com) and run `ollama pull llama3.2:1b`. Without it, only "Hey Lull" and the idea phrases trigger.
+
+To start it with your session, run `lull-assistent service install`. It writes a systemd user service with your Node and your PATH, so the provider CLIs are found as they are in your terminal. Run it again after you move the repository or upgrade Node.
+
+## Using it
+
+```sh
+lull-assistent status          # what it is doing, CPU and memory
+lull-assistent watch           # follow it live
+lull-assistent mute            # closes the microphone; unmute, toggle
+lull-assistent say "what is 12% of 85"
+lull-assistent say --idea "a bar widget that shows the moon phase"
+lull-assistent history
+```
+
+Muting stops the recorder process, so the microphone is closed, not ignored.
+
+## Settings
+
+Settings live in `~/.config/lull-assistent/config.json`. The file holds only what you change:
+
+```json
+{
+	"provider": "codex",
+	"wakeWords": ["lull", "jarvis"],
+	"ideasDir": "~/Notes/Ideas",
+	"request": { "engine": "whisper.cpp", "model": "whisper-large-v3-turbo" },
+	"timing": { "followUpMs": 0 }
+}
+```
+
+| Setting                   | Default                        | What it does                                                                      |
+| ------------------------- | ------------------------------ | --------------------------------------------------------------------------------- |
+| `provider`                | `claude`                       | `claude`, `codex` or `antigravity`                                                |
+| `providers.claude`        | `sonnet`, web search and fetch | The model and the only tools Claude may use                                       |
+| `wakeWords`               | `["lull"]`                     | Names it answers to                                                               |
+| `listen`                  | Moonshine tiny, 1 thread       | The model that transcribes everything                                             |
+| `request`                 | `null`                         | A second, better model for requests only. `null` reuses the listening transcript  |
+| `gate`                    | Ollama, `llama3.2:1b`          | The local model. `"model": null` turns it off                                     |
+| `ideasDir`                | `~/Documents/Lull/Ideas`       | Where idea notes go                                                               |
+| `historySize`             | `500`                          | Requests kept in the history. `0` keeps none                                      |
+| `timing.followUpMs`       | `8000`                         | How long after an answer you can go on without the name. `0` turns follow-ups off |
+| `sounds`, `notifications` | `true`                         | Chimes and desktop notifications                                                  |
+| `microphone`              | `null`                         | A PipeWire source name, or the default microphone                                 |
+
+Whisper on the GPU needs `whisper-server` from [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on your PATH, built with Vulkan or ROCm. `lull-assistent setup` then downloads the model.
+
+## Privacy
+
+- Audio never touches the disk. It stays in memory until the gate has decided, and is dropped right after.
+- Background speech is never logged, saved or sent anywhere. Only requests are kept, in `~/.local/state/lull-assistent/history.jsonl`, readable by you only.
+- A request goes to the provider you chose, under that provider's terms. Lull adds no server of its own.
+- Claude runs with `--restricted` and only web search and web fetch. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
+
+## What it talks to
+
+| Destination                                             | When                                       |
+| ------------------------------------------------------- | ------------------------------------------ |
+| The provider CLI you chose, and through it the provider | Only for a request                         |
+| Ollama on `127.0.0.1:11434`                             | For sentences with a hint word             |
+| github.com and huggingface.co                           | `lull-assistent setup`, to download models |
+
+## Clients
+
+The daemon is the only part that listens. Clients talk to it over a Unix socket, `$XDG_RUNTIME_DIR/lull-assistent/daemon.sock`, with JSON lines. See [docs/protocol.md](docs/protocol.md).
+
+- The CLI in this repository.
+- The Lull assistent app (Electron) and the Omarchy bar widget follow in their own pull requests.
+
+## Development
+
+```sh
+npm install
+npm test                 # unit tests
+npm run check            # TypeScript
+lull-assistent daemon --audio-file test.wav --fake-provider --exit-when-done
+```
+
+`--audio-file` replays a 16 kHz WAV as if it were the microphone, with time taken from the samples, so a 75-second recording runs in about 2 seconds. `bench/session.py` builds such a recording from Piper voices. [docs/architecture.md](docs/architecture.md) explains the parts.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

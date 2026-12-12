@@ -1,0 +1,134 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULT_CONFIG, parseConfig } from '../src/core/config.ts';
+import type { Turn } from '../src/core/types.ts';
+import { readConfig, writeConfig } from '../src/engine/config-file.ts';
+import { createHistory } from '../src/engine/history.ts';
+import { createNotes } from '../src/engine/notes.ts';
+
+let dir: string;
+beforeEach(() => {
+	dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-test-'));
+});
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+const turn = (patch: Partial<Turn>): Turn => ({
+	id: 't1',
+	conversationId: 'c1',
+	route: 'idea',
+	provider: 'claude',
+	heard: 'hey I got an idea a lamp that dims when the kids sleep',
+	request: 'Hey, I got an idea: a lamp that dims when the kids sleep.',
+	reply: '# Sleepy lamp\n\nA lamp that dims when the kids fall asleep.\n\n- How does it know?',
+	status: 'done',
+	error: null,
+	startedAt: Date.UTC(2026, 11, 12, 16, 30),
+	endedAt: Date.UTC(2026, 11, 12, 16, 30, 4),
+	typed: false,
+	...patch
+});
+
+describe('idea notes', () => {
+	it('writes Markdown with frontmatter, and a follow-up rewrites the same note', () => {
+		const notes = createNotes(() => dir);
+		const file = notes.save(turn({}))!;
+		expect(path.basename(file)).toMatch(/^2026-12-12 \d{4} Sleepy lamp\.md$/);
+		const first = fs.readFileSync(file, 'utf8');
+		expect(first).toMatch(/^---\ncreated: 2026-12-12T/);
+		expect(first).toContain(
+			'heard:\n  - "Hey, I got an idea: a lamp that dims when the kids sleep."'
+		);
+		expect(first).toContain('# Sleepy lamp');
+
+		const again = notes.save(
+			turn({
+				id: 't2',
+				request: 'and it plays rain sounds',
+				reply: '# Sleepy lamp\n\nNow with rain.'
+			})
+		);
+		expect(again).toBe(file);
+		expect(fs.readdirSync(dir)).toHaveLength(1);
+		expect(fs.readFileSync(file, 'utf8')).toContain('  - "and it plays rain sounds"');
+	});
+
+	it('keeps the words when the provider failed, and skips questions', () => {
+		const notes = createNotes(() => dir);
+		const file = notes.save(
+			turn({ status: 'failed', reply: '', error: { code: 'limit', message: 'x' } })
+		)!;
+		const text = fs.readFileSync(file, 'utf8');
+		expect(text).toContain('error: "limit"');
+		expect(text).toContain('a lamp that dims when the kids sleep');
+		expect(notes.save(turn({ route: 'ask', conversationId: 'c2' }))).toBeNull();
+		expect(notes.save(turn({ status: 'cancelled', conversationId: 'c3' }))).toBeNull();
+	});
+
+	it('makes a safe file name out of any title', () => {
+		const notes = createNotes(() => dir);
+		const file = notes.save(turn({ reply: '# a/b: "c" <d>?\n\ntext' }))!;
+		expect(path.dirname(file)).toBe(dir);
+		expect(path.basename(file)).toMatch(/^2026-12-12 \d{4} a b c d\.md$/);
+	});
+});
+
+describe('history', () => {
+	it('keeps the newest turns and trims the file', () => {
+		const file = path.join(dir, 'history.jsonl');
+		const history = createHistory(file, () => 5);
+		for (let i = 0; i < 12; i++) history.add({ ...turn({ id: `t${i}` }), note: null });
+		expect(history.list(100).map((t) => t.id)).toEqual(['t7', 't8', 't9', 't10', 't11']);
+		const lines = fs.readFileSync(file, 'utf8').trim().split('\n');
+		expect(lines.length).toBeLessThanOrEqual(6);
+		expect(
+			createHistory(file, () => 5)
+				.list(2)
+				.map((t) => t.id)
+		).toEqual(['t10', 't11']);
+		expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+	});
+
+	it('writes nothing when the size is 0', () => {
+		const file = path.join(dir, 'history.jsonl');
+		createHistory(file, () => 0).add({ ...turn({}), note: null });
+		expect(fs.existsSync(file)).toBe(false);
+	});
+});
+
+describe('config', () => {
+	it('uses the defaults and reports what it does not understand', () => {
+		expect(parseConfig({})).toEqual({ config: DEFAULT_CONFIG, problems: [] });
+		const { config, problems } = parseConfig({ provider: 'gemini', sounds: 'yes', colour: 'red' });
+		expect(config.provider).toBe('claude');
+		expect(config.sounds).toBe(true);
+		expect(problems).toHaveLength(3);
+	});
+
+	it('reads whisper.cpp settings for requests', () => {
+		const { config, problems } = parseConfig({
+			request: { engine: 'whisper.cpp', model: 'whisper-small', language: 'nl' }
+		});
+		expect(problems).toEqual([]);
+		expect(config.request).toEqual({
+			engine: 'whisper.cpp',
+			server: 'whisper-server',
+			model: 'whisper-small',
+			language: 'nl',
+			threads: 4
+		});
+	});
+
+	it('writes only what changed and refuses settings that do not parse', () => {
+		const file = path.join(dir, 'config.json');
+		writeConfig({ provider: 'codex', timing: { followUpMs: 0 } }, file);
+		expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({
+			provider: 'codex',
+			timing: { followUpMs: 0 }
+		});
+		expect(readConfig(file).config.timing.endSilenceMs).toBe(DEFAULT_CONFIG.timing.endSilenceMs);
+		expect(() => writeConfig({ provider: 'gemini' }, file)).toThrow(/provider/);
+		expect(readConfig(file).config.provider).toBe('codex');
+	});
+});

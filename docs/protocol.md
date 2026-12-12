@@ -1,0 +1,73 @@
+# The daemon's socket API
+
+The daemon listens on a Unix socket:
+
+- `$LULL_ASSISTENT_SOCKET`, if set,
+- else `$XDG_RUNTIME_DIR/lull-assistent/daemon.sock`,
+- else `/tmp/lull-assistent-<uid>/daemon.sock`.
+
+The folder is mode 700 and the socket 600, so only the user who runs the daemon can connect. There is no authentication beyond that. One daemon runs per user: a second one finds the socket answering and exits.
+
+Both sides send JSON objects, one per line, each line at most 256 KB. The types are in [`src/core/protocol.ts`](../src/core/protocol.ts), and [`src/client.ts`](../src/client.ts) is a small client.
+
+## Requests and responses
+
+```json
+{"id": 1, "method": "status"}
+{"id": 1, "result": {"phase": "listening", "muted": false, ...}}
+```
+
+`id` is any number or string, echoed in the response. An error looks like this:
+
+```json
+{ "id": 2, "error": { "code": "busy", "message": "Lull is still answering. Cancel it first." } }
+```
+
+| Method                     | Params                                      | Result                                                                 |
+| -------------------------- | ------------------------------------------- | ---------------------------------------------------------------------- |
+| `status`                   |                                             | `Status`                                                               |
+| `subscribe`                |                                             | `Status`, then events on the same connection                           |
+| `mute`, `unmute`, `toggle` |                                             | `Status`. Muting stops the recorder, so the microphone is closed       |
+| `cancel`                   |                                             | `Status`. Drops a capture or stops a running request                   |
+| `say`                      | `{"text": "...", "route": "ask" \| "idea"}` | `{"turnId": "..."}`. A typed request, as if spoken                     |
+| `history`                  | `{"limit": 50}`                             | `TurnRecord[]`, oldest first                                           |
+| `clearHistory`             |                                             | `null`                                                                 |
+| `config`                   |                                             | `{"path", "config", "problems"}`                                       |
+| `configure`                | `{"patch": {...}}`                          | Same as `config`. Merges the patch into the config file and applies it |
+| `reload`                   |                                             | Same as `config`. Reads the config file again                          |
+
+Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `failed`.
+
+`configure` merges objects key by key and replaces anything else, so `{"patch": {"timing": {"followUpMs": 0}}}` changes one setting. A patch that would not parse is refused and nothing is written.
+
+## Events
+
+After `subscribe`, the daemon sends events without an `id`:
+
+```json
+{"event": "status", "data": { ...Status }}
+{"event": "turn", "data": { ...TurnRecord }}
+```
+
+`status` comes whenever something a client shows changes: the phase, muting, someone starting or stopping talking, the live text of an answer, a problem. Bursts are merged, at most one every 40 ms. `turn` comes once per finished request: answered, failed or cancelled.
+
+## Status
+
+| Field      | Meaning                                                                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `phase`    | `listening`, `capturing` (taking down a request), `thinking` (waiting for the provider) or `followup` (a few seconds after an answer, when speech continues the conversation) |
+| `muted`    | The microphone is closed                                                                                                                                                      |
+| `speaking` | Someone is talking right now. It never says what                                                                                                                              |
+| `route`    | `ask` or `idea` while capturing, thinking or in a follow-up, else `null`                                                                                                      |
+| `provider` | `claude`, `codex` or `antigravity`                                                                                                                                            |
+| `draft`    | While capturing: `{"route", "text"}`, the request as heard so far                                                                                                             |
+| `turn`     | The request in progress, else the last one. `heard`, `request`, `reply` (grows while the answer streams), `status`, `error`                                                   |
+| `problems` | `[{"code", "message"}]`: things the user can fix, such as a missing model or a microphone that failed                                                                         |
+| `engines`  | `{"listen", "request", "gate"}`: the models in use                                                                                                                            |
+| `stats`    | Counts since the daemon started, and its CPU (`cpuPercent` over the last minute) and memory                                                                                   |
+
+Background speech never appears in a status or event. `draft` and `turn` only hold speech the gate sent on.
+
+## Compatibility
+
+`protocol` in the status is 1. Fields may be added without a new version, so clients must ignore fields they do not know. A change that breaks a client raises the version.

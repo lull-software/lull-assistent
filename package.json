@@ -1,0 +1,31 @@
+{
+	"name": "lull-assistent",
+	"version": "0.1.0",
+	"private": true,
+	"description": "A local voice assistant that listens cheaply on your machine and only wakes Claude, Codex or Gemini when you ask for something.",
+	"license": "MIT",
+	"type": "module",
+	"bin": {
+		"lull-assistent": "bin/lull-assistent"
+	},
+	"engines": {
+		"node": ">=22.18"
+	},
+	"scripts": {
+		"daemon": "node src/cli.ts daemon",
+		"cli": "node src/cli.ts",
+		"test": "vitest run",
+		"check": "tsc --noEmit",
+		"format": "prettier --write .",
+		"lint": "prettier --check ."
+	},
+	"dependencies": {
+		"sherpa-onnx-node": "2.0.4"
+	},
+	"devDependencies": {
+		"@types/node": "^24.9.0",
+		"prettier": "^3.6.2",
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.2"
+	}
+}
