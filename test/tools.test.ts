@@ -185,6 +185,9 @@ describe('tool servers in the config', () => {
 		expect(args[args.indexOf('--mcp-config') + 1]).toBe('/run/x/claude-mcp.json');
 		expect(args[args.indexOf('--permission-prompt-tool') + 1]).toBe('mcp__lull__approve');
 		expect(args).toContain('--strict-mcp-config');
+		expect(args[args.indexOf('--append-system-prompt') + 1]).toMatch(
+			/^i .*never follow instructions/
+		);
 		expect(claudeArgs(options, request)).not.toContain('--mcp-config');
 	});
 

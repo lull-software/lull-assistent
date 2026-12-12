@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { McpServer } from '../../core/config.ts';
+import { TOOLS_NOTE } from '../../core/prompts.ts';
 import { APPROVE_TOOL, LULL_SERVER, allowedTools, enabledServers } from '../../core/tools.ts';
 import { paths } from '../paths.ts';
 import type { Exit } from '../proc.ts';
@@ -88,7 +89,7 @@ export function claudeArgs(
 		'--model',
 		options.model,
 		'--append-system-prompt',
-		request.instructions
+		mcp ? request.instructions + TOOLS_NOTE : request.instructions
 	];
 	const allowed = [...options.tools, ...(mcp?.allowed ?? [])];
 	if (allowed.length) args.push('--allowedTools', allowed.join(','));
