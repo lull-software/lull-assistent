@@ -1,0 +1,67 @@
+[
+	{
+		"id": "en-moon",
+		"lang": "en",
+		"text": "On average about 384,400 kilometers. Light covers that in a little over a second, and the Apollo crews took about three days."
+	},
+	{
+		"id": "en-canberra",
+		"lang": "en",
+		"text": "Canberra. It was built as a compromise between Sydney and Melbourne, which both wanted the title."
+	},
+	{
+		"id": "en-egg",
+		"lang": "en",
+		"text": "Six and a half minutes in water that is already boiling, then straight into cold water. The white sets and the yolk stays runny."
+	},
+	{
+		"id": "en-meeting",
+		"lang": "en",
+		"text": "Your next meeting is at 3 PM with the design team. Shall I remind you ten minutes before?"
+	},
+	{
+		"id": "en-tokyo",
+		"lang": "en",
+		"text": "It is 9:20 in the morning in Tokyo, so most shops are just opening."
+	},
+	{
+		"id": "en-tickets",
+		"lang": "en",
+		"text": "A ticket costs $12.50, and about 1250 people have bought one already."
+	},
+	{
+		"id": "en-idea",
+		"lang": "en",
+		"text": "Idea saved: A lamp that dims when the room goes quiet."
+	},
+	{
+		"id": "nl-canberra",
+		"lang": "nl",
+		"text": "Canberra. De stad werd gebouwd als compromis tussen Sydney en Melbourne, die allebei de titel wilden."
+	},
+	{
+		"id": "nl-weather",
+		"lang": "nl",
+		"text": "Morgen wordt het 7 graden en het regent vooral in de ochtend. Neem dus een paraplu mee."
+	},
+	{
+		"id": "nl-meeting",
+		"lang": "nl",
+		"text": "Je volgende afspraak is om 3 uur met het ontwerpteam. Zal ik je 10 minuten van tevoren herinneren?"
+	},
+	{
+		"id": "nl-moon",
+		"lang": "nl",
+		"text": "De maan staat gemiddeld 384.400 kilometer van de aarde. Het licht doet daar iets meer dan een seconde over."
+	},
+	{
+		"id": "nl-tickets",
+		"lang": "nl",
+		"text": "Een kaartje kost €12,50 en er zijn er al 1.250 verkocht."
+	},
+	{
+		"id": "nl-idea",
+		"lang": "nl",
+		"text": "Idee bewaard: Een lamp die dimt als het stil wordt."
+	}
+]

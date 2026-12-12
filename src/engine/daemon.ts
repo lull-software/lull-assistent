@@ -4,6 +4,7 @@ import {
 	DEFAULT_CONFIG,
 	hearsDutch,
 	machineSettings,
+	VOICE_MODEL,
 	type Config,
 	type SpeechConfig
 } from '../core/config.ts';
@@ -11,6 +12,7 @@ import { NONE, ruleGate } from '../core/gate.ts';
 import { initialState, startEffects, step, type Effect, type Event } from '../core/machine.ts';
 import { displayName, spokenNames, wakeWords } from '../core/phrases.ts';
 import { instructionsFor } from '../core/prompts.ts';
+import { VOICE_SAMPLE } from '../core/spoken.ts';
 import {
 	PROTOCOL_VERSION,
 	type ConfigInfo,
@@ -26,7 +28,7 @@ import {
 	type Turn,
 	type TurnRecord
 } from '../core/types.ts';
-import { FRAME, SAMPLE_RATE, microphone, wavFile, type AudioSource } from './audio.ts';
+import { FRAME, SAMPLE_RATE, concat, microphone, wavFile, type AudioSource } from './audio.ts';
 import { audioClock, wallClock, type Clock } from './clock.ts';
 import { readConfig, writeConfig } from './config-file.ts';
 import { createFeedback } from './feedback.ts';
@@ -45,6 +47,7 @@ import {
 	speechModelId,
 	type SpeechEngine
 } from './speech.ts';
+import { createVoice, findPlayer, TAIL_MS, type VoiceOutput } from './voice.ts';
 
 // The daemon wires the parts together:
 //   microphone → loudness gate → voice detection → listening model → gate → state machine
@@ -65,6 +68,8 @@ export interface DaemonOptions {
 	/** Answers every request instead of the configured CLI. For tests and demos. */
 	provider?: Provider;
 	configFile?: string;
+	/** Writes what Lull says to this WAV file instead of the speakers. For tests and demos. */
+	speakTo?: string;
 	log?: (line: string) => void;
 }
 
@@ -74,6 +79,7 @@ export interface Daemon {
 	say(text: string, route: RouteId): string | null;
 	ask(title: string, detail: string): Promise<{ allow: boolean; reason: string }>;
 	answer(allow: boolean): Status;
+	previewVoice(): Status;
 	history(limit?: number): TurnRecord[];
 	clearHistory(): void;
 	config(): ConfigInfo;
@@ -124,6 +130,23 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	const history = createHistory(paths.history, () => config.historySize);
 	const feedback = createFeedback(paths.sounds, () => config);
 	fs.mkdirSync(paths.workspace, { recursive: true, mode: 0o700 });
+	// A file replay speaks only into a file, so a test never makes a sound.
+	const output: VoiceOutput | null = options.speakTo
+		? { kind: 'file', file: options.speakTo }
+		: options.input.kind === 'file'
+			? null
+			: { kind: 'speakers' };
+	const voice = output ? createVoice(() => config.speak, output) : null;
+	const canPlay = () => output?.kind === 'file' || findPlayer() !== null;
+	const canSpeak = () => !!voice && isInstalled(VOICE_MODEL) && canPlay();
+	const checkPlayer = () =>
+		setProblem(
+			'player',
+			config.speak.enabled && voice && !canPlay()
+				? 'Lull found no pw-play, paplay or aplay to play sound with, so answers are only shown.'
+				: null
+		);
+	checkPlayer();
 
 	const warmGate = () => {
 		const model = gateModel;
@@ -146,7 +169,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	let source: AudioSource =
 		input.kind === 'file' ? wavFile(input.file, input.realtime) : microphone(config.microphone);
 	const clock: Clock = source.audioClock ? audioClock() : wallClock();
-	let state = initialState(machineSettings(config), config.startMuted);
+	let state = initialState(machineSettings(config, canSpeak()), config.startMuted);
 
 	const stats: Stats = {
 		startedAt: Date.now(),
@@ -177,6 +200,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	// Audio of recent utterances, kept in memory only until the state machine releases it.
 	const audio = new Map<number, { samples: Float32Array; at: number }>();
 	let utteranceSeq = 0;
+	/** Goes up when Lull stops talking: speech heard before that was mostly its own voice. */
+	let hearing = 0;
 	let queue: Promise<void> = Promise.resolve();
 	const running = new Set<Promise<void>>();
 	const active = new Map<string, ProviderRun>();
@@ -188,7 +213,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		onSpeechStart: () => apply({ type: 'speechStart' }),
 		onSegment: (samples) => {
 			const at = clock.now();
-			queue = queue.then(() => heard(samples, at)).catch((e) => log(`speech: ${String(e)}`));
+			const heardDuring = hearing;
+			queue = queue
+				.then(() => heard(samples, at, heardDuring))
+				.catch((e) => log(`speech: ${String(e)}`));
 		}
 	});
 
@@ -254,7 +282,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 	// ---- heard speech ----
 
-	async function heard(samples: Float32Array, at: number) {
+	async function heard(samples: Float32Array, at: number, heardDuring: number) {
+		if (heardDuring !== hearing) return;
 		stats.utterances++;
 		stats.speechSeconds += samples.length / SAMPLE_RATE;
 		let text = '';
@@ -266,7 +295,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		}
 		const verdict = text ? await gate(text) : null;
 		if (verdict && verdict.route !== 'none') stats.gated++;
-		if (state.muted) return;
+		if (state.muted || heardDuring !== hearing) return;
 		const id = ++utteranceSeq;
 		const stale = clock.now() - config.timing.maxCaptureMs - 60_000;
 		for (const [key, a] of audio) if (a.at < stale) audio.delete(key);
@@ -315,6 +344,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			case 'clearTimer':
 				return clock.clear(effect.timer);
 			case 'run': {
+				if (state.settings.speak && !effect.turn.typed) voice?.warm();
 				const run = runTurn(effect.turn, effect.utteranceIds, effect.resume).catch((e) =>
 					log(`turn: ${String(e)}`)
 				);
@@ -335,7 +365,37 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				questions.get(effect.id)?.({ allow: effect.allow, reason: effect.reason });
 				questions.delete(effect.id);
 				return;
+			case 'speak': {
+				const said = speak(effect.id, effect.text).catch((e) => log(`voice: ${String(e)}`));
+				running.add(said);
+				void said.finally(() => running.delete(said));
+				return;
+			}
+			case 'hush':
+				if (talk?.id === effect.id) talk.stop.abort();
+				return;
 		}
+	}
+
+	// ---- reading aloud ----
+
+	let talk: { id: string; stop: AbortController } | null = null;
+
+	async function speak(id: string, text: string) {
+		const stop = new AbortController();
+		talk = { id, stop };
+		try {
+			if (!voice) throw new Error('Lull has nowhere to play the voice.');
+			await voice.say(text, stop.signal);
+			setProblem('voice', null);
+		} catch (e) {
+			setProblem('voice', `Lull could not read the answer aloud (${(e as Error).message}).`);
+		}
+		if (!stop.signal.aborted && !fileMode) await new Promise((r) => setTimeout(r, TAIL_MS));
+		if (talk?.id === id) talk = null;
+		listener.reset();
+		hearing++;
+		if (!stop.signal.aborted) apply({ type: 'spoken', id });
 	}
 
 	const thinkingAbout = (turnId: string) =>
@@ -352,7 +412,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			}
 			if (request && parts.length) {
 				try {
-					const accurate = await request.transcribe(join(parts));
+					const accurate = await request.transcribe(concat(parts));
 					if (accurate) text = accurate;
 					if (problems.has('request')) setProblem('request', null);
 				} catch (e) {
@@ -434,7 +494,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 						? phase.turn.route
 						: phase.kind === 'followup'
 							? phase.route
-							: null,
+							: phase.kind === 'talking'
+								? (phase.conversation?.route ?? null)
+								: null,
 			provider: state.settings.provider,
 			draft:
 				phase.kind === 'capturing'
@@ -452,7 +514,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			engines: {
 				listen: listen.label,
 				request: request?.label ?? null,
-				gate: gateModel?.label ?? null
+				gate: gateModel?.label ?? null,
+				voice: state.settings.speak ? (voice?.label ?? null) : null
 			},
 			download: download && { model: download.id, done: download.done, total: download.total },
 			stats: { ...stats }
@@ -477,43 +540,85 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		}, 40);
 	}
 
-	// ---- a listening model that is not installed yet ----
+	// ---- models that are not installed yet ----
 
-	function fetchListen() {
-		const id = speechModelId(config.listen);
-		if (download?.id === id) return;
-		download?.stop.abort();
-		const mine = { id, done: 0, total: 0, stop: new AbortController() };
-		download = mine;
-		log(`Downloading the ${id} speech model. ${listen.label} listens meanwhile.`);
-		setProblem('download', null);
-		publishSoon();
-		const onProgress = (done: number, total: number) => {
-			const step = Math.floor(done / 1e6) !== Math.floor(mine.done / 1e6);
-			mine.done = done;
-			mine.total = total;
-			if (step) publishSoon();
-		};
-		const failed = (what: string, e: Error) => {
-			const message = `The ${id} speech model did not ${what} (${e.message}). Lull listens with ${listen.label} and tries again when it restarts.`;
-			log(message);
-			setProblem('download', message);
-		};
-		installModel(id, onProgress, mine.stop.signal)
-			.then(
-				async () => {
-					if (download !== mine) return;
-					download = null;
-					if (speechModelId(config.listen) !== id) return;
-					await useListen(config.listen).catch((e: Error) => failed('load', e));
-				},
-				(e: Error) => {
-					if (download !== mine) return;
-					download = null;
-					failed('download', e);
-				}
-			)
-			.finally(publishSoon);
+	const missingModels = (): ModelId[] => {
+		const ids: ModelId[] = [speechModelId(config.listen)];
+		if (config.speak.enabled && voice && canPlay()) ids.push(VOICE_MODEL);
+		return ids.filter((id) => !isInstalled(id));
+	};
+	const problemKey = (id: ModelId) => (id === VOICE_MODEL ? 'voice' : 'download');
+
+	let fetching: Promise<void> | null = null;
+	let fetchAgain = false;
+
+	/** One model at a time. A call during a run starts another run after it. */
+	function fetchModels() {
+		if (download && !missingModels().includes(download.id)) download.stop.abort();
+		if (fetching) {
+			fetchAgain = true;
+			return;
+		}
+		fetching = fetchLoop().finally(() => {
+			fetching = null;
+			publishSoon();
+			if (fetchAgain) {
+				fetchAgain = false;
+				fetchModels();
+			}
+		});
+	}
+
+	async function fetchLoop() {
+		const tried = new Set<ModelId>();
+		for (;;) {
+			const id = missingModels().find((m) => !tried.has(m));
+			if (!id) return;
+			tried.add(id);
+			const mine = { id, done: 0, total: 0, stop: new AbortController() };
+			download = mine;
+			setProblem(problemKey(id), null);
+			log(
+				id === VOICE_MODEL
+					? `Downloading the ${id} voice. Answers are shown meanwhile.`
+					: `Downloading the ${id} speech model. ${listen.label} listens meanwhile.`
+			);
+			publishSoon();
+			const onProgress = (done: number, total: number) => {
+				const step = Math.floor(done / 1e6) !== Math.floor(mine.done / 1e6);
+				mine.done = done;
+				mine.total = total;
+				if (step) publishSoon();
+			};
+			const failed = (what: string, e: Error) => {
+				const message =
+					id === VOICE_MODEL
+						? `The ${id} voice did not ${what} (${e.message}). Lull shows answers without reading them and tries again when it restarts.`
+						: `The ${id} speech model did not ${what} (${e.message}). Lull listens with ${listen.label} and tries again when it restarts.`;
+				log(message);
+				setProblem(problemKey(id), message);
+			};
+			try {
+				await installModel(id, onProgress, mine.stop.signal);
+			} catch (e) {
+				download = null;
+				if (!mine.stop.signal.aborted) failed('download', e as Error);
+				publishSoon();
+				continue;
+			}
+			download = null;
+			await installed(id).catch((e: Error) => failed('load', e));
+			publishSoon();
+		}
+	}
+
+	async function installed(id: ModelId) {
+		if (id === VOICE_MODEL) {
+			log(`Answers are read aloud with ${voice?.label}.`);
+			apply({ type: 'settings', settings: machineSettings(config, canSpeak()) });
+		} else if (speechModelId(config.listen) === id) {
+			await useListen(config.listen);
+		}
 	}
 
 	async function useListen(cfg: SpeechConfig) {
@@ -537,10 +642,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		const changed = (pick: (c: Config) => unknown) =>
 			JSON.stringify(pick(before)) !== JSON.stringify(pick(next));
 		const wanted = speechModelId(next.listen);
-		if (download && download.id !== wanted) {
-			download.stop.abort();
-			download = null;
-		}
 		const dutchBefore = hearsDutch(listening);
 		if (changed((c) => c.listen) && isInstalled(wanted)) {
 			const engine = await createSpeechEngine(next.listen, next.wakeWords);
@@ -550,7 +651,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		}
 		config = next;
 		if (isInstalled(wanted)) setProblem('download', null);
-		else fetchListen();
+		if (!next.speak.enabled) setProblem('voice', null);
+		checkPlayer();
+		fetchModels();
 		if (changed((c) => [c.request, c.wakeWords])) {
 			request?.close();
 			request = next.request ? lazySpeechEngine(next.request, next.wakeWords) : null;
@@ -570,7 +673,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		if (!options.provider) providers = createProviders(next);
 		if (changed((c) => c.ideasDir)) notes.reset();
 		setProblem('config', nextProblems.length ? nextProblems.join('; ') : null);
-		apply({ type: 'settings', settings: machineSettings(next) });
+		apply({ type: 'settings', settings: machineSettings(next, canSpeak()) });
 		if (!fileMode && changed((c) => c.microphone)) {
 			const wasOn = micRunning;
 			micOff();
@@ -605,7 +708,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	}
 
 	for (const effect of startEffects(state)) perform(effect);
-	if (listening !== config.listen) fetchListen();
+	fetchModels();
 
 	return {
 		status,
@@ -628,6 +731,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		},
 		answer(allow) {
 			apply({ type: 'answer', allow });
+			return status();
+		},
+		previewVoice() {
+			if (!canSpeak()) return status();
+			const { en, nl } = VOICE_SAMPLE;
+			apply({ type: 'preview', text: hearsDutch(listening) ? `${en} ${nl}` : en });
 			return status();
 		},
 		history: (limit) => history.list(limit),
@@ -657,12 +766,14 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			source.stop();
 			download?.stop.abort();
 			download = null;
+			talk?.stop.abort();
 			for (const run of active.values()) run.abort();
 			for (const resolve of questions.values()) resolve({ allow: false, reason: 'Lull stopped.' });
 			questions.clear();
 			await Promise.allSettled([...running]);
 			listen.close();
 			request?.close();
+			voice?.close();
 			listeners.clear();
 		}
 	};
@@ -670,14 +781,4 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 function only(provider: Provider): Record<'claude' | 'codex' | 'antigravity', Provider> {
 	return { claude: provider, codex: provider, antigravity: provider };
-}
-
-function join(parts: Float32Array[]): Float32Array {
-	const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
-	let at = 0;
-	for (const p of parts) {
-		out.set(p, at);
-		at += p.length;
-	}
-	return out;
 }

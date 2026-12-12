@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { connect, DaemonError, type Client } from './client.ts';
-import type { Config } from './core/config.ts';
+import { VOICE_MODEL, type Config } from './core/config.ts';
 import type { ServerEvent, Status } from './core/protocol.ts';
 import { enabledServers } from './core/tools.ts';
 import type { RouteId, TurnRecord } from './core/types.ts';
@@ -14,6 +14,7 @@ import { installModel, isInstalled, MODELS, type ModelId } from './engine/models
 import { paths } from './engine/paths.ts';
 import { onPath } from './engine/proc.ts';
 import { speechModelId } from './engine/speech.ts';
+import { findPlayer } from './engine/voice.ts';
 
 const HELP = `lull-assistent: a voice assistant that listens locally and asks Claude, Codex or Gemini only when you mean it.
 
@@ -36,6 +37,7 @@ daemon options:
   --audio-file <f.wav>  Listen to a 16 kHz mono WAV file instead of the microphone
   --realtime            Play the file at real speed (default: as fast as possible)
   --fake-provider       Answer without calling any provider
+  --speak-to <f.wav>    Write what Lull says to a WAV file instead of the speakers
   --exit-when-done      Exit once the file is done and every request settled
   --no-socket           Do not open the control socket
 
@@ -80,6 +82,8 @@ function describe(s: Status): string {
 			return `Asking ${s.provider}`;
 		case 'followup':
 			return 'Listening for a follow-up';
+		case 'talking':
+			return 'Reading the answer aloud';
 	}
 }
 
@@ -101,6 +105,7 @@ async function daemonCommand() {
 			'audio-file': { type: 'string' },
 			realtime: { type: 'boolean', default: false },
 			'fake-provider': { type: 'boolean', default: false },
+			'speak-to': { type: 'string' },
 			'exit-when-done': { type: 'boolean', default: false },
 			'no-socket': { type: 'boolean', default: false }
 		}
@@ -115,6 +120,7 @@ async function daemonCommand() {
 		daemon = await startDaemon({
 			input: file ? { kind: 'file', file, realtime: values.realtime! } : { kind: 'mic' },
 			provider: values['fake-provider'] ? fakeProvider() : undefined,
+			speakTo: values['speak-to'],
 			log
 		});
 	} catch (e) {
@@ -135,6 +141,7 @@ async function daemonCommand() {
 		`  speech: ${s.engines.listen}${s.engines.request ? `, requests: ${s.engines.request}` : ''}`
 	);
 	log(`  gate: ${s.engines.gate ?? 'wake word and idea phrases only'}, provider: ${s.provider}`);
+	log(`  voice: ${s.engines.voice ?? 'answers are not read aloud'}`);
 	for (const p of s.problems) log(`  problem: ${p.message}`);
 	if (process.env.LULL_ASSISTENT_TRACE) {
 		daemon.subscribe((e) => {
@@ -272,6 +279,7 @@ async function historyCommand() {
 function wantedModels(config: Config): ModelId[] {
 	const ids: ModelId[] = ['silero-vad', speechModelId(config.listen)];
 	if (config.request) ids.push(speechModelId(config.request));
+	if (config.speak.enabled) ids.push(VOICE_MODEL);
 	return [...new Set(ids)];
 }
 
@@ -406,6 +414,11 @@ async function doctorCommand() {
 				(list) => ok(`T3 Code (${t3}), ${list.length} projects`),
 				(e: Error) => fix(`Could not read the T3 Code projects: ${e.message}`)
 			);
+	}
+	if (config.speak.enabled) {
+		const player = findPlayer()?.(44_100)[0];
+		if (player) ok(`Answers are read aloud (${player})`);
+		else fix('No audio player found, so answers are not read aloud. Install pipewire (pw-play).');
 	}
 	if (onPath('notify-send')) ok('Notifications (notify-send)');
 	else out('      notify-send missing: answers only show in the app and the bar');

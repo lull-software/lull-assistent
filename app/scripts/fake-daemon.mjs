@@ -113,7 +113,12 @@ export function sampleStatus(now = Date.now()) {
 		turn: null,
 		question: null,
 		problems: [],
-		engines: { listen: 'moonshine-tiny-en', request: null, gate: 'llama3.2:1b' },
+		engines: {
+			listen: 'moonshine-tiny-en',
+			request: null,
+			gate: 'llama3.2:1b',
+			voice: 'supertonic-3 F1'
+		},
 		download: null,
 		stats: {
 			startedAt: now - 3 * 60 * MINUTE,
@@ -207,12 +212,22 @@ export async function startFakeDaemon(socketPath, { history = [], status = sampl
 				return null;
 			case 'config':
 				return configInfo();
-			case 'configure':
+			case 'configure': {
 				config = merge(config, params.patch ?? {});
 				if (config.provider !== current.provider) set({ provider: config.provider });
 				if (displayName(config.wakeWords) !== current.name)
 					set({ name: displayName(config.wakeWords) });
+				const voice = config.speak.enabled ? `supertonic-3 ${config.speak.voice}` : null;
+				if (voice !== current.engines.voice) set({ engines: { ...current.engines, voice } });
 				return configInfo();
+			}
+			case 'previewVoice': {
+				if (!current.engines.voice || ['capturing', 'thinking'].includes(current.phase))
+					return current;
+				const shown = set({ phase: 'talking', route: null });
+				setTimeout(() => current.phase === 'talking' && set({ phase: 'listening' }), 2500);
+				return shown;
+			}
 			default:
 				throw { code: 'unknown_method', message: `Unknown method ${method}.` };
 		}

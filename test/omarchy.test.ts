@@ -22,7 +22,8 @@ const MODES = [
 	'capturing',
 	'thinking',
 	'followup',
-	'asking'
+	'asking',
+	'talking'
 ];
 
 const status = (fields: Record<string, unknown> = {}) => ({
@@ -173,6 +174,7 @@ describe('what the bar shows', () => {
 			Logic.modeOf(true, s({ phase: 'capturing', problems: [{ code: 'mic', message: 'x' }] }))
 		).toBe('capturing');
 		expect(Logic.modeOf(true, s({ phase: 'followup' }))).toBe('followup');
+		expect(Logic.modeOf(true, s({ phase: 'talking' }))).toBe('talking');
 		expect(Logic.modeOf(true, s({}))).toBe('listening');
 	});
 

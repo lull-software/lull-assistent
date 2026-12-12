@@ -21,7 +21,8 @@ export const WINDOW_METHODS = [
 	'clearHistory',
 	'config',
 	'configure',
-	'answer'
+	'answer',
+	'previewVoice'
 ] as const satisfies readonly Method[];
 
 export type WindowMethod = (typeof WINDOW_METHODS)[number];

@@ -11,6 +11,7 @@ import type { GateVerdict } from '../src/core/types.ts';
 
 const settings: MachineSettings = {
 	provider: 'claude',
+	speak: false,
 	endSilenceMs: 1200,
 	openerWaitMs: 6000,
 	maxCaptureMs: 60_000,
@@ -272,5 +273,117 @@ describe('the assistant state machine', () => {
 		]);
 		expect(state.lastTurn?.status).toBe('cancelled');
 		expect(state.phase.kind).toBe('listening');
+	});
+});
+
+describe('reading answers aloud', () => {
+	const talking = initialState({ ...settings, speak: true }, false);
+	const asked: [number, Event][] = [
+		[0, heard('hey lull what time is it in tokyo', ask)],
+		[1200, { type: 'timeout', timer: 'capture' }],
+		[3000, { type: 'replyDone', turnId: 'id1', text: '**Twenty past nine.**', sessionId: 's1' }]
+	];
+
+	it('says the answer instead of chiming, and opens the follow-up once it is said', () => {
+		const said = run(asked, talking);
+		expect(said.state.phase).toMatchObject({ kind: 'talking', id: 'id1' });
+		expect(said.effects).toContainEqual({ type: 'speak', id: 'id1', text: 'Twenty past nine.' });
+		expect(said.effects).not.toContainEqual({ type: 'sound', sound: 'done' });
+
+		const done = run([[9000, { type: 'spoken', id: 'id1' }]], said.state);
+		expect(done.state.phase).toMatchObject({ kind: 'followup', until: 17_000 });
+		expect(done.effects).toEqual([{ type: 'timer', timer: 'followup', at: 17_000 }]);
+	});
+
+	it('hears itself without reacting, and stops on "stop"', () => {
+		const said = run(asked, talking);
+		const echo = run([[4000, heard('Twenty past nine. Shall I set a timer?')]], said.state);
+		expect(echo.state.phase.kind).toBe('talking');
+		expect(echo.effects).toEqual([{ type: 'release', utteranceIds: [uid] }]);
+
+		const stopped = run([[5000, heard('Lull, stop.')]], said.state);
+		expect(stopped.state.phase.kind).toBe('listening');
+		expect(stopped.effects).toContainEqual({ type: 'hush', id: 'id1' });
+		const late = run([[6000, { type: 'spoken', id: 'id1' }]], stopped.state);
+		expect(late.state.phase.kind).toBe('listening');
+		expect(late.effects).toEqual([]);
+	});
+
+	it('stops talking on cancel and on mute', () => {
+		const said = run(asked, talking);
+		for (const event of [{ type: 'cancel' }, { type: 'mute' }] as Event[]) {
+			const { state, effects } = run([[4000, event]], said.state);
+			expect(state.phase.kind).toBe('listening');
+			expect(effects).toContainEqual({ type: 'hush', id: 'id1' });
+		}
+	});
+
+	it('stops talking for a typed request, which continues the conversation', () => {
+		const said = run(asked, talking);
+		const typed = run(
+			[[4000, { type: 'typed', text: 'and in Sydney?', route: 'ask' }]],
+			said.state,
+			'next'
+		);
+		expect(typed.effects).toContainEqual({ type: 'hush', id: 'id1' });
+		expect(runEffect(typed.effects)?.resume).toBe('s1');
+	});
+
+	it('stays quiet for a typed request or while muted, and chimes instead', () => {
+		const typed = run(
+			[
+				[0, { type: 'typed', text: 'what time is it in tokyo', route: 'ask' }],
+				[2000, { type: 'replyDone', turnId: 'id1', text: 'Twenty past nine.', sessionId: null }]
+			],
+			talking
+		);
+		const muted = run([...asked.slice(0, 2), [1500, { type: 'mute' }], asked[2]!], talking);
+		for (const { state, effects } of [typed, muted]) {
+			expect(state.phase.kind).not.toBe('talking');
+			expect(effects.some((e) => e.type === 'speak')).toBe(false);
+			expect(effects).toContainEqual({ type: 'sound', sound: 'done' });
+		}
+	});
+
+	it('says an idea was saved by its title, not the whole note', () => {
+		const { effects } = run(
+			[
+				[0, heard('I got an idea a lamp that dims when I talk', ideaOpener)],
+				[7000, { type: 'timeout', timer: 'capture' }]
+			],
+			talking
+		);
+		expect(effects.some((e) => e.type === 'speak')).toBe(false);
+		const idea = run(
+			[
+				[0, heard('I got an idea', ideaOpener)],
+				[1000, heard('a lamp that dims when I talk')],
+				[2400, { type: 'timeout', timer: 'capture' }],
+				[
+					4000,
+					{ type: 'replyDone', turnId: 'id1', text: '# A dimming lamp\n\nA lamp.', sessionId: null }
+				]
+			],
+			talking
+		);
+		expect(idea.effects).toContainEqual({
+			type: 'speak',
+			id: 'id1',
+			text: 'Idea saved: A dimming lamp.'
+		});
+	});
+
+	it('plays a voice sample, and listens again afterwards without a follow-up', () => {
+		const sample = run([[0, { type: 'preview', text: 'Hi, this is how I sound.' }]], talking);
+		expect(sample.state.phase).toMatchObject({ kind: 'talking', conversation: null });
+		expect(sample.effects).toEqual([
+			{ type: 'speak', id: 'id1', text: 'Hi, this is how I sound.' }
+		]);
+		const done = run([[3000, { type: 'spoken', id: 'id1' }]], sample.state);
+		expect(done.state.phase.kind).toBe('listening');
+		expect(done.effects).toEqual([]);
+
+		const busy = run([...asked.slice(0, 2), [1500, { type: 'preview', text: 'Hi.' }]], talking);
+		expect(busy.state.phase.kind).toBe('thinking');
 	});
 });

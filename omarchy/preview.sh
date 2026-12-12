@@ -40,6 +40,9 @@ read -r -d '' states <<EOF || true
         "detail": "title: Dentist\\nstart: Friday 10:00\\nlength: 30 minutes" }, "turn": {
       "route": "ask", "provider": "claude", "request": "Put the dentist on Friday at ten in my calendar",
       "status": "thinking", "reply": "", "startedAt": $now } } },
+  { "name": "talking", "status": { "phase": "talking", "route": "ask", "provider": "claude", "turn": {
+      "route": "ask", "provider": "claude", "request": "What is the capital of Australia?", "status": "done",
+      "reply": "Canberra. It was built as a compromise between Sydney and Melbourne.", "startedAt": $now } } },
   { "name": "followup", "status": { "phase": "followup", "route": "ask", "provider": "claude", "turn": {
       "route": "ask", "provider": "claude", "request": "What is the capital of Australia?", "status": "done",
       "reply": "Canberra. It was built as a compromise between Sydney and Melbourne.", "startedAt": $now } } },

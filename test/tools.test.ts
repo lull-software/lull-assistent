@@ -17,6 +17,7 @@ import { claudeArgs, mcpConfig } from '../src/engine/providers/claude.ts';
 
 const settings: MachineSettings = {
 	provider: 'claude',
+	speak: false,
 	endSilenceMs: 1200,
 	openerWaitMs: 6000,
 	maxCaptureMs: 60_000,

@@ -8,9 +8,10 @@ microphone (pw-record, 16 kHz mono)
   → Silero VAD                cuts out stretches of speech
   → listening model           Moonshine tiny on the CPU, every stretch
   → gate                      wake word → idea phrases → local model (only with a hint word)
-  → state machine             listening · capturing · thinking · follow-up
+  → state machine             listening · capturing · thinking · talking · follow-up
   → request model (optional)  Whisper on the GPU, only for the request
   → provider CLI              claude · codex · agy, one process per turn, resumed for follow-ups
+  → voice                     Supertonic 3 on the CPU reads a spoken request's answer aloud
   → note, history, chime, notification, socket event
 ```
 
@@ -36,11 +37,16 @@ The prompt is tuned for precision: a missed request can be repeated, a false tri
 - Speech that starts during a capture holds the send, up to 60 s in total.
 - "Never mind" cancels, "that's it" sends at once.
 - After an answer, 8 s of follow-up: speech continues the conversation without the name; "thanks" ends it.
+- After the answer to a spoken request, Lull reads it aloud before the follow-up opens. While it talks, only "stop" counts. Cancel, mute and a typed request stop it too.
 - A follow-up and a new question within five minutes resume the provider's session. A new idea starts a new conversation and a new note. A session the provider lost is forgotten.
 
 **Providers** (`src/engine/providers/`). One process per turn, with the prompt on stdin where the CLI allows it. Each adapter parses the CLI's JSON stream into the reply so far, the final answer and the session id, and sorts errors into `limit`, `not_signed_in`, `not_installed`, `session_lost`, `timeout` and `failed`. Variables a parent Claude Code session or Electron sets are removed from the child's environment. Context lives in the provider's own session: a follow-up sends only the new sentence and the session id, as T3 Code does.
 
 **Daemon** (`src/engine/daemon.ts`) runs the effects. Utterance audio is kept in memory by id until the machine releases it: at once for a sentence the gate dropped, after the second transcription for a request. Anything left over is dropped two minutes later. A fast file replay uses an audio clock: time moves with the samples, and the replay waits for transcription and for the provider, so timers behave as they would live.
+
+**Voice** (`src/engine/voice.ts`, `src/core/spoken.ts`). sherpa-onnx runs Supertonic 3 inside the daemon, and `pw-play` plays it. The reply is turned into plain sentences first: Markdown, links and code go, numbers are written the way the voice reads them right, and reading stops after about 700 characters with "The rest is on screen". An idea is only announced as saved. Each sentence is made while the one before plays, so the first words come after one sentence's work. The voice loads when a spoken request starts, while the provider thinks, and is dropped after ten idle minutes.
+
+The microphone stays open while Lull talks, so it hears itself through the speakers. The machine drops everything it hears then except "stop" and its Dutch forms. The silence between sentences, 0.6 s, is longer than the 0.5 s the voice detector waits, so each sentence of echo ends a stretch of speech and a "stop" said over the answer is heard about a sentence later. When the talk ends, Lull waits 300 ms for the room and drops what it was still transcribing, so its own last words do not start a follow-up. This is tested with replayed files only, not yet with speakers in a room.
 
 **Server** (`src/engine/server.ts`). The socket API in [protocol.md](protocol.md).
 

@@ -157,7 +157,7 @@ Column {
     }
     Button {
       visible: content.widget.busy
-      text: strings.t("action.cancel")
+      text: content.widget.mode === "talking" ? strings.t("action.stop") : strings.t("action.cancel")
       foreground: Commons.Color.popups.text
       bordered: true
       onClicked: content.widget.send("cancel")

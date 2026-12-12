@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { isHush } from '../src/core/phrases.ts';
+import { languageOf, plainSpeech, sentences, speakable, spokenAnswer } from '../src/core/spoken.ts';
+import type { Turn } from '../src/core/types.ts';
+
+const turn = (reply: string, patch: Partial<Turn> = {}): Turn => ({
+	id: 't',
+	conversationId: 'c',
+	route: 'ask',
+	provider: 'claude',
+	heard: 'hey lull',
+	request: 'hey lull',
+	reply,
+	status: 'done',
+	error: null,
+	startedAt: 0,
+	endedAt: 1,
+	typed: false,
+	...patch
+});
+
+describe('what Lull says aloud', () => {
+	it('reads Markdown as plain sentences, without addresses, code or tags', () => {
+		const reply = [
+			'## Tokyo time',
+			'It is **twenty past nine** in [Tokyo](https://example.com/tokyo).',
+			'- Shops open at ten',
+			'- Trains run until midnight!',
+			'```sh',
+			'date --utc',
+			'```',
+			'Run `date` to check <laugh> or see https://example.com 🙂'
+		].join('\n');
+		expect(plainSpeech(reply)).toBe(
+			'Tokyo time. It is twenty past nine in Tokyo. Shops open at ten. ' +
+				'Trains run until midnight! Run date to check or see'
+		);
+	});
+
+	it('splits sentences but keeps decimals whole', () => {
+		expect(sentences('It is 12.5 degrees. Take a coat! Okay?')).toEqual([
+			'It is 12.5 degrees.',
+			'Take a coat!',
+			'Okay?'
+		]);
+	});
+
+	it('tells Dutch from English by their common words', () => {
+		expect(languageOf('Morgen wordt het zeven graden, dus neem een jas mee.')).toBe('nl');
+		expect(languageOf('Tomorrow it will be seven degrees, so take a coat.')).toBe('en');
+		expect(languageOf('Canberra.', 'nl')).toBe('nl');
+	});
+
+	it('cuts a long answer at a sentence and says where the rest is', () => {
+		const long = Array.from({ length: 30 }, (_, i) => `This is sentence number ${i + 1}.`);
+		const said = spokenAnswer(turn(long.join(' ')));
+		expect(said.length).toBeLessThan(800);
+		expect(said).toMatch(/number \d+\. The rest is on screen\.$/);
+		const lang = spokenAnswer(turn(long.map(() => 'Dit is een zin over het weer.').join(' ')));
+		expect(lang).toMatch(/De rest staat op het scherm\.$/);
+	});
+
+	it('says only that an idea was saved, in the language of the note', () => {
+		const note = '# Een lamp die zachter wordt\n\nAls ik praat.\n\n- Welke lamp?';
+		expect(spokenAnswer(turn(note, { route: 'idea' }))).toBe(
+			'Idee bewaard: Een lamp die zachter wordt.'
+		);
+		expect(spokenAnswer(turn('# Dimming lamp\n\nA lamp.', { route: 'idea' }))).toBe(
+			'Idea saved: Dimming lamp.'
+		);
+	});
+
+	it('says nothing when the answer is only code', () => {
+		expect(spokenAnswer(turn('```js\nconsole.log(1)\n```'))).toBe('');
+	});
+
+	it('writes numbers the way the voice reads them right', () => {
+		expect(speakable('About 384,400 kilometres, or 1250 laps.', 'en')).toBe(
+			'About three hundred eighty-four thousand four hundred kilometres, or one thousand two hundred fifty laps.'
+		);
+		expect(speakable('It costs $12.50 and landed on July 20, 1969.', 'en')).toBe(
+			'It costs 12 point 50 dollars and landed on July 20, 1969.'
+		);
+		expect(speakable('De maan staat 384.400 kilometer weg en dat kost €12,50.', 'nl')).toBe(
+			'De maan staat 384 duizend 400 kilometer weg en dat kost 12 komma 50 euro.'
+		);
+		expect(speakable('Er wonen 17.900.000 mensen, in 2026.', 'nl')).toBe(
+			'Er wonen 17 miljoen 900 duizend mensen, in 2026.'
+		);
+		expect(speakable('Call 0612345678 at 9:20 for $1.5 billion.', 'en')).toBe(
+			'Call 0 6 1 2 3 4 5 6 7 8 at 9:20 for 1 point 5 billion dollars.'
+		);
+	});
+});
+
+describe('stopping Lull while it talks', () => {
+	it('stops on a plain "stop", in English or Dutch, with or without the name', () => {
+		for (const said of ['Stop.', 'Lull, stop!', 'Hey Lull, be quiet.', 'hou op', 'Lol stop maar']) {
+			expect(isHush(said), said).toBe(true);
+		}
+	});
+
+	it('stops when the name and "stop" end what the microphone heard over the answer', () => {
+		expect(isHush('it is twelve degrees with a light breeze Lull stop')).toBe(true);
+	});
+
+	it('does not stop for its own words that contain "stop"', () => {
+		for (const said of [
+			'The bus leaves from the next stop.',
+			'Stop the timer first, then start a new one.',
+			'It is time to stop.'
+		]) {
+			expect(isHush(said), said).toBe(false);
+		}
+	});
+});

@@ -1,4 +1,5 @@
-import { isCancel, isCloser, isNo, isYes, endsWithSendPhrase } from './phrases.ts';
+import { isCancel, isCloser, isHush, isNo, isYes, endsWithSendPhrase } from './phrases.ts';
+import { spokenAnswer } from './spoken.ts';
 import type {
 	GateVerdict,
 	ProviderId,
@@ -16,6 +17,8 @@ import type {
 
 export interface MachineSettings {
 	provider: ProviderId;
+	/** Read the answer to a spoken request aloud. */
+	speak: boolean;
 	/** Silence after the last speech before a captured request is sent. */
 	endSilenceMs: number;
 	/** How long to wait for the request after an opener such as "hey Lull". */
@@ -56,7 +59,9 @@ export type Phase =
 	| { kind: 'listening' }
 	| { kind: 'capturing'; draft: Draft }
 	| { kind: 'thinking'; turn: Turn; question: Question | null }
-	| { kind: 'followup'; conversationId: string; route: RouteId; until: number };
+	| { kind: 'followup'; conversationId: string; route: RouteId; until: number }
+	/** After an answer, the follow-up opens once Lull is done. `conversation` is null for a sample. */
+	| { kind: 'talking'; id: string; conversation: { id: string; route: RouteId } | null };
 
 export interface State {
 	muted: boolean;
@@ -85,7 +90,10 @@ export type Event =
 	| { type: 'replyFailed'; turnId: string; error: TurnError }
 	| { type: 'ask'; id: string; title: string; detail: string }
 	| { type: 'answer'; allow: boolean }
-	| { type: 'cancel' };
+	| { type: 'cancel' }
+	/** Lull finished saying something, or could not say it. */
+	| { type: 'spoken'; id: string }
+	| { type: 'preview'; text: string };
 
 export type Effect =
 	| { type: 'mic'; on: boolean }
@@ -100,7 +108,10 @@ export type Effect =
 	/** The daemon may drop the audio of these utterances. */
 	| { type: 'release'; utteranceIds: number[] }
 	| { type: 'asked'; question: Question }
-	| { type: 'answered'; id: string; allow: boolean; reason: string };
+	| { type: 'answered'; id: string; allow: boolean; reason: string }
+	/** Say this aloud, then send `spoken` with the same id. */
+	| { type: 'speak'; id: string; text: string }
+	| { type: 'hush'; id: string };
 
 export interface Ctx {
 	now: number;
@@ -159,6 +170,12 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 			return answer(state, event.allow, event.allow ? '' : 'The user said no.');
 		case 'cancel':
 			return cancel(state, ctx);
+		case 'spoken':
+			return state.phase.kind === 'talking' && state.phase.id === event.id
+				? afterTalk(state, ctx)
+				: same(state);
+		case 'preview':
+			return preview(state, event.text, ctx);
 	}
 }
 
@@ -185,6 +202,9 @@ function mute(state: State): Step {
 		next = { kind: 'listening' };
 	} else if (phase.kind === 'followup') {
 		effects.push({ type: 'clearTimer', timer: 'followup' });
+		next = { kind: 'listening' };
+	} else if (phase.kind === 'talking') {
+		effects.push({ type: 'hush', id: phase.id });
 		next = { kind: 'listening' };
 	}
 	// A turn that is thinking keeps running: muting closes the mic, it does not drop the answer.
@@ -239,6 +259,15 @@ function heard(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx
 		return {
 			state: { ...state, phase: { kind: 'capturing', draft: grown } },
 			effects: [captureTimer(state, grown, ctx)]
+		};
+	}
+
+	if (phase.kind === 'talking') {
+		// Lull hears itself while it talks. Only "stop" counts.
+		if (!isHush(text)) return { state, effects: release([u.id]) };
+		return {
+			state: { ...state, phase: { kind: 'listening' } },
+			effects: [{ type: 'hush', id: phase.id }, ...release([u.id])]
 		};
 	}
 
@@ -366,6 +395,9 @@ function typed(state: State, text: string, route: RouteId, ctx: Ctx): Step {
 	} else if (phase.kind === 'followup') {
 		effects.push({ type: 'clearTimer', timer: 'followup' });
 		if (phase.route === route) conversationId = phase.conversationId;
+	} else if (phase.kind === 'talking') {
+		effects.push({ type: 'hush', id: phase.id });
+		if (phase.conversation?.route === route) conversationId = phase.conversation.id;
 	}
 	const conversation = conversationFor(state, route, ctx, conversationId);
 	const turn: Turn = {
@@ -486,27 +518,60 @@ function replyDone(
 	const conversations = { ...state.conversations, [turn.route]: conversation };
 	const effects: Effect[] = [
 		...dropQuestion(phase, false, 'The request ended.'),
-		{ type: 'finished', turn },
-		{ type: 'sound', sound: 'done' }
+		{ type: 'finished', turn }
 	];
-	const { followUpMs } = state.settings;
-	if (followUpMs > 0 && !state.muted) {
-		const until = ctx.now + followUpMs;
-		effects.push({ type: 'timer', timer: 'followup', at: until });
+	const next = { ...state, conversations, lastTurn: turn };
+	const words = state.settings.speak && !turn.typed && !state.muted ? spokenAnswer(turn) : '';
+	if (words) {
 		return {
 			state: {
-				...state,
-				conversations,
-				lastTurn: turn,
-				phase: { kind: 'followup', conversationId: turn.conversationId, route: turn.route, until }
+				...next,
+				phase: {
+					kind: 'talking',
+					id: turn.id,
+					conversation: { id: turn.conversationId, route: turn.route }
+				}
 			},
-			effects
+			effects: [...effects, { type: 'speak', id: turn.id, text: words }]
 		};
 	}
+	const opened = openFollowUp(next, { id: turn.conversationId, route: turn.route }, ctx);
 	return {
-		state: { ...state, conversations, lastTurn: turn, phase: { kind: 'listening' } },
-		effects
+		state: opened.state,
+		effects: [...effects, { type: 'sound', sound: 'done' }, ...opened.effects]
 	};
+}
+
+function openFollowUp(state: State, conversation: { id: string; route: RouteId }, ctx: Ctx): Step {
+	const { followUpMs } = state.settings;
+	if (followUpMs <= 0 || state.muted) return same({ ...state, phase: { kind: 'listening' } });
+	const until = ctx.now + followUpMs;
+	return {
+		state: {
+			...state,
+			phase: { kind: 'followup', conversationId: conversation.id, route: conversation.route, until }
+		},
+		effects: [{ type: 'timer', timer: 'followup', at: until }]
+	};
+}
+
+function afterTalk(state: State, ctx: Ctx): Step {
+	const { phase } = state;
+	if (phase.kind !== 'talking' || !phase.conversation) {
+		return same({ ...state, phase: { kind: 'listening' } });
+	}
+	return openFollowUp(state, phase.conversation, ctx);
+}
+
+function preview(state: State, text: string, ctx: Ctx): Step {
+	const { phase } = state;
+	if (!text.trim() || phase.kind === 'capturing' || phase.kind === 'thinking') return same(state);
+	const effects: Effect[] = [];
+	if (phase.kind === 'followup') effects.push({ type: 'clearTimer', timer: 'followup' });
+	if (phase.kind === 'talking') effects.push({ type: 'hush', id: phase.id });
+	const id = ctx.newId();
+	effects.push({ type: 'speak', id, text });
+	return { state: { ...state, phase: { kind: 'talking', id, conversation: null } }, effects };
 }
 
 function replyFailed(state: State, turnId: string, error: TurnError, ctx: Ctx): Step {
@@ -557,6 +622,12 @@ function cancel(state: State, ctx: Ctx, alsoRelease: number[] = []): Step {
 		return {
 			state: { ...state, phase: { kind: 'listening' } },
 			effects: [{ type: 'clearTimer', timer: 'followup' }, ...release(alsoRelease)]
+		};
+	}
+	if (phase.kind === 'talking') {
+		return {
+			state: { ...state, phase: { kind: 'listening' } },
+			effects: [{ type: 'hush', id: phase.id }, ...release(alsoRelease)]
 		};
 	}
 	return { state, effects: release(alsoRelease) };
