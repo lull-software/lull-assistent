@@ -17,11 +17,14 @@ Speech goes through four steps. Each step is cheaper than the next and lets less
 
 Only a request reaches Claude, Codex or Antigravity. Optionally, a request is first transcribed again with Whisper large-v3-turbo on the GPU, for a better transcript than the listening model's.
 
+The answer comes back as text, and Lull reads it aloud with Supertonic 3, a voice that runs on the CPU and speaks English and Dutch. It needs a median of 636 ms for the first sentence and about 0.36 s of CPU per second of speech (2 threads, 3 runs).
+
 On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (median of five 60-second runs) and 213 MB of memory. Replaying a 75-second recording with background talk and four requests used about 1 s of CPU. On the synthetic test speech the gate sent none of 88 background sentences on and missed 12 of 80 requests. In Dutch it sent 1 of 96 on and missed 2 of 80. See [docs/benchmarks.md](docs/benchmarks.md) for how this was measured and where it falls short.
 
 ## What you can say
 
-- **"Hey Lull, ..."** asks a question. The answer shows as a notification, in the app and in the bar.
+- **"Hey Lull, ..."** asks a question. Lull reads the answer aloud and shows it as a notification, in the app and in the bar.
+- **"Stop"** while Lull reads cuts it short, as do "hou op", a click on the bar icon and the app's Stop button. A question you type gets no spoken answer.
 - **A name of your own.** Type any name in Settings, such as "mister AI" or "Jarvis". "Heyyy mister AI" and "Mr. A.I." both count. When the speech model gets the name a little wrong, as "Mr. Aye" or "Javis", the local model decides. A word you often say for other reasons makes a poor name.
 - **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `~/Documents/Lull/Ideas`. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
 - For a few seconds after an answer you can go on without "Hey Lull": "and what about New Zealand?". "Thanks" ends it.
@@ -47,7 +50,7 @@ git clone https://github.com/lull-software/lull-assistent
 cd lull-assistent
 npm install
 npm link                  # puts lull-assistent on your PATH
-lull-assistent setup      # downloads the speech models (30 MB) and checks their SHA-256
+lull-assistent setup      # downloads the speech models and the voice (150 MB), checks their SHA-256
 lull-assistent doctor     # checks the microphone, Ollama and the provider CLI
 lull-assistent daemon     # starts listening
 ```
@@ -93,6 +96,7 @@ Settings live in `~/.config/lull-assistent/config.json`. The file holds only wha
 | `gate`                    | Ollama, `llama3.2:1b`          | The local model. `"model": null` turns it off                                     |
 | `ideasDir`                | `~/Documents/Lull/Ideas`       | Where idea notes go                                                               |
 | `historySize`             | `500`                          | Requests kept in the history. `0` keeps none                                      |
+| `speak`                   | on, voice `F1`, 2 threads      | Reads answers to spoken requests aloud. Voices `F1` to `F5` and `M1` to `M5`      |
 | `timing.followUpMs`       | `8000`                         | How long after an answer you can go on without the name. `0` turns follow-ups off |
 | `sounds`, `notifications` | `true`                         | Chimes and desktop notifications                                                  |
 | `microphone`              | `null`                         | A PipeWire source name, or the default microphone                                 |
@@ -139,17 +143,18 @@ Say "Hey Lull, have an agent in my app project add a dark mode" and Lull asks "S
 - Audio never touches the disk. It stays in memory until the gate has decided, and is dropped right after.
 - Background speech is never logged, saved or sent anywhere. Only requests are kept, in `~/.local/state/lull-assistent/history.jsonl`, readable by you only.
 - A request goes to the provider you chose, under that provider's terms. Lull adds no server of its own.
+- The voice that reads answers aloud runs on your computer. Nothing is sent anywhere to be spoken.
 - Claude runs with `--restricted`, web search and web fetch, and the MCP servers you turned on. A tool that is not in `allow` waits for your yes. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
 - What a tool returns, such as an email or a T3 Code thread, goes to Claude as part of the request.
 
 ## What it talks to
 
-| Destination                                             | When                                                                      |
-| ------------------------------------------------------- | ------------------------------------------------------------------------- |
-| The provider CLI you chose, and through it the provider | Only for a request                                                        |
-| Ollama on `127.0.0.1:11434`                             | For sentences with a hint word                                            |
-| github.com and huggingface.co                           | `lull-assistent setup`, to download models                                |
-| github.com                                              | When the listening model you chose is missing, such as Parakeet for Dutch |
+| Destination                                             | When                                                                       |
+| ------------------------------------------------------- | -------------------------------------------------------------------------- |
+| The provider CLI you chose, and through it the provider | Only for a request                                                         |
+| Ollama on `127.0.0.1:11434`                             | For sentences with a hint word                                             |
+| github.com and huggingface.co                           | `lull-assistent setup`, to download models                                 |
+| github.com                                              | When a model you chose is missing, such as Parakeet for Dutch or the voice |
 
 ## Clients
 
@@ -196,8 +201,8 @@ npm run check            # TypeScript
 lull-assistent daemon --audio-file test.wav --fake-provider --exit-when-done
 ```
 
-`--audio-file` replays a 16 kHz WAV as if it were the microphone, with time taken from the samples, so a 75-second recording runs in about 2 seconds. `bench/session.py` builds such a recording from Piper voices. [docs/architecture.md](docs/architecture.md) explains the parts.
+`--audio-file` replays a 16 kHz WAV as if it were the microphone, with time taken from the samples, so a 75-second recording runs in about 2 seconds. A replay never plays sound. Add `--speak-to said.wav` to hear what Lull would have said. `bench/session.py` builds such a recording from Piper voices. [docs/architecture.md](docs/architecture.md) explains the parts.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). The licence does not cover the name Lull or the Lull logo. lull.software keeps all rights to both. If you fork Lull assistent, give your fork another name and another mark.
+MIT. See [LICENSE](LICENSE). The models are downloaded under their own licences. The voice, Supertonic 3, comes under OpenRAIL-M, which forbids some uses. The licence does not cover the name Lull or the Lull logo. lull.software keeps all rights to both. If you fork Lull assistent, give your fork another name and another mark.

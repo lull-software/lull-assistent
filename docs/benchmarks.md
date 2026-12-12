@@ -87,6 +87,32 @@ The Dutch rules were written after looking at the failures on the first 30 sente
 
 English with Dutch on was measured on the 172 clips of the speech-to-text corpus. Parakeet's transcripts gave 0 of 90 false triggers and 9 of 82 misses with the Dutch prompt, against 14 of 82 with the English one. With Dutch off nothing changes. The prompt is the same as before, and Moonshine's numbers above stay at 0 of 88 and 12 of 80.
 
+## The voice
+
+`bench/voice.ts` reads the 13 answers in `bench/corpus-spoken.json` (7 English, 6 Dutch, with prices, times and large numbers) as the daemon does: plain sentences, numbers rewritten, Supertonic 3 with 5 steps, the F1 voice, the model already loaded. It times each sentence and checks whether the next one is ready before the one before it has finished playing. Then Parakeet v3 writes down what the voice said, and that is compared with the answer. A number counts as the same in digits or in words. Nothing is played.
+
+```sh
+node bench/voice.ts --threads 2 --runs 3
+```
+
+| Threads | First words, median | First words, slowest | Real-time factor, median | CPU per second of speech | Word errors, English | Word errors, Dutch |
+| ------- | ------------------- | -------------------- | ------------------------ | ------------------------ | -------------------- | ------------------ |
+| 1       | 1085 ms             | 1866 ms              | 0.28                     | 0.29 s                   | 5.3%                 | 0.7%               |
+| 2       | 636 ms              | 1074 ms              | 0.17                     | 0.36 s                   | 2.8%                 | 1.1%               |
+| 4       | 544 ms              | 873 ms               | 0.15                     | 0.61 s                   | 3.9%                 | 2.8%               |
+
+3 runs of the 13 answers per row, 357 English and 282 Dutch words. "First words" is the time to make the first sentence once the answer is in. Loading the model took 430 to 470 ms and added 188 MB of memory. Lull loads it when a spoken request starts, while the provider thinks, and drops it after ten idle minutes.
+
+Lull uses two threads. They bring the first words 450 ms sooner than one thread, for a quarter more CPU. Four threads save another 90 ms for 70% more.
+
+The thread count does not change the voice, but every take is new, so the word errors move from row to row. A second set of 3 runs on two threads gave 606 ms to the first words, 0.35 s of CPU per second, and 2.5% and 2.1% word errors. Most of what is left is "crews" heard as "cruise", "3 PM" written as "3 p.m." and "9:20" as "920".
+
+Up to two sentences per run started late. With `--verbose`, all of them came after the one-word sentence "Canberra.", where the next sentence takes longer to make than "Canberra." takes to say. The pause there grew by at most 478 ms with two threads and 1073 ms with one.
+
+With `--as-written`, numbers stay as the answer wrote them. Two threads, 3 runs: 6.7% word errors in English and 10.3% in Dutch, against 2.8% and 1.1% with the rewrite. The voice read "384.400" as "38400", "1250" as "twenty fifty", and "€12,50" and "1.250" as "1250" and "1 jam 52".
+
+What this does not show: the answers are short and were written for the bench, and Parakeet is not a person listening. Nothing here rates how the voice sounds, only whether its words come back. Lull hearing itself through speakers is not measured either.
+
 ## End to end
 
 `bench/session.py` builds a 75-second recording: seven background sentences from two other voices at half volume, an idea in two parts ("Hey, I got an idea" and then the idea), a question with a follow-up, and a note to self, over quiet noise at about -60 dBFS.
@@ -115,6 +141,7 @@ The cost follows how much audio the loudness gate lets through to voice detectio
 ## Not measured yet
 
 - A real room, with other people, music and television at different distances from the microphone.
+- Lull's own voice through speakers into the microphone: whether "stop" is heard over it, and whether its last words stay out of the follow-up.
 - Codex and Antigravity answering a request. Both test accounts were out of quota, so only their error paths ran.
 - Power on a laptop battery.
 - Memory has not been tuned. Most of the 213 MB is ONNX Runtime and the two models.
