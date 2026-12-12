@@ -1,5 +1,6 @@
 # Synthesizes the corpus with several Piper voices into 16 kHz mono WAVs with 0.3 s silence pads.
 # The work folder <S> holds models/piper (Piper voices), bench/corpus.json and audio/clips. See docs/benchmarks.md.
+# Usage: clips.py <S> [corpus.json]. A corpus file may name its voices: {"voices": {...}, "items": [...]}.
 import json, sys, wave, os
 import numpy as np
 try:
@@ -7,8 +8,9 @@ try:
 except ImportError:
     from piper import PiperVoice
 S = sys.argv[1]
-corpus = json.load(open(os.path.join(S, "bench/corpus.json")))
-voices = {"en": ["en_US-kristin-medium", "en_GB-alan-medium", "en_US-ryan-high", "en_GB-northern_english_male-medium"], "nl": ["nl_BE-rdh-medium"]}
+data = json.load(open(sys.argv[2] if len(sys.argv) > 2 else os.path.join(S, "bench/corpus.json")))
+corpus = data["items"] if isinstance(data, dict) else data
+voices = data["voices"] if isinstance(data, dict) else {"en": ["en_US-kristin-medium", "en_GB-alan-medium", "en_US-ryan-high", "en_GB-northern_english_male-medium"], "nl": ["nl_BE-rdh-medium"]}
 out_dir = os.path.join(S, "audio/clips"); os.makedirs(out_dir, exist_ok=True)
 manifest = []
 for lang, names in voices.items():

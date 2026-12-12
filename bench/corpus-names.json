@@ -1,0 +1,97 @@
+{
+	"voices": {
+		"en": [
+			"en_US-kristin-medium",
+			"en_GB-alan-medium",
+			"en_US-ryan-high",
+			"en_GB-northern_english_male-medium"
+		],
+		"nl": ["nl_BE-rdh-medium", "nl_NL-pim-medium", "nl_NL-ronnie-medium", "nl_BE-nathalie-medium"]
+	},
+	"items": [
+		{
+			"id": "nm-a01",
+			"lang": "en",
+			"route": "ask",
+			"name": "mister AI",
+			"text": "Hey mister A.I., what time is it in Tokyo?"
+		},
+		{
+			"id": "nm-a02",
+			"lang": "en",
+			"route": "ask",
+			"name": "mister AI",
+			"text": "Heyyy mister A.I., what's the weather tomorrow?"
+		},
+		{
+			"id": "nm-a03",
+			"lang": "en",
+			"route": "ask",
+			"name": "mister AI",
+			"text": "Mister A.I., how long do I boil an egg?"
+		},
+		{
+			"id": "nm-a04",
+			"lang": "en",
+			"route": "ask",
+			"name": "mister AI",
+			"text": "Okay mister A.I., set a timer for ten minutes."
+		},
+		{
+			"id": "nm-a05",
+			"lang": "en",
+			"route": "ask",
+			"name": "jarvis",
+			"text": "Hey Jarvis, what is the capital of Australia?"
+		},
+		{
+			"id": "nm-a06",
+			"lang": "en",
+			"route": "ask",
+			"name": "jarvis",
+			"text": "Jarvis, how many unread emails do I have?"
+		},
+		{
+			"id": "nm-n01",
+			"lang": "en",
+			"route": "none",
+			"name": "mister AI",
+			"text": "Mister Johnson called about the invoice this morning."
+		},
+		{
+			"id": "nm-n02",
+			"lang": "en",
+			"route": "none",
+			"name": "mister AI",
+			"text": "Honestly I think A.I. is a bit overhyped."
+		},
+		{
+			"id": "nm-n03",
+			"lang": "en",
+			"route": "none",
+			"name": "mister AI",
+			"text": "Hey, did you hear what mister Brown said at dinner?"
+		},
+		{
+			"id": "nm-n04",
+			"lang": "en",
+			"route": "none",
+			"name": "mister AI",
+			"text": "My son keeps asking the A.I. for homework answers."
+		},
+		{
+			"id": "nm-a07",
+			"lang": "nl",
+			"route": "ask",
+			"name": "mister AI",
+			"text": "Hé mister A.I., hoe laat is het?"
+		},
+		{
+			"id": "nm-a08",
+			"lang": "nl",
+			"route": "ask",
+			"name": "jarvis",
+			"text": "Hoi Jarvis, wat is de hoofdstad van Frankrijk?"
+		}
+	]
+}
