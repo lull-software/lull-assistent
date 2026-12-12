@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import { machineSettings, type Config } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
 import { initialState, startEffects, step, type Effect, type Event } from '../core/machine.ts';
-import { wakeWords } from '../core/phrases.ts';
-import { INSTRUCTIONS } from '../core/prompts.ts';
+import { displayName, spokenNames, wakeWords } from '../core/phrases.ts';
+import { instructionsFor } from '../core/prompts.ts';
 import {
 	PROTOCOL_VERSION,
 	type ConfigInfo,
@@ -100,7 +100,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	let request: SpeechEngine | null = config.request
 		? lazySpeechEngine(config.request, config.wakeWords)
 		: null;
-	let gateModel: GateModel | null = createGateModel(config.gate);
+	let gateModel: GateModel | null = createGateModel(config.gate, spokenNames(config.wakeWords));
 	let wake = wakeWords(config.wakeWords);
 	let providers = options.provider ? only(options.provider) : createProviders(config);
 	const notes = createNotes(() => expandHome(config.ideasDir));
@@ -348,7 +348,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		}
 		stats.turns++;
 		const run = providers[turn.provider].run(
-			{ prompt: text, instructions: INSTRUCTIONS[turn.route], resume, cwd: paths.workspace },
+			{
+				prompt: text,
+				instructions: instructionsFor(turn.route, spokenNames(config.wakeWords)),
+				resume,
+				cwd: paths.workspace
+			},
 			(reply) => apply({ type: 'replyDelta', turnId: turn.id, text: reply })
 		);
 		active.set(turn.id, run);
@@ -401,6 +406,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			version: VERSION,
 			protocol: PROTOCOL_VERSION,
 			pid: process.pid,
+			name: displayName(config.wakeWords),
 			muted: state.muted,
 			speaking: !state.muted && listener.speaking,
 			phase: phase.kind,
@@ -475,8 +481,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 					: null
 			);
 		}
-		if (changed((c) => c.gate)) {
-			gateModel = createGateModel(next.gate);
+		if (changed((c) => [c.gate, c.wakeWords])) {
+			gateModel = createGateModel(next.gate, spokenNames(next.wakeWords));
 			setProblem('gate', null);
 			warmGate();
 		}

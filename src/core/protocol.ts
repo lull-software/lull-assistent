@@ -40,6 +40,8 @@ export interface Status {
 	version: string;
 	protocol: number;
 	pid: number;
+	/** The first name the user gave the assistant besides Lull, as typed, else "Lull". */
+	name: string;
 	muted: boolean;
 	/** Someone is talking right now (voice detected). Never says what. */
 	speaking: boolean;

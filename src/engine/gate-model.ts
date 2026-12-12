@@ -10,12 +10,13 @@ export interface GateModel {
 	warm(): Promise<void>;
 }
 
-export function createGateModel(gate: Config['gate']): GateModel | null {
+/** names: what the user calls the assistant, as spokenNames gives them. */
+export function createGateModel(gate: Config['gate'], names: string[] = []): GateModel | null {
 	const { model } = gate;
 	if (!model) return null;
 	const base = gate.url.replace(/\/+$/, '');
 	const call = async (text: string): Promise<string> => {
-		const messages = modelMessages(text);
+		const messages = modelMessages(text, names);
 		const signal = AbortSignal.timeout(20_000);
 		if (gate.api === 'ollama') {
 			const res = await fetch(`${base}/api/chat`, {

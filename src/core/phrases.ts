@@ -60,31 +60,85 @@ const LULL_WEAK = [
 	'long'
 ];
 
+/** Short forms that speech models write for spoken words, so "Mr. AI" is mister AI. */
+const SHORT_FORMS: Record<string, string> = {
+	mr: 'mister',
+	mrs: 'missus',
+	ms: 'miss',
+	dr: 'doctor'
+};
+
+/**
+ * Words as they are compared with a name. A drawn-out word counts as the word ("heyyy" is hey), a
+ * short form as the spoken word, and letters said one by one ("A. I.") as one word.
+ */
+export function nameWords(text: string): string[] {
+	const out: string[] = [];
+	let spelling = false;
+	for (const raw of words(text)) {
+		const plain = raw.replace(/([a-z])\1{2,}/g, '$1');
+		const w = SHORT_FORMS[plain] ?? plain;
+		const letter = /^[a-z]$/.test(w);
+		if (letter && spelling) out[out.length - 1] += w;
+		else out.push(w);
+		spelling = letter;
+	}
+	return out;
+}
+
 export interface WakeWords {
-	/** Exact spellings that count as the wake word on their own. */
+	/** Names, and spellings that count as a name on their own, as words joined by spaces. */
 	strong: Set<string>;
 	/** Spellings that only make the local model look closer. */
 	weak: Set<string>;
-	/** The shape of a misheard name right after a greeting ("hey Lowe"). Only makes the model look. */
+	/** Names of five letters or more, without spaces. A spelling close to one makes the model look. */
+	near: string[];
+	/** The shape of a misheard "Lull" right after a greeting ("hey Lowe"). Only makes the model look. */
 	fuzzy: RegExp | null;
+	/** The most words in a name or spelling. */
+	longest: number;
 }
 
 export function wakeWords(configured: string[]): WakeWords {
 	const strong = new Set<string>();
 	const weak = new Set<string>();
+	const near: string[] = [];
 	let fuzzy: RegExp | null = null;
 	for (const raw of configured) {
-		const w = normalize(raw);
-		if (!w) continue;
-		strong.add(w);
-		if (w === 'lull') {
+		const w = nameWords(raw);
+		while (w.length > 1 && GREETINGS.has(w[0]!)) w.shift();
+		const name = w.join(' ');
+		if (!name) continue;
+		strong.add(name);
+		if (name === 'lull') {
 			LULL_ALIASES.forEach((a) => strong.add(a));
 			LULL_WEAK.forEach((a) => weak.add(a));
 			fuzzy = /^l[aeiouy][a-z]{0,2}$/;
-		}
+		} else if (w.join('').length >= 5) near.push(w.join(''));
 	}
 	for (const s of strong) weak.delete(s);
-	return { strong, weak, fuzzy };
+	const longest = Math.max(1, ...[...strong, ...weak].map((s) => s.split(' ').length));
+	return { strong, weak, near, fuzzy, longest };
+}
+
+/** The names as the user typed them, without a greeting in front ("hey mister AI" is "mister AI"). */
+export function spokenNames(configured: string[]): string[] {
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const raw of configured) {
+		const typed = raw.trim().split(/\s+/);
+		while (typed.length > 1 && GREETINGS.has(normalize(typed[0]!))) typed.shift();
+		const key = nameWords(typed.join(' ')).join(' ');
+		if (!key || seen.has(key)) continue;
+		seen.add(key);
+		out.push(key === 'lull' ? 'Lull' : typed.join(' '));
+	}
+	return out;
+}
+
+/** The name the apps show in texts like Say "Hey Lull". The first one the user added, else Lull. */
+export function displayName(configured: string[]): string {
+	return spokenNames(configured).find((n) => n !== 'Lull') ?? 'Lull';
 }
 
 export interface WakeHit {
@@ -92,15 +146,45 @@ export interface WakeHit {
 	rest: string[];
 }
 
-/** A wake word as the first word, or right after a greeting ("hey Lull, ..."). */
+/** A name as the first words, or right after a greeting ("hey Lull, ..."). */
 export function findWake(text: string, wake: WakeWords): WakeHit | null {
-	const w = words(text);
+	const w = nameWords(text);
 	for (let i = 0; i < Math.min(w.length, 3); i++) {
-		const word = w[i]!;
-		if (wake.strong.has(word)) return { rest: w.slice(i + 1) };
-		if (!GREETINGS.has(word)) return null;
+		for (let n = wake.longest; n >= 1; n--) {
+			if (wake.strong.has(w.slice(i, i + n).join(' '))) return { rest: w.slice(i + n) };
+		}
+		if (!GREETINGS.has(w[i]!)) return null;
 	}
 	return null;
+}
+
+const VOWELS = new Set('aeiouy');
+
+/**
+ * Edits from one spelling to the other, where one vowel standing for another is free. Speech
+ * models swap vowels in names they do not know ("Jorvis", "Mr. Aye").
+ */
+function soundsApart(a: string, b: string): number {
+	let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+	for (let i = 1; i <= a.length; i++) {
+		const row = [i];
+		for (let j = 1; j <= b.length; j++) {
+			const x = a[i - 1]!;
+			const y = b[j - 1]!;
+			const swap = x === y || (VOWELS.has(x) && VOWELS.has(y)) ? 0 : 1;
+			row[j] = Math.min(prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + swap);
+		}
+		prev = row;
+	}
+	return prev[b.length]!;
+}
+
+/** A spelling close enough to a name that the local model should look. */
+function nearName(spelling: string, name: string): boolean {
+	const allowed = name.length >= 10 ? 2 : 1;
+	return (
+		Math.abs(spelling.length - name.length) <= allowed && soundsApart(spelling, name) <= allowed
+	);
 }
 
 /** Words that may come before an idea opener ("hey, I got an idea"). */
@@ -155,13 +239,20 @@ const HINTS = new Set([
 	'assistent'
 ]);
 
-/** A hint word anywhere, or something that sounds like the wake word near the start. */
+/** A hint word anywhere, or something that sounds like a name near the start. */
 export function hasHint(text: string, wake: WakeWords): boolean {
 	const w = words(text);
 	if (w.some((x) => HINTS.has(x))) return true;
-	const head = w.slice(0, 3);
-	if (head.some((x) => wake.strong.has(x) || wake.weak.has(x))) return true;
+	const n = nameWords(text);
+	for (let i = 0; i < Math.min(n.length, 3); i++) {
+		for (let k = 1; k <= wake.longest + 1 && i + k <= n.length; k++) {
+			const run = n.slice(i, i + k);
+			if (wake.strong.has(run.join(' ')) || wake.weak.has(run.join(' '))) return true;
+			if (wake.near.some((name) => nearName(run.join(''), name))) return true;
+		}
+	}
 	// "Hey Lowe, what is ...": a short l-word right after a greeting may be the name, misheard.
+	const head = w.slice(0, 3);
 	const { fuzzy } = wake;
 	return !!fuzzy && head.some((x, i) => i > 0 && GREETINGS.has(head[i - 1]!) && fuzzy.test(x));
 }

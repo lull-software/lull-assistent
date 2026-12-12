@@ -1,5 +1,6 @@
 import type { MachineSettings } from './machine.ts';
 import { PROVIDERS, type ProviderId } from './types.ts';
+import { normalize } from './phrases.ts';
 
 /** A speech model that runs inside the daemon (sherpa-onnx), or whisper.cpp's server on the GPU. */
 export type SpeechConfig =
@@ -110,8 +111,9 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 		problems.push(`provider: "${merged.provider}" is not one of ${PROVIDERS.join(', ')}`);
 		merged.provider = DEFAULT_CONFIG.provider;
 	}
-	if (!merged.wakeWords.every((w) => typeof w === 'string' && w.trim())) {
-		problems.push('wakeWords: every entry must be a word');
+	const isName = (w: unknown) => typeof w === 'string' && normalize(w) && w.trim().length <= 40;
+	if (!merged.wakeWords.every(isName)) {
+		problems.push('wakeWords: every entry must be a name of at most 40 characters');
 		merged.wakeWords = DEFAULT_CONFIG.wakeWords;
 	}
 	const listen = parseSpeech(merged.listen, 'listen', problems);

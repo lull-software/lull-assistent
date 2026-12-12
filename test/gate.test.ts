@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { NONE, parseModelReply, ruleGate } from '../src/core/gate.ts';
-import { endsWithSendPhrase, isCancel, isCloser, wakeWords } from '../src/core/phrases.ts';
+import { modelMessages, NONE, parseModelReply, ruleGate } from '../src/core/gate.ts';
+import {
+	displayName,
+	endsWithSendPhrase,
+	isCancel,
+	isCloser,
+	spokenNames,
+	wakeWords
+} from '../src/core/phrases.ts';
+import { INSTRUCTIONS, instructionsFor } from '../src/core/prompts.ts';
 
 const lull = wakeWords(['lull']);
 
@@ -69,6 +77,71 @@ describe('the rules in front of the local model', () => {
 			complete: true,
 			by: 'model'
 		});
+	});
+});
+
+describe('names the user types', () => {
+	const mister = wakeWords(['lull', 'hey mister AI']);
+	const jarvis = wakeWords(['Jarvis']);
+
+	it('hears a name of more than one word, as the speech models write it', () => {
+		for (const text of [
+			'Heyyy mister AI, what time is it in Tokyo',
+			'Mr. A. I., what is the weather tomorrow',
+			'Okay Mr. Ai, set a timer for ten minutes',
+			'Hey Lull, what time is it in Tokyo'
+		]) {
+			expect(ruleGate(text, mister, true)).toMatchObject({
+				route: 'ask',
+				complete: true,
+				by: 'wake'
+			});
+		}
+		expect(ruleGate('Hey Mr. AI', mister, true)).toEqual({
+			route: 'ask',
+			complete: false,
+			by: 'wake'
+		});
+		expect(ruleGate('Mister AI, I got an idea', mister, true)).toMatchObject({ route: 'idea' });
+	});
+
+	it('lets the local model judge a name that came out a little wrong', () => {
+		for (const text of ['Mr. Aye, set a timer', 'He mystery, I need a timer', 'Mr. I, call mom']) {
+			expect(ruleGate(text, mister, true)).toBe('model');
+			expect(ruleGate(text, mister, false)).toEqual(NONE);
+		}
+		for (const text of ['Javis, what time is it', 'Jorvis, set a timer', 'Hey Javas, help me']) {
+			expect(ruleGate(text, jarvis, true)).toBe('model');
+		}
+	});
+
+	it('leaves names that only look alike alone', () => {
+		for (const text of ['Mister Anderson is here', 'Mr. Smith called about the car']) {
+			expect(ruleGate(text, mister, true)).toEqual(NONE);
+		}
+		for (const text of ['Travis is coming over later', 'He jaw this, open the door']) {
+			expect(ruleGate(text, jarvis, true)).toEqual(NONE);
+		}
+	});
+
+	it('shows and passes on the names as typed', () => {
+		expect(spokenNames(['hey mister AI', 'lull', 'Mister  AI', ' '])).toEqual([
+			'mister AI',
+			'Lull'
+		]);
+		expect(displayName(['Jarvis', 'lull'])).toBe('Jarvis');
+		expect(displayName(['lull', 'hey mister AI', 'Jarvis'])).toBe('mister AI');
+		expect(displayName(['lull'])).toBe('Lull');
+		expect(displayName([])).toBe('Lull');
+		const prompt = modelMessages('Mr. Aye, set a timer', ['Lull', 'mister AI'])[0]!.content;
+		expect(prompt).toContain('"mister AI"');
+		expect(prompt.endsWith('Answer with JSON only.')).toBe(true);
+		// The default prompt stays the same, so the model server keeps its cache.
+		expect(modelMessages('x', ['Lull'])).toEqual(modelMessages('x'));
+		expect(instructionsFor('ask', ['Lull'])).toBe(INSTRUCTIONS.ask);
+		expect(instructionsFor('idea', ['Lull', 'mister AI'])).toBe(
+			`${INSTRUCTIONS.idea} The user also calls you "mister AI".`
+		);
 	});
 });
 
