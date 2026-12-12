@@ -49,8 +49,9 @@ describe('T3 Code tools', () => {
 	it('lists projects, and says so when T3 Code cannot be read', async () => {
 		const { run } = fakeT3();
 		expect(await tools(run).t3_projects!.call({})).toBe(
-			'App: /home/you/code/app\nSite: /home/you/code/app/site'
+			'2 projects:\nApp: /home/you/code/app\nSite: /home/you/code/app/site'
 		);
+		expect(await tools(run, async () => []).t3_projects!.call({})).toBe('0 projects:');
 		const broken = tools(run, async () => Promise.reject(new Error('no such table')));
 		await expect(broken.t3_projects!.call({})).rejects.toThrow(
 			'Could not read the T3 Code projects: no such table'

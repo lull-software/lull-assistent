@@ -114,7 +114,8 @@ export function t3Tools(run: RunT3 = runT3(), projects: ReadProjects = readProje
 			inputSchema: { type: 'object', properties: {} },
 			annotations: readOnly,
 			async call() {
-				return (await list()).map((p) => `${p.title}: ${p.folder}`).join('\n') || 'No projects.';
+				const all = await list();
+				return [`${all.length} projects:`, ...all.map((p) => `${p.title}: ${p.folder}`)].join('\n');
 			}
 		},
 		{
