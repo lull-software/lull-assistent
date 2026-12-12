@@ -15,6 +15,11 @@ export type SpeechConfig =
 			threads: number;
 	  };
 
+/** Whether a listening model understands Dutch. Moonshine is English only. */
+export function hearsDutch(listen: SpeechConfig): boolean {
+	return listen.engine === 'parakeet-v3' || listen.engine === 'whisper.cpp';
+}
+
 /** An MCP server Claude may use when it answers. Claude Code starts it for each request. */
 export interface McpServer {
 	command: string;

@@ -41,12 +41,20 @@ Rules:
 - "complete" is true when the utterance already holds the request or the idea itself, and false when it is only an opener ("hey Lull", "I got an idea").
 - The transcript can contain recognition errors. "Lull" often comes out as "Lol", "Lo", "Low", "Law", "Halo" or "Hello". An utterance that opens with such a word and then asks a question or gives a task is for the assistant.`;
 
-export function modelSystem(names: string[]): string {
+export interface PromptOptions {
+	names?: string[];
+	dutch?: boolean;
+}
+
+const DUTCH_RULES = `
+- The speaker may also talk Dutch, and the same rules hold. In Dutch "lol" (fun) and "lul" are everyday words, so "Lol, dat was echt grappig" and "Lul niet zo" are "none". Small talk such as "Hallo, hoe gaat het" is "none". Mentioning ideas in passing ("ik heb geen idee", "dat is een slecht idee", "ze had een idee") is "none". "Onthoud dat ...", "noteer ..." and "schrijf op ..." capture a note, so they are "idea".`;
+
+export function modelSystem({ names = [], dutch = false }: PromptOptions = {}): string {
 	const other = names.filter((n) => normalize(n) !== 'lull').map((n) => `"${n}"`);
 	const also = other.length
 		? `\n- The user also calls the assistant ${other.join(' or ')}. The transcript may spell that name a little differently, and an utterance that opens with it is for the assistant.`
 		: '';
-	return `${MODEL_SYSTEM}${also}\n\nAnswer with JSON only.`;
+	return `${MODEL_SYSTEM}${dutch ? DUTCH_RULES : ''}${also}\n\nAnswer with JSON only.`;
 }
 
 const SHOTS: [string, { route: GateVerdict['route']; complete: boolean }][] = [
@@ -60,6 +68,14 @@ const SHOTS: [string, { route: GateVerdict['route']; complete: boolean }][] = [
 	['Hello, how are you doing today', { route: 'none', complete: false }],
 	['She told me she has an idea for the wedding', { route: 'none', complete: false }],
 	['Well, I think we should leave early', { route: 'none', complete: false }]
+];
+
+const DUTCH_SHOTS: typeof SHOTS = [
+	['Hé Lull, hoeveel graden wordt het morgen in Gent', { route: 'ask', complete: true }],
+	['Lol, wat een rare film was dat gisteren', { route: 'none', complete: false }],
+	['Onthoud dat de huur op de eerste van de maand moet', { route: 'idea', complete: true }],
+	['Hij had geen idee waar de sleutels lagen', { route: 'none', complete: false }],
+	['Hallo, alles goed met je', { route: 'none', complete: false }]
 ];
 
 export const MODEL_SCHEMA = {
@@ -77,9 +93,9 @@ export interface ChatMessage {
 }
 
 /** The same system prompt and examples every time, so the model server can reuse its cache. */
-export function modelMessages(utterance: string, names: string[] = []): ChatMessage[] {
-	const m: ChatMessage[] = [{ role: 'system', content: modelSystem(names) }];
-	for (const [u, a] of SHOTS) {
+export function modelMessages(utterance: string, options: PromptOptions = {}): ChatMessage[] {
+	const m: ChatMessage[] = [{ role: 'system', content: modelSystem(options) }];
+	for (const [u, a] of options.dutch ? [...SHOTS, ...DUTCH_SHOTS] : SHOTS) {
 		m.push({ role: 'user', content: u });
 		m.push({ role: 'assistant', content: JSON.stringify(a) });
 	}

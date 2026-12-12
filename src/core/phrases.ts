@@ -17,13 +17,17 @@ export function words(text: string): string[] {
 	return n ? n.split(' ') : [];
 }
 
-/** Words that may come before the wake word: "hey Lull", "okay Lull", "hé Lull". */
+/** Words that may come before the wake word: "hey Lull", "okay Lull", "hé Lull", "zeg Lull". */
 const GREETINGS = new Set([
 	'hey',
 	'hi',
 	'hello',
+	'hallo',
 	'okay',
 	'ok',
+	'oke',
+	'zeg',
+	'ho',
 	'oh',
 	'yo',
 	'so',
@@ -41,8 +45,17 @@ const GREETINGS = new Set([
  * wrote lull, lol and lul most of the time (docs/benchmarks.md).
  */
 const LULL_ALIASES = ['lull', 'lul', 'lol', 'loll', 'lulu', 'lall', 'lulls', 'lo'];
+/**
+ * Spellings of "Lull" that are everyday Dutch words. With Dutch on, "lol" and "lul" count only
+ * after a greeting, and "hallo" is only a greeting.
+ */
+const DUTCH_WORDS = new Set(['lul', 'lol', 'lo', 'hallo']);
 /** Spellings that are also common words, so only the local model may treat them as the name. */
 const LULL_WEAK = [
+	'hel',
+	'heel',
+	'helo',
+	'halolo',
 	'low',
 	'law',
 	'log',
@@ -85,6 +98,12 @@ export function nameWords(text: string): string[] {
 export interface WakeWords {
 	/** Names, and spellings that count as a name on their own, as words joined by spaces. */
 	strong: Set<string>;
+	/**
+	 * Spellings that count as the name only after a greeting ("hé lul"). Alone at the start they
+	 * are everyday Dutch words ("Lol, dat was grappig", "lul niet zo"), so there only the local
+	 * model may take them. Empty unless the listening model hears Dutch.
+	 */
+	greeted: Set<string>;
 	/** Spellings that only make the local model look closer. */
 	weak: Set<string>;
 	/** Names of five letters or more, without spaces. A spelling close to one makes the model look. */
@@ -94,8 +113,9 @@ export interface WakeWords {
 	longest: number;
 }
 
-export function wakeWords(configured: string[]): WakeWords {
+export function wakeWords(configured: string[], { dutch = false } = {}): WakeWords {
 	const strong = new Set<string>();
+	const greeted = new Set<string>();
 	const weak = new Set<string>();
 	const near: string[] = [];
 	let fuzzy: RegExp | null = null;
@@ -106,14 +126,18 @@ export function wakeWords(configured: string[]): WakeWords {
 		if (!name) continue;
 		strong.add(name);
 		if (name === 'lull') {
-			LULL_ALIASES.forEach((a) => strong.add(a));
-			LULL_WEAK.forEach((a) => weak.add(a));
+			for (const a of LULL_ALIASES) (dutch && DUTCH_WORDS.has(a) ? greeted : strong).add(a);
+			for (const a of LULL_WEAK) if (!(dutch && DUTCH_WORDS.has(a))) weak.add(a);
 			fuzzy = /^l[aeiouy][a-z]{0,2}$/;
 		} else if (w.join('').length >= 5) near.push(w.join(''));
 	}
-	for (const s of strong) weak.delete(s);
-	const longest = Math.max(1, ...[...strong, ...weak].map((s) => s.split(' ').length));
-	return { strong, weak, near, fuzzy, longest };
+	for (const s of strong) {
+		greeted.delete(s);
+		weak.delete(s);
+	}
+	const all = [...strong, ...greeted, ...weak];
+	const longest = Math.max(1, ...all.map((s) => s.split(' ').length));
+	return { strong, greeted, weak, near, fuzzy, longest };
 }
 
 export function spokenNames(configured: string[]): string[] {
@@ -143,7 +167,8 @@ export function findWake(text: string, wake: WakeWords): WakeHit | null {
 	const w = nameWords(text);
 	for (let i = 0; i < Math.min(w.length, 3); i++) {
 		for (let n = wake.longest; n >= 1; n--) {
-			if (wake.strong.has(w.slice(i, i + n).join(' '))) return { rest: w.slice(i + n) };
+			const run = w.slice(i, i + n).join(' ');
+			if (wake.strong.has(run) || (i > 0 && wake.greeted.has(run))) return { rest: w.slice(i + n) };
 		}
 		if (!GREETINGS.has(w[i]!)) return null;
 	}
@@ -190,10 +215,11 @@ const IDEA_OPENERS: RegExp[] = [
 	/^note to self\b/,
 	/^(?:make|take) a note\b/,
 	/^(?:write|jot|note) (?:this |that |it )?down\b/,
-	/^ik heb (?:een |net een )?(?:goed |nieuw )?idee\b/,
-	/^(?:snel |nieuw )?idee\b/,
+	/^ik heb (?:een |net een )?(?:goed |nieuw )?idee(?:tje)?\b/,
+	/^(?:snel |nieuw )?idee(?:tje)?\b/,
+	/^notitie voor (?:mezelf|mijzelf)\b/,
 	/^noteer\b/,
-	/^schrijf (?:dit |dat )?op\b/
+	/^schrijf (?:even |dit |dat )*op\b/
 ];
 
 /**
@@ -224,6 +250,8 @@ const HINTS = new Set([
 	'remember',
 	'remind',
 	'onthoud',
+	'onthouden',
+	'notitie',
 	'write',
 	'schrijf',
 	'assistant',
@@ -237,14 +265,18 @@ export function hasHint(text: string, wake: WakeWords): boolean {
 	for (let i = 0; i < Math.min(n.length, 3); i++) {
 		for (let k = 1; k <= wake.longest + 1 && i + k <= n.length; k++) {
 			const run = n.slice(i, i + k);
-			if (wake.strong.has(run.join(' ')) || wake.weak.has(run.join(' '))) return true;
+			const spaced = run.join(' ');
+			if (wake.strong.has(spaced) || wake.greeted.has(spaced) || wake.weak.has(spaced)) return true;
 			if (wake.near.some((name) => nearName(run.join(''), name))) return true;
 		}
 	}
 	// "Hey Lowe, what is ...": a short l-word right after a greeting may be the name, misheard.
 	const head = w.slice(0, 3);
 	const { fuzzy } = wake;
-	return !!fuzzy && head.some((x, i) => i > 0 && GREETINGS.has(head[i - 1]!) && fuzzy.test(x));
+	if (!fuzzy) return false;
+	if (head.some((x, i) => i > 0 && GREETINGS.has(head[i - 1]!) && fuzzy.test(x))) return true;
+	// "Heylul, what is ...": the speech model wrote the greeting and the name as one word.
+	return /^(?:hey|hay|he|hi|hoi|ho|hallo|hello)l[aeiouy]?l?$/.test(head[0] ?? '');
 }
 
 const CANCEL = [
@@ -256,8 +288,12 @@ const CANCEL = [
 	'forget it',
 	'forget that',
 	'laat maar',
+	'laat maar zitten',
 	'stop maar',
-	'annuleer'
+	'vergeet het',
+	'vergeet het maar',
+	'annuleer',
+	'annuleren'
 ];
 
 /** A short utterance that only says "never mind". */
@@ -282,12 +318,18 @@ const CLOSERS = new Set([
 	'got it',
 	'all right',
 	'alright',
+	'oke',
 	'dank je',
 	'dank je wel',
 	'dankjewel',
+	'dank u',
+	'dank u wel',
 	'bedankt',
+	'bedankt hoor',
 	'top',
-	'prima'
+	'super',
+	'prima',
+	'mooi zo'
 ]);
 
 /** "Thanks" after an answer: the conversation is over, nothing goes to the provider. */
@@ -315,8 +357,17 @@ const YES = new Set([
 	'send it',
 	'ja',
 	'ja graag',
+	'ja hoor',
+	'ja zeker',
+	'ja doe maar',
+	'ja doe het maar',
+	'ja ga je gang',
+	'ja dat mag',
+	'ja is goed',
 	'doe maar',
-	'ga je gang'
+	'doe het maar',
+	'ga je gang',
+	'akkoord'
 ]);
 
 const NO = new Set([
@@ -331,7 +382,14 @@ const NO = new Set([
 	'deny',
 	'not now',
 	'nee',
+	'ne',
+	'nein',
+	'nee hoor',
 	'nee dank je',
+	'nee bedankt',
+	'nee niet doen',
+	'nee laat maar',
+	'nee liever niet',
 	'niet doen',
 	'liever niet'
 ]);
@@ -357,7 +415,9 @@ const SEND = [
 	'send',
 	'over',
 	'dat was het',
-	'verstuur'
+	'dat is het',
+	'verstuur',
+	'verstuur maar'
 ];
 
 /** An utterance that ends with "that's it": send the request now instead of waiting. */
