@@ -111,6 +111,22 @@ Up to two sentences per run started late. With `--verbose`, all of them came aft
 
 With `--as-written`, numbers stay as the answer wrote them. Two threads, 3 runs: 6.7% word errors in English and 10.3% in Dutch, against 2.8% and 1.1% with the rewrite. The voice read "384.400" as "38400", "1250" as "twenty fifty", and "€12,50" and "1.250" as "1250" and "1 jam 52".
 
+`--speed` sets how fast the voice talks. Each speed ran in two sets of 3 runs of the 13 answers, on two threads, the second set in reverse order. 0.7 ran after the others. Both sets are given:
+
+| Speed | Time to say the 13 answers | First words, median | Word errors, English | Word errors, Dutch |
+| ----- | -------------------------- | ------------------- | -------------------- | ------------------ |
+| 0.7   | 117.9 and 118.1 s          | 828 and 816 ms      | 6.7% and 7.6%        | 11.0% and 11.3%    |
+| 0.85  | 94.6 and 94.6 s            | 649 and 643 ms      | 3.9% and 3.6%        | 2.1% and 2.1%      |
+| 1     | 79.6 and 79.5 s            | 607 and 599 ms      | 5.0% and 2.8%        | 2.5% and 2.1%      |
+| 1.15  | 69.3 and 70.0 s            | 521 and 522 ms      | 3.1% and 2.5%        | 1.1% and 3.2%      |
+| 1.3   | 63.7 and 63.2 s            | 487 and 485 ms      | 3.6% and 5.3%        | 3.2% and 6.4%      |
+| 1.5   | 56.2 and 55.3 s            | 419 and 418 ms      | 20.4% and 21.0%      | 12.8% and 12.1%    |
+| 1.7   | 44.4 and 43.0 s            | 386 and 378 ms      | 51.5% and 62.5%      | 42.6% and 55.3%    |
+
+The time to say the answers includes the 0.6 s between sentences, which stays the same at every speed. From 0.85 to 1.15 the words come back as well as at 1. At 1.3 a few short words go missing, such as "you", "het" and once the one-word sentence "Canberra". At 1.5 two sentences a run came out without sound, and Parakeet missed a fifth of the English words. Slower is not clearer: at 0.7 Dutch had 11% word errors. So Lull takes 0.85 to 1.3, and Settings offers 0.85, 1, 1.15 and 1.3.
+
+A faster voice makes its first sentence sooner, because there is less sound to make. CPU per second of speech stays between 0.30 and 0.36 s from 0.7 to 1.3, so a faster answer also costs less CPU.
+
 What this does not show: the answers are short and were written for the bench, and Parakeet is not a person listening. Nothing here rates how the voice sounds, only whether its words come back. Lull hearing itself through speakers is not measured either.
 
 ## End to end

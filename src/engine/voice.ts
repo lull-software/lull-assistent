@@ -173,7 +173,8 @@ export function createVoice(
 	async function sayNow(script: ReturnType<typeof queue>, signal: AbortSignal) {
 		if (!isInstalled(VOICE_MODEL)) throw new Error(`The ${VOICE_MODEL} voice is not installed.`);
 		const engine = await load();
-		const sid = VOICES.indexOf(settings().voice);
+		const { voice, speed } = settings();
+		const sid = VOICES.indexOf(voice);
 		const rate = engine.sampleRate;
 		const pause = new Float32Array(Math.round(PAUSE_S * rate));
 		let player: ReturnType<typeof spawn> | null = null;
@@ -206,8 +207,8 @@ export function createVoice(
 					const audio = await engine.generateAsync({
 						text: speakable(sentence, lang),
 						sid,
-						speed: 1,
-						generationConfig: { sid, speed: 1, numSteps: STEPS, extra: { lang } }
+						speed,
+						generationConfig: { sid, speed, numSteps: STEPS, extra: { lang } }
 					});
 					if (signal.aborted) return;
 					const parts = first ? [trim(audio.samples)] : [pause, trim(audio.samples)];

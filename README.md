@@ -17,7 +17,7 @@ Speech goes through four steps. Each step is cheaper than the next and lets less
 
 Only a request reaches Claude, Codex or Antigravity. Optionally, a request is first transcribed again with Whisper large-v3-turbo on the GPU, for a better transcript than the listening model's.
 
-The answer comes back as text, and Lull reads it aloud with Supertonic 3, a voice that runs on the CPU and speaks English and Dutch. It needs a median of 636 ms for the first sentence and about 0.36 s of CPU per second of speech (2 threads, 3 runs). Lull starts at the answer's first whole sentence while the rest still streams in: the first word came a median of 5.1 s after a spoken question ended, down from 6.5 s (12 questions each, Claude answers replayed with their timing).
+The answer comes back as text, and Lull reads it aloud with Supertonic 3, a voice that runs on the CPU and speaks English and Dutch. It needs a median of 636 ms for the first sentence and about 0.36 s of CPU per second of speech (2 threads, 3 runs). It can talk faster: at 1.3 times its own pace the same answers take a fifth less time to say, and a few short words get lost. Lull starts at the answer's first whole sentence while the rest still streams in: the first word came a median of 5.1 s after a spoken question ended, down from 6.5 s (12 questions each, Claude answers replayed with their timing).
 
 On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (median of five 60-second runs) and 213 MB of memory. Replaying a 75-second recording with background talk and four requests used about 1 s of CPU. On the synthetic test speech the gate sent none of 88 background sentences on and missed 12 of 80 requests. In Dutch it sent 1 of 96 on and missed 2 of 80. See [docs/benchmarks.md](docs/benchmarks.md) for how this was measured and where it falls short.
 
@@ -86,22 +86,22 @@ Settings live in `~/.config/lull-assistent/config.json`. The file holds only wha
 }
 ```
 
-| Setting                   | Default                        | What it does                                                                      |
-| ------------------------- | ------------------------------ | --------------------------------------------------------------------------------- |
-| `provider`                | `claude`                       | `claude`, `codex` or `antigravity`                                                |
-| `providers.claude`        | `sonnet`, web search and fetch | The model and the only tools Claude may use                                       |
-| `wakeWords`               | `["lull"]`                     | Names it answers to. A name can be more than one word, like `"mister AI"`         |
-| `listen`                  | Moonshine tiny, 1 thread       | The model that transcribes everything. `parakeet-v3` also hears Dutch             |
-| `request`                 | `null`                         | A second, better model for requests only. `null` reuses the listening transcript  |
-| `gate`                    | Ollama, `llama3.2:1b`          | The local model. `"model": null` turns it off                                     |
-| `ideasDir`                | `~/Documents/Lull/Ideas`       | Where idea notes go                                                               |
-| `historySize`             | `500`                          | Requests kept in the history. `0` keeps none                                      |
-| `speak`                   | on, voice `F1`, 2 threads      | Reads answers to spoken requests aloud. Voices `F1` to `F5` and `M1` to `M5`      |
-| `timing.followUpMs`       | `8000`                         | How long after an answer you can go on without the name. `0` turns follow-ups off |
-| `sounds`, `notifications` | `true`                         | Chimes and desktop notifications                                                  |
-| `microphone`              | `null`                         | A PipeWire source name, or the default microphone                                 |
-| `tools.servers`           | `{}`                           | MCP servers Claude may use. See [Tools](#tools)                                   |
-| `tools.t3`                | `false`                        | Lets Claude see and start T3 Code threads. See [T3 Code](#t3-code)                |
+| Setting                   | Default                            | What it does                                                                                    |
+| ------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `provider`                | `claude`                           | `claude`, `codex` or `antigravity`                                                              |
+| `providers.claude`        | `sonnet`, web search and fetch     | The model and the only tools Claude may use                                                     |
+| `wakeWords`               | `["lull"]`                         | Names it answers to. A name can be more than one word, like `"mister AI"`                       |
+| `listen`                  | Moonshine tiny, 1 thread           | The model that transcribes everything. `parakeet-v3` also hears Dutch                           |
+| `request`                 | `null`                             | A second, better model for requests only. `null` reuses the listening transcript                |
+| `gate`                    | Ollama, `llama3.2:1b`              | The local model. `"model": null` turns it off                                                   |
+| `ideasDir`                | `~/Documents/Lull/Ideas`           | Where idea notes go                                                                             |
+| `historySize`             | `500`                              | Requests kept in the history. `0` keeps none                                                    |
+| `speak`                   | on, voice `F1`, speed 1, 2 threads | Reads answers to spoken requests aloud. Voices `F1` to `F5` and `M1` to `M5`. Speed 0.85 to 1.3 |
+| `timing.followUpMs`       | `8000`                             | How long after an answer you can go on without the name. `0` turns follow-ups off               |
+| `sounds`, `notifications` | `true`                             | Chimes and desktop notifications                                                                |
+| `microphone`              | `null`                             | A PipeWire source name, or the default microphone                                               |
+| `tools.servers`           | `{}`                               | MCP servers Claude may use. See [Tools](#tools)                                                 |
+| `tools.t3`                | `false`                            | Lets Claude see and start T3 Code threads. See [T3 Code](#t3-code)                              |
 
 Whisper on the GPU needs `whisper-server` from [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on your PATH, built with Vulkan or ROCm. `lull-assistent setup` then downloads the model.
 
