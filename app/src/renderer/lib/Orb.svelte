@@ -105,7 +105,6 @@
 		background: radial-gradient(circle at 50% 35%, var(--lull-track), var(--lull-elevated) 72%);
 	}
 
-	/* Lull talks: rings go out from it, the way sound is drawn. */
 	.talking {
 		box-shadow: 0 0 56px rgba(230, 231, 234, 0.12);
 	}

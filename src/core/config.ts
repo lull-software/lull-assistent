@@ -20,11 +20,10 @@ export function hearsDutch(listen: SpeechConfig): boolean {
 	return listen.engine === 'parakeet-v3' || listen.engine === 'whisper.cpp';
 }
 
-/** Supertonic 3's preset voices, five women's and five men's. */
+/** Supertonic 3's preset voices, in the order of its speaker ids. */
 export const VOICES = ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5'] as const;
 export type VoiceId = (typeof VOICES)[number];
 
-/** The model that reads answers aloud. */
 export const VOICE_MODEL = 'supertonic-3';
 
 /** An MCP server Claude may use when it answers. Claude Code starts it for each request. */
@@ -66,7 +65,6 @@ export interface Config {
 	timing: Omit<MachineSettings, 'provider' | 'speak'>;
 	sounds: boolean;
 	notifications: boolean;
-	/** Reading answers aloud. */
 	speak: {
 		/** Say the answer to a spoken request. Typed requests stay quiet. */
 		enabled: boolean;
@@ -116,7 +114,6 @@ export const DEFAULT_CONFIG: Config = {
 	tools: { servers: {}, t3: false }
 };
 
-/** canSpeak: the voice is installed and there is somewhere to play it. */
 export function machineSettings(config: Config, canSpeak: boolean): MachineSettings {
 	return { provider: config.provider, speak: config.speak.enabled && canSpeak, ...config.timing };
 }

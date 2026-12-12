@@ -542,7 +542,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 	// ---- models that are not installed yet ----
 
-	/** What the config needs and is missing: the listening model, and the voice. */
 	const missingModels = (): ModelId[] => {
 		const ids: ModelId[] = [speechModelId(config.listen)];
 		if (config.speak.enabled && voice && canPlay()) ids.push(VOICE_MODEL);
@@ -553,7 +552,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	let fetching: Promise<void> | null = null;
 	let fetchAgain = false;
 
-	/** Downloads what is missing, one model at a time. A call during a run starts another after it. */
+	/** One model at a time. A call during a run starts another run after it. */
 	function fetchModels() {
 		if (download && !missingModels().includes(download.id)) download.stop.abort();
 		if (fetching) {

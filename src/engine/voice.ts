@@ -7,10 +7,9 @@ import { concat, encodeWav } from './audio.ts';
 import { isInstalled, modelFile } from './models.ts';
 import { onPath } from './proc.ts';
 
-// Reads answers aloud with Supertonic 3 inside the daemon. Each sentence is made while the one
-// before it plays, so the first words come within a second however long the answer is.
+// Each sentence is made while the one before it plays, so the first words come within a second
+// however long the answer is.
 
-/** The speakers through a player, or a WAV file for tests and demos. */
 export type VoiceOutput = { kind: 'speakers' } | { kind: 'file'; file: string };
 
 /** Supertonic's flow steps per sentence: 5 reads as clearly as its default 8 at 60% of the time. */
@@ -34,7 +33,6 @@ export interface Voice {
 	close(): void;
 }
 
-/** How to play raw mono floats at a rate, or null when no player is installed. */
 export function findPlayer(): ((rate: number) => [string, string[]]) | null {
 	if (onPath('pw-play')) {
 		return (rate) => [

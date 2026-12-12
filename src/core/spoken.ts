@@ -2,12 +2,10 @@ import { noteTitle } from './messages.ts';
 import { words } from './phrases.ts';
 import type { Turn } from './types.ts';
 
-// What Lull says aloud after an answer, and in which language. The voice reads every word it
-// gets, so Markdown, links and code are turned into plain sentences first.
+// The voice reads every word it gets, so Markdown, links and code become plain sentences first.
 
 export type Lang = 'en' | 'nl';
 
-/** Longer answers are cut at a sentence; the rest stays on screen. */
 const MAX_CHARS = 700;
 
 const REST: Record<Lang, string> = {
@@ -39,7 +37,6 @@ const ENGLISH = new Set(
 	).split(' ')
 );
 
-/** Dutch or English, by the common words in the text. With no clue either way, the fallback. */
 export function languageOf(text: string, fallback: Lang = 'en'): Lang {
 	let nl = 0;
 	let en = 0;
@@ -50,7 +47,6 @@ export function languageOf(text: string, fallback: Lang = 'en'): Lang {
 	return nl > en ? 'nl' : en > nl ? 'en' : fallback;
 }
 
-/** A reply as it should be read: the words of the Markdown, links without their address. */
 export function plainSpeech(markdown: string): string {
 	return (
 		markdown
@@ -157,7 +153,6 @@ export function sentences(text: string): string[] {
 		.filter((s) => /[\p{L}\p{N}]/u.test(s));
 }
 
-/** What Lull says when an answer is in: the reply, or for an idea that it was saved. */
 export function spokenAnswer(turn: Turn): string {
 	if (turn.route === 'idea') {
 		const title = noteTitle(turn.reply);

@@ -9,7 +9,6 @@ import "Logic.js" as Logic
 // Lull assistent in the bar: whether it listens, a click to mute, and the last answer on a right
 // click. It follows the daemon over its socket (docs/protocol.md). It never hears audio itself,
 // and it sends only fixed requests: subscribe, toggle, cancel, and yes or no to a question.
-// While Lull reads an answer aloud, a click stops it instead of muting.
 
 BarWidget {
   id: root

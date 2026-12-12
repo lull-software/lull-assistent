@@ -130,7 +130,6 @@ for (let run = 1; run <= runs; run++) {
 		const text = plainSpeech(item.text);
 		const fallback = languageOf(text);
 		const audio: Float32Array[] = [];
-		// When each sentence is ready and when it has finished playing, counted from the answer.
 		let ready = 0;
 		let played = 0;
 		for (const [i, sentence] of sentences(text).entries()) {

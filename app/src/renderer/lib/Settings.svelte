@@ -78,7 +78,6 @@
 	const downloadFailed = $derived(status?.problems.some((p) => p.code === 'download') ?? false);
 	const mb = (bytes: number) => Math.round(bytes / 2 ** 20);
 
-	// Supertonic's own words for its voices, shortened.
 	const VOICE_ROWS: { label: string; voices: { id: VoiceId; name: string }[] }[] = [
 		{
 			label: "Women's voices",

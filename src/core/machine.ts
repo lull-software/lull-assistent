@@ -60,7 +60,7 @@ export type Phase =
 	| { kind: 'capturing'; draft: Draft }
 	| { kind: 'thinking'; turn: Turn; question: Question | null }
 	| { kind: 'followup'; conversationId: string; route: RouteId; until: number }
-	/** Lull reads something aloud. After an answer, the follow-up window opens once it is done. */
+	/** After an answer, the follow-up opens once Lull is done. `conversation` is null for a sample. */
 	| { kind: 'talking'; id: string; conversation: { id: string; route: RouteId } | null };
 
 export interface State {
@@ -93,7 +93,6 @@ export type Event =
 	| { type: 'cancel' }
 	/** Lull finished saying something, or could not say it. */
 	| { type: 'spoken'; id: string }
-	/** Say a sample in the configured voice. */
 	| { type: 'preview'; text: string };
 
 export type Effect =
@@ -543,7 +542,6 @@ function replyDone(
 	};
 }
 
-/** After an answer: speech continues the conversation for a while, unless that is off. */
 function openFollowUp(state: State, conversation: { id: string; route: RouteId }, ctx: Ctx): Step {
 	const { followUpMs } = state.settings;
 	if (followUpMs <= 0 || state.muted) return same({ ...state, phase: { kind: 'listening' } });
