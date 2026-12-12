@@ -215,6 +215,59 @@ export function isCloser(text: string): boolean {
 	return CLOSERS.has(w.join(' '));
 }
 
+// The whole utterance must be the answer. A "yes" inside other talk does not approve anything,
+// and neither does a bare "okay" or "sure", which people say to each other all the time.
+const YES = new Set([
+	'yes',
+	'yeah',
+	'yep',
+	'yes please',
+	'yes do it',
+	'yeah do it',
+	'do it',
+	'go ahead',
+	'go for it',
+	'allow it',
+	'approve',
+	'confirm',
+	'start it',
+	'send it',
+	'ja',
+	'ja graag',
+	'doe maar',
+	'ga je gang'
+]);
+
+const NO = new Set([
+	'no',
+	'nope',
+	'nah',
+	'no thanks',
+	'no thank you',
+	'dont',
+	'dont do it',
+	'do not',
+	'deny',
+	'not now',
+	'nee',
+	'nee dank je',
+	'niet doen',
+	'liever niet'
+]);
+
+const answer = (text: string) =>
+	words(text)
+		.filter((x) => !LULL_ALIASES.includes(x))
+		.join(' ');
+
+export function isYes(text: string): boolean {
+	return YES.has(answer(text));
+}
+
+export function isNo(text: string): boolean {
+	return NO.has(answer(text));
+}
+
 const SEND = [
 	"that's it",
 	'thats it',

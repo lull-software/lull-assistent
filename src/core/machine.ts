@@ -1,7 +1,8 @@
-import { isCancel, isCloser, endsWithSendPhrase } from './phrases.ts';
+import { isCancel, isCloser, isNo, isYes, endsWithSendPhrase } from './phrases.ts';
 import type {
 	GateVerdict,
 	ProviderId,
+	Question,
 	RouteId,
 	Turn,
 	TurnError,
@@ -29,6 +30,8 @@ export interface MachineSettings {
 
 /** Speech that started gets this long to be transcribed before a timer may end the capture. */
 const HEARD_WAIT_MS = 20_000;
+/** How long a question waits for the user's answer before it counts as no. */
+export const QUESTION_MS = 60_000;
 
 export interface Conversation {
 	id: string;
@@ -52,7 +55,7 @@ export interface Draft {
 export type Phase =
 	| { kind: 'listening' }
 	| { kind: 'capturing'; draft: Draft }
-	| { kind: 'thinking'; turn: Turn }
+	| { kind: 'thinking'; turn: Turn; question: Question | null }
 	| { kind: 'followup'; conversationId: string; route: RouteId; until: number };
 
 export interface State {
@@ -64,7 +67,7 @@ export interface State {
 	settings: MachineSettings;
 }
 
-export type TimerName = 'capture' | 'followup';
+export type TimerName = 'capture' | 'followup' | 'question';
 export type Sound = 'wake' | 'done' | 'error' | 'cancel';
 
 export type Event =
@@ -80,6 +83,10 @@ export type Event =
 	| { type: 'replyDelta'; turnId: string; text: string }
 	| { type: 'replyDone'; turnId: string; text: string; sessionId: string | null }
 	| { type: 'replyFailed'; turnId: string; error: TurnError }
+	/** The provider wants to use a tool that changes something. */
+	| { type: 'ask'; id: string; title: string; detail: string }
+	/** The user answered the question in the app, the bar or the CLI. */
+	| { type: 'answer'; allow: boolean }
 	| { type: 'cancel' };
 
 export type Effect =
@@ -93,7 +100,11 @@ export type Effect =
 	/** A turn ended (done, failed or cancelled): record it, save the note, notify. */
 	| { type: 'finished'; turn: Turn }
 	/** The daemon may drop the audio of these utterances. */
-	| { type: 'release'; utteranceIds: number[] };
+	| { type: 'release'; utteranceIds: number[] }
+	/** Tell the user a question waits for them. */
+	| { type: 'asked'; question: Question }
+	/** Give the provider the answer. `reason` says why a no was a no. */
+	| { type: 'answered'; id: string; allow: boolean; reason: string };
 
 export interface Ctx {
 	now: number;
@@ -146,6 +157,10 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 			return replyDone(state, event.turnId, event.text, event.sessionId, ctx);
 		case 'replyFailed':
 			return replyFailed(state, event.turnId, event.error, ctx);
+		case 'ask':
+			return ask(state, event, ctx);
+		case 'answer':
+			return answer(state, event.allow, event.allow ? '' : 'The user said no.');
 		case 'cancel':
 			return cancel(state, ctx);
 	}
@@ -233,6 +248,11 @@ function heard(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx
 
 	if (phase.kind === 'thinking') {
 		if (text && isCancel(text)) return cancel(state, ctx, [u.id]);
+		if (phase.question && (isYes(text) || isNo(text))) {
+			const allow = isYes(text);
+			const answered = answer(state, allow, allow ? '' : 'The user said no.');
+			return { state: answered.state, effects: [...answered.effects, ...release([u.id])] };
+		}
 		return { state, effects: release([u.id]) };
 	}
 
@@ -325,7 +345,7 @@ function dispatch(state: State, draft: Draft, ctx: Ctx): Step {
 	};
 	const resume = resumeFor(state, turn);
 	return {
-		state: { ...state, phase: { kind: 'thinking', turn }, lastTurn: turn },
+		state: { ...state, phase: { kind: 'thinking', turn, question: null }, lastTurn: turn },
 		effects: [
 			{ type: 'clearTimer', timer: 'capture' },
 			{ type: 'run', turn, utteranceIds: draft.utterances.map((u) => u.id), resume }
@@ -367,7 +387,10 @@ function typed(state: State, text: string, route: RouteId, ctx: Ctx): Step {
 		typed: true
 	};
 	effects.push({ type: 'run', turn, utteranceIds: [], resume: resumeFor(state, turn) });
-	return { state: { ...state, phase: { kind: 'thinking', turn }, lastTurn: turn }, effects };
+	return {
+		state: { ...state, phase: { kind: 'thinking', turn, question: null }, lastTurn: turn },
+		effects
+	};
 }
 
 function timeout(state: State, timer: TimerName, ctx: Ctx): Step {
@@ -386,6 +409,7 @@ function timeout(state: State, timer: TimerName, ctx: Ctx): Step {
 	if (timer === 'followup' && phase.kind === 'followup') {
 		return same({ ...state, phase: { kind: 'listening' } });
 	}
+	if (timer === 'question') return answer(state, false, 'The user did not answer in time.');
 	return same(state);
 }
 
@@ -393,7 +417,50 @@ function updateTurn(state: State, turnId: string, change: (t: Turn) => Turn): St
 	const { phase } = state;
 	if (phase.kind !== 'thinking' || phase.turn.id !== turnId) return same(state);
 	const turn = change(phase.turn);
-	return same({ ...state, phase: { kind: 'thinking', turn }, lastTurn: turn });
+	return same({ ...state, phase: { ...phase, turn }, lastTurn: turn });
+}
+
+function ask(state: State, event: Extract<Event, { type: 'ask' }>, ctx: Ctx): Step {
+	const { phase } = state;
+	const refuse = (reason: string): Step => ({
+		state,
+		effects: [{ type: 'answered', id: event.id, allow: false, reason }]
+	});
+	if (phase.kind !== 'thinking') return refuse('Lull is not working on a request.');
+	if (phase.question) {
+		return refuse('Another question is waiting for the user. Ask again once it is answered.');
+	}
+	const question: Question = {
+		id: event.id,
+		title: event.title,
+		detail: event.detail,
+		askedAt: ctx.now
+	};
+	return {
+		state: { ...state, phase: { ...phase, question } },
+		effects: [
+			{ type: 'asked', question },
+			{ type: 'sound', sound: 'wake' },
+			{ type: 'timer', timer: 'question', at: ctx.now + QUESTION_MS }
+		]
+	};
+}
+
+function answer(state: State, allow: boolean, reason: string): Step {
+	const { phase } = state;
+	if (phase.kind !== 'thinking' || !phase.question) return same(state);
+	return {
+		state: { ...state, phase: { ...phase, question: null } },
+		effects: dropQuestion(phase, allow, reason)
+	};
+}
+
+function dropQuestion(phase: Phase, allow: boolean, reason: string): Effect[] {
+	if (phase.kind !== 'thinking' || !phase.question) return [];
+	return [
+		{ type: 'clearTimer', timer: 'question' },
+		{ type: 'answered', id: phase.question.id, allow, reason }
+	];
 }
 
 function finish(turn: Turn, status: TurnStatus, ctx: Ctx, patch: Partial<Turn>) {
@@ -422,6 +489,7 @@ function replyDone(
 	};
 	const conversations = { ...state.conversations, [turn.route]: conversation };
 	const effects: Effect[] = [
+		...dropQuestion(phase, false, 'The request ended.'),
 		{ type: 'finished', turn },
 		{ type: 'sound', sound: 'done' }
 	];
@@ -457,6 +525,7 @@ function replyFailed(state: State, turnId: string, error: TurnError, ctx: Ctx): 
 	return {
 		state: { ...state, conversations, lastTurn: turn, phase: { kind: 'listening' } },
 		effects: [
+			...dropQuestion(phase, false, 'The request ended.'),
 			{ type: 'finished', turn },
 			{ type: 'sound', sound: 'error' }
 		]
@@ -480,6 +549,7 @@ function cancel(state: State, ctx: Ctx, alsoRelease: number[] = []): Step {
 		return {
 			state: { ...state, lastTurn: turn, phase: { kind: 'listening' } },
 			effects: [
+				...dropQuestion(phase, false, 'The user cancelled the request.'),
 				{ type: 'abort', turnId: turn.id },
 				{ type: 'finished', turn },
 				{ type: 'sound', sound: 'cancel' },

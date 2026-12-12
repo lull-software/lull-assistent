@@ -33,6 +33,11 @@ read -r -d '' states <<EOF || true
   { "name": "thinking", "status": { "phase": "thinking", "route": "ask", "provider": "claude", "turn": {
       "route": "ask", "provider": "claude", "request": "What is the capital of Australia?", "status": "thinking",
       "reply": "Canberra. It was built as a compromise", "startedAt": $now } } },
+  { "name": "asking", "status": { "phase": "thinking", "route": "ask", "provider": "claude",
+      "question": { "id": "q1", "title": "Use create_event from calendar",
+        "detail": "title: Dentist\\nstart: Friday 10:00\\nlength: 30 minutes" }, "turn": {
+      "route": "ask", "provider": "claude", "request": "Put the dentist on Friday at ten in my calendar",
+      "status": "thinking", "reply": "", "startedAt": $now } } },
   { "name": "followup", "status": { "phase": "followup", "route": "ask", "provider": "claude", "turn": {
       "route": "ask", "provider": "claude", "request": "What is the capital of Australia?", "status": "done",
       "reply": "Canberra. It was built as a compromise between Sydney and Melbourne.", "startedAt": $now } } },

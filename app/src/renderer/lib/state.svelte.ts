@@ -59,6 +59,7 @@ class Lull {
 
 	toggleMute = () => this.#try(() => api.call('toggle'));
 	cancel = () => this.#try(() => api.call('cancel'));
+	answer = (allow: boolean) => this.#try(() => api.call('answer', { allow }));
 	start = () => this.#try(() => api.startDaemon());
 	open = (path: string) => this.#try(() => api.openPath(path));
 	say = (text: string, route: RouteId) => this.#try(() => api.call('say', { text, route }));

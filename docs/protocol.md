@@ -35,8 +35,12 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 | `config`                   |                                             | `{"path", "config", "problems"}`                                       |
 | `configure`                | `{"patch": {...}}`                          | Same as `config`. Merges the patch into the config file and applies it |
 | `reload`                   |                                             | Same as `config`. Reads the config file again                          |
+| `ask`                      | `{"title": "...", "detail": "..."}`         | `{"allow", "reason"}` once the user answered, or after a minute        |
+| `answer`                   | `{"allow": true \| false}`                  | `Status`. Answers the question that waits                              |
 
 Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `failed`.
+
+`ask` is for Lull's own MCP server: Claude Code calls it before a tool that is not allowed outright. It is refused at once when no request is running or another question waits. A question also ends with no when the request is cancelled or ends.
 
 `configure` merges objects key by key and replaces anything else, so `{"patch": {"timing": {"followUpMs": 0}}}` changes one setting. A patch that would not parse is refused and nothing is written.
 
@@ -62,6 +66,7 @@ After `subscribe`, the daemon sends events without an `id`:
 | `provider` | `claude`, `codex` or `antigravity`                                                                                                                                            |
 | `draft`    | While capturing: `{"route", "text"}`, the request as heard so far                                                                                                             |
 | `turn`     | The request in progress, else the last one. `heard`, `request`, `reply` (grows while the answer streams), `status`, `error`                                                   |
+| `question` | While thinking: `{"id", "title", "detail", "askedAt"}`, a tool call that waits for the user's yes or no. Else `null`                                                          |
 | `problems` | `[{"code", "message"}]`: things the user can fix, such as a missing model or a microphone that failed                                                                         |
 | `engines`  | `{"listen", "request", "gate"}`: the models in use                                                                                                                            |
 | `stats`    | Counts since the daemon started, and its CPU (`cpuPercent` over the last minute) and memory                                                                                   |

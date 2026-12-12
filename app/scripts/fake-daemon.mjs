@@ -30,6 +30,24 @@ export function sampleTurn(id, minutesAgo, fields, now = Date.now()) {
 
 const NOTES = '/home/you/Documents/Lull/Ideas';
 
+/** Made-up MCP servers for the Tools settings. */
+export const SAMPLE_SERVERS = {
+	mail: {
+		command: 'uv',
+		args: ['run', '--script', '/home/you/mail-mcp/server.py'],
+		env: {},
+		enabled: true,
+		allow: ['search_emails', 'read_email']
+	},
+	calendar: {
+		command: 'npx',
+		args: ['calendar-mcp'],
+		env: {},
+		enabled: true,
+		allow: []
+	}
+};
+
 /** A few days of made-up requests, oldest first, as the daemon's history returns them. */
 export function sampleHistory(now = Date.now()) {
 	const t = (id, minutesAgo, fields) => sampleTurn(id, minutesAgo, fields, now);
@@ -92,6 +110,7 @@ export function sampleStatus(now = Date.now()) {
 		provider: 'claude',
 		draft: null,
 		turn: null,
+		question: null,
 		problems: [],
 		engines: { listen: 'moonshine-tiny-en', request: null, gate: 'llama3.2:1b' },
 		stats: {
@@ -129,7 +148,7 @@ export async function startFakeDaemon(socketPath, { history = [], status = sampl
 
 	let current = structuredClone(status);
 	let turns = structuredClone(history);
-	let config = structuredClone(DEFAULT_CONFIG);
+	let config = structuredClone({ ...DEFAULT_CONFIG, tools: { servers: SAMPLE_SERVERS } });
 	const failures = new Map();
 	const subscribers = new Set();
 	const sockets = new Set();
@@ -174,6 +193,8 @@ export async function startFakeDaemon(socketPath, { history = [], status = sampl
 			}
 			case 'say':
 				return { turnId: reply(params.text, params.route ?? 'ask') };
+			case 'answer':
+				return set({ question: null });
 			case 'history':
 				return turns.slice(-(params.limit ?? 50));
 			case 'clearHistory':

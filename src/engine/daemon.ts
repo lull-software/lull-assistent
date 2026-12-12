@@ -66,6 +66,9 @@ export interface Daemon {
 	status(): Status;
 	dispatch(event: 'mute' | 'unmute' | 'toggle' | 'cancel'): Status;
 	say(text: string, route: RouteId): string | null;
+	/** Asks the user before a tool changes something, and resolves with the answer. */
+	ask(title: string, detail: string): Promise<{ allow: boolean; reason: string }>;
+	answer(allow: boolean): Status;
 	history(limit?: number): TurnRecord[];
 	clearHistory(): void;
 	config(): ConfigInfo;
@@ -162,6 +165,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	const running = new Set<Promise<void>>();
 	const active = new Map<string, ProviderRun>();
 	const listeners = new Set<(event: ServerEvent) => void>();
+	const questions = new Map<string, (answer: { allow: boolean; reason: string }) => void>();
 
 	const listener = createListener({
 		vadModel: modelFile('silero-vad', 'silero_vad.onnx'),
@@ -309,6 +313,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			case 'release':
 				for (const id of effect.utteranceIds) audio.delete(id);
 				return;
+			case 'asked':
+				return feedback.ask(effect.question);
+			case 'answered':
+				questions.get(effect.id)?.({ allow: effect.allow, reason: effect.reason });
+				questions.delete(effect.id);
+				return;
 		}
 	}
 
@@ -415,6 +425,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 						}
 					: null,
 			turn: phase.kind === 'thinking' ? phase.turn : state.lastTurn,
+			question: phase.kind === 'thinking' ? phase.question : null,
 			problems: [...problems.values()],
 			engines: {
 				listen: listen.label,
@@ -522,6 +533,17 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			const { phase } = state;
 			return phase.kind === 'thinking' && phase.turn.typed ? phase.turn.id : null;
 		},
+		ask(title, detail) {
+			const id = crypto.randomUUID();
+			return new Promise((resolve) => {
+				questions.set(id, resolve);
+				apply({ type: 'ask', id, title, detail });
+			});
+		},
+		answer(allow) {
+			apply({ type: 'answer', allow });
+			return status();
+		},
 		history: (limit) => history.list(limit),
 		clearHistory: () => history.clear(),
 		config: configInfo,
@@ -548,6 +570,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			micGeneration++;
 			source.stop();
 			for (const run of active.values()) run.abort();
+			for (const resolve of questions.values()) resolve({ allow: false, reason: 'Lull stopped.' });
+			questions.clear();
 			await Promise.allSettled([...running]);
 			listen.close();
 			request?.close();

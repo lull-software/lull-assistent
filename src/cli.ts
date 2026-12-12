@@ -21,6 +21,7 @@ Usage:
   lull-assistent status [--json]   What it is doing now
   lull-assistent watch             Follow what it does, live
   lull-assistent mute | unmute | toggle | cancel
+  lull-assistent allow | deny      Answer the question Lull asks before a tool changes something
   lull-assistent say [--idea] <text>
                                    Ask something by typing; --idea saves it as a note
   lull-assistent history [-n 20] [--json]
@@ -28,6 +29,7 @@ Usage:
   lull-assistent doctor            Check that everything it needs is in place
   lull-assistent service install   Start it with your session (systemd user service)
   lull-assistent service uninstall
+  lull-assistent mcp               Lull's own MCP server, which Claude starts (not for you)
 
 daemon options:
   --audio-file <f.wav>  Listen to a 16 kHz mono WAV file instead of the microphone
@@ -66,6 +68,7 @@ async function withClient<T>(fn: (c: Client) => Promise<T>): Promise<T> {
 }
 
 function describe(s: Status): string {
+	if (s.question) return `Asks: ${s.question.title}. Answer with: lull-assistent allow | deny`;
 	if (s.muted) return 'Muted';
 	switch (s.phase) {
 		case 'listening':
@@ -464,6 +467,21 @@ async function simple(method: 'mute' | 'unmute' | 'toggle' | 'cancel') {
 	await withClient(async (c) => out(describe(await c.call(method))));
 }
 
+async function answerCommand(allow: boolean) {
+	await withClient(async (c) => {
+		const s = await c.call('status');
+		if (!s.question) return fail('Lull is not asking anything.');
+		await c.call('answer', { allow });
+		out(`${allow ? 'Allowed' : 'Denied'}: ${s.question.title}`);
+	});
+}
+
+async function mcpCommand() {
+	const { serveMcp, approveTool, askDaemon } = await import('./engine/mcp.ts');
+	const { VERSION } = await import('./engine/daemon.ts');
+	await serveMcp([approveTool(askDaemon)], VERSION);
+}
+
 switch (command) {
 	case 'daemon':
 		await daemonCommand();
@@ -482,6 +500,13 @@ switch (command) {
 		break;
 	case 'say':
 		await sayCommand();
+		break;
+	case 'allow':
+	case 'deny':
+		await answerCommand(command === 'allow');
+		break;
+	case 'mcp':
+		await mcpCommand();
 		break;
 	case 'history':
 		await historyCommand();

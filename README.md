@@ -95,15 +95,41 @@ Settings live in `~/.config/lull-assistent/config.json`. The file holds only wha
 | `timing.followUpMs`       | `8000`                         | How long after an answer you can go on without the name. `0` turns follow-ups off |
 | `sounds`, `notifications` | `true`                         | Chimes and desktop notifications                                                  |
 | `microphone`              | `null`                         | A PipeWire source name, or the default microphone                                 |
+| `tools.servers`           | `{}`                           | MCP servers Claude may use. See [Tools](#tools)                                   |
 
 Whisper on the GPU needs `whisper-server` from [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on your PATH, built with Vulkan or ROCm. `lull-assistent setup` then downloads the model.
+
+## Tools
+
+Claude can use MCP servers while it answers, such as one that reads your email. Add them under `tools.servers`, in the format Claude Code uses, plus two fields of Lull's own:
+
+```json
+{
+	"tools": {
+		"servers": {
+			"mail": {
+				"command": "uv",
+				"args": ["run", "--script", "/path/to/mail-server.py"],
+				"allow": ["search_emails", "read_email"]
+			}
+		}
+	}
+}
+```
+
+- `allow` names the tools that run without asking. Give it the tools that only read.
+- Every other tool asks you first. Lull plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-assistent allow` or `deny`. With no answer, Lull says no after a minute.
+- A "yes" counts only when it is all you say. "Yes, I think so too" from across the room does not approve anything.
+- `"enabled": false` keeps a server in the list without giving it to Claude. The app's settings turn servers on and off.
+- Only Claude can use tools so far. Lull starts its own small MCP server, `lull-assistent mcp`, for the questions.
 
 ## Privacy
 
 - Audio never touches the disk. It stays in memory until the gate has decided, and is dropped right after.
 - Background speech is never logged, saved or sent anywhere. Only requests are kept, in `~/.local/state/lull-assistent/history.jsonl`, readable by you only.
 - A request goes to the provider you chose, under that provider's terms. Lull adds no server of its own.
-- Claude runs with `--restricted` and only web search and web fetch. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
+- Claude runs with `--restricted`, web search and web fetch, and the MCP servers you turned on. A tool that is not in `allow` waits for your yes. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
+- What a tool returns, such as an email, goes to Claude as part of the request.
 
 ## What it talks to
 

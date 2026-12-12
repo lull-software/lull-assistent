@@ -145,6 +145,22 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 			}
 			case 'reload':
 				return daemon.reload();
+			case 'ask': {
+				const title = typeof p.title === 'string' ? p.title.trim() : '';
+				const detail = typeof p.detail === 'string' ? p.detail.trim() : '';
+				if (!title || title.length > 300 || detail.length > 4000) {
+					throw new BadRequest(
+						'bad_request',
+						'title must be 1 to 300 characters, detail at most 4000.'
+					);
+				}
+				return daemon.ask(title, detail);
+			}
+			case 'answer':
+				if (typeof p.allow !== 'boolean') {
+					throw new BadRequest('bad_request', 'allow must be true or false.');
+				}
+				return daemon.answer(p.allow);
 			default:
 				throw new BadRequest('unknown_method', `Unknown method "${String(method)}".`);
 		}

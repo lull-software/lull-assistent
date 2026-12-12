@@ -14,6 +14,17 @@ export type SpeechConfig =
 			threads: number;
 	  };
 
+/** An MCP server Claude may use when it answers. Claude Code starts it for each request. */
+export interface McpServer {
+	command: string;
+	args: string[];
+	env: Record<string, string>;
+	/** False keeps the server in the list without giving it to Claude. */
+	enabled: boolean;
+	/** Tools that run without asking, such as tools that only read. Every other tool asks first. */
+	allow: string[];
+}
+
 export interface Config {
 	/** Names the assistant answers to. "Lull" also matches lol, lul, ... */
 	wakeWords: string[];
@@ -46,6 +57,11 @@ export interface Config {
 	/** A PipeWire source name, or null for the default microphone. */
 	microphone: string | null;
 	startMuted: boolean;
+	/** What Claude may use besides its built-in tools. */
+	tools: {
+		/** MCP servers by name, in Claude Code's format plus `enabled` and `allow`. */
+		servers: Record<string, McpServer>;
+	};
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -76,7 +92,8 @@ export const DEFAULT_CONFIG: Config = {
 	sounds: true,
 	notifications: true,
 	microphone: null,
-	startMuted: false
+	startMuted: false,
+	tools: { servers: {} }
 };
 
 export function machineSettings(config: Config): MachineSettings {
@@ -101,6 +118,7 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 	const listen = parseSpeech(merged.listen, 'listen', problems);
 	merged.listen = listen ?? DEFAULT_CONFIG.listen;
 	merged.request = parseSpeech(merged.request, 'request', problems);
+	merged.tools.servers = parseServers(merged.tools.servers, problems);
 	return { config: merged, problems };
 }
 
@@ -135,6 +153,50 @@ function parseSpeech(v: unknown, where: string, problems: string[]): SpeechConfi
 	return null;
 }
 
+/** Claude Code names tools mcp__<server>__<tool>, and "lull" is Lull's own server. */
+const SERVER_NAME = /^[a-z][a-z0-9_-]{0,47}$/;
+
+function parseServers(v: unknown, problems: string[]): Record<string, McpServer> {
+	if (!isObject(v)) {
+		problems.push('tools.servers: expected an object');
+		return {};
+	}
+	const strings = (x: unknown): x is string[] =>
+		Array.isArray(x) && x.every((i) => typeof i === 'string');
+	const out: Record<string, McpServer> = {};
+	for (const [name, s] of Object.entries(v)) {
+		const where = `tools.servers.${name}`;
+		if (!SERVER_NAME.test(name) || name === 'lull') {
+			problems.push(`${where}: use lower case letters, digits, - and _ ("lull" is taken)`);
+			continue;
+		}
+		if (!isObject(s) || typeof s.command !== 'string' || !s.command.trim()) {
+			problems.push(`${where}: needs a command`);
+			continue;
+		}
+		const env = isObject(s.env) ? s.env : {};
+		if (!Object.values(env).every((x) => typeof x === 'string')) {
+			problems.push(`${where}.env: every value must be text`);
+			continue;
+		}
+		if (
+			(s.args !== undefined && !strings(s.args)) ||
+			(s.allow !== undefined && !strings(s.allow))
+		) {
+			problems.push(`${where}: args and allow must be lists of text`);
+			continue;
+		}
+		out[name] = {
+			command: s.command,
+			args: s.args ?? [],
+			env: env as Record<string, string>,
+			enabled: s.enabled !== false,
+			allow: s.allow ?? []
+		};
+	}
+	return out;
+}
+
 /** Settings replaced as a whole rather than merged key by key. */
 const WHOLE = new Set([
 	'listen',
@@ -142,7 +204,8 @@ const WHOLE = new Set([
 	'gate.model',
 	'microphone',
 	'providers.codex.model',
-	'providers.antigravity.model'
+	'providers.antigravity.model',
+	'tools.servers'
 ]);
 
 function merge(base: Json, over: unknown, at: string, problems: string[]): Json {

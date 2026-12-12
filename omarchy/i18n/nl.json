@@ -8,6 +8,7 @@
   "state.capturingIdea": "Noteert je idee",
   "state.thinking": "Vraagt het aan %1",
   "state.followup": "Nog iets?",
+  "state.asking": "Wacht op je ja of nee",
   "hint.off": "Klik om opnieuw te zoeken. Rechtsklik voor hoe je het start.",
   "hint.muted": "Klik om weer te luisteren.",
   "hint.listening": "Zeg \"Hey Lull\" om iets te vragen. Klik om te dempen.",
@@ -15,6 +16,7 @@
   "hint.capturing": "Klik om te dempen. Rechtsklik om het te zien of te annuleren.",
   "hint.thinking": "Rechtsklik om het antwoord te zien of te annuleren.",
   "hint.followup": "Ga door zonder \"Hey Lull\", of zeg \"thanks\".",
+  "hint.asking": "Klik om te zien wat het wil doen.",
   "off.help": "Start het met lull-assistent daemon, of voer eenmalig lull-assistent service install uit om het met je sessie te starten.",
   "turn.asked": "Je vroeg",
   "turn.typed": "Je typte",
@@ -22,6 +24,8 @@
   "turn.waiting": "Wacht op het antwoord",
   "turn.saved": "Bewaard bij je ideeën",
   "turn.cancelled": "Geannuleerd",
+  "question.label": "%1 wil",
+  "question.hint": "Zeg \"yes\" of \"no\". Zonder antwoord zegt Lull na een minuut nee.",
   "failure.limit": "%1 heeft de gebruikslimiet bereikt.",
   "failure.not_signed_in": "Log eerst in bij %1.",
   "failure.not_installed": "%1 is niet geïnstalleerd.",
@@ -30,5 +34,7 @@
   "failure.other": "%1 kon niet antwoorden.",
   "action.mute": "Dempen",
   "action.unmute": "Weer luisteren",
-  "action.cancel": "Annuleren"
+  "action.cancel": "Annuleren",
+  "action.allow": "Toestaan",
+  "action.deny": "Niet doen"
 }
