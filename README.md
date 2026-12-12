@@ -17,7 +17,7 @@ Speech goes through four steps. Each step is cheaper than the next and lets less
 
 Only a request reaches Claude, Codex or Antigravity. Optionally, a request is first transcribed again with Whisper large-v3-turbo on the GPU, for a better transcript than the listening model's.
 
-On a Ryzen 7 5800X, listening in a quiet room costs about 0.2% of one CPU core. Replaying a 75-second recording with background talk and four requests used 1.0 s of CPU. On the test recordings the gate sent no background sentence to a provider. See [docs/benchmarks.md](docs/benchmarks.md) for how this was measured and where it falls short.
+On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (median of five 60-second runs) and 213 MB of memory. Replaying a 75-second recording with background talk and four requests used about 1 s of CPU. On the synthetic test speech the gate sent none of 88 background sentences on and missed 12 of 80 requests. See [docs/benchmarks.md](docs/benchmarks.md) for how this was measured and where it falls short.
 
 ## What you can say
 
