@@ -225,6 +225,18 @@ try {
 	await name.blur();
 	await text('needs no "Hey mister AI"');
 	await shot('settings-name', { fullPage: true });
+	// Dutch: the daemon downloads Parakeet and keeps listening in English meanwhile.
+	await page.getByRole('radio', { name: /English and Dutch/ }).click();
+	fake.set({ download: { model: 'parakeet-v3', done: 196e6, total: 487e6 } });
+	await text('Downloading the speech model for Dutch');
+	await shot('settings-downloading', { fullPage: true });
+	fake.set({ download: { model: 'parakeet-v3', done: 487e6, total: 487e6 } });
+	await text('Unpacking the speech model for Dutch');
+	await shot('settings-unpacking', { fullPage: true });
+	fake.set({ download: null, engines: { ...sampleStatus().engines, listen: 'parakeet-v3' } });
+	await text('Lull answers in the language you speak');
+	await shot('settings-dutch', { fullPage: true });
+
 	await page.getByRole('button', { name: 'Done' }).click();
 	await text('Say "Hey mister AI"');
 	await shot('listening-name');

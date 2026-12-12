@@ -180,9 +180,10 @@ function findFile(root: string, name: string): string | null {
 async function download(
 	url: string,
 	to: string,
-	onProgress?: (done: number, total: number) => void
+	onProgress?: (done: number, total: number) => void,
+	signal?: AbortSignal
 ) {
-	const res = await fetch(url, { redirect: 'follow' });
+	const res = await fetch(url, { redirect: 'follow', signal });
 	if (!res.ok || !res.body) throw new Error(`Download failed (${res.status}): ${url}`);
 	const total = Number(res.headers.get('content-length') ?? 0);
 	let done = 0;
@@ -191,13 +192,14 @@ async function download(
 		done += chunk.length;
 		onProgress?.(done, total);
 	});
-	await pipeline(body, fs.createWriteStream(to));
+	await pipeline(body, fs.createWriteStream(to), { signal });
 }
 
 /** Downloads a model, checks every file's SHA-256 and only then moves it into place. */
 export async function installModel(
 	id: ModelId,
-	onProgress?: (done: number, total: number) => void
+	onProgress?: (done: number, total: number) => void,
+	signal?: AbortSignal
 ): Promise<void> {
 	const entry: ModelEntry = MODELS[id];
 	if (isInstalled(id)) return;
@@ -205,7 +207,7 @@ export async function installModel(
 	const staging = fs.mkdtempSync(path.join(paths.models, `.${id}-`));
 	try {
 		const fetched = path.join(staging, path.basename(entry.url));
-		await download(entry.url, fetched, onProgress);
+		await download(entry.url, fetched, onProgress, signal);
 		if (entry.archive) {
 			await new Promise<void>((resolve, reject) => {
 				const tar = spawn('tar', ['-xjf', fetched, '-C', staging], { stdio: 'ignore' });

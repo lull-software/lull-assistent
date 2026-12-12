@@ -70,6 +70,7 @@ After `subscribe`, the daemon sends events without an `id`:
 | `question` | While thinking: `{"id", "title", "detail", "askedAt"}`, a tool call that waits for the user's yes or no. Else `null`                                                          |
 | `problems` | `[{"code", "message"}]`: things the user can fix, such as a missing model or a microphone that failed                                                                         |
 | `engines`  | `{"listen", "request", "gate"}`: the models in use                                                                                                                            |
+| `download` | `{"model", "done", "total"}` in bytes while the daemon downloads the listening model you chose, else `null`. The current model listens meanwhile                              |
 | `stats`    | Counts since the daemon started, and its CPU (`cpuPercent` over the last minute) and memory                                                                                   |
 
 Background speech never appears in a status or event. `draft` and `turn` only hold speech the gate sent on.

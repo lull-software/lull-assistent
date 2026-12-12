@@ -54,6 +54,8 @@ export interface Status {
 	question: Question | null;
 	problems: Problem[];
 	engines: { listen: string; request: string | null; gate: string | null };
+	/** A listening model the daemon is downloading, in bytes. The current one listens meanwhile. */
+	download: { model: string; done: number; total: number } | null;
 	stats: Stats;
 }
 

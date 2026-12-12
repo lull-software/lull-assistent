@@ -1,6 +1,12 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { machineSettings, type Config } from '../core/config.ts';
+import {
+	DEFAULT_CONFIG,
+	hearsDutch,
+	machineSettings,
+	type Config,
+	type SpeechConfig
+} from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
 import { initialState, startEffects, step, type Effect, type Event } from '../core/machine.ts';
 import { displayName, spokenNames, wakeWords } from '../core/phrases.ts';
@@ -27,7 +33,7 @@ import { createFeedback } from './feedback.ts';
 import { createGateModel, type GateModel } from './gate-model.ts';
 import { createHistory } from './history.ts';
 import { createListener } from './listener.ts';
-import { isInstalled, modelFile } from './models.ts';
+import { installModel, isInstalled, modelFile, type ModelId } from './models.ts';
 import { createNotes } from './notes.ts';
 import { expandHome, paths } from './paths.ts';
 import { createProviders, ProviderError, type Provider } from './providers/index.ts';
@@ -96,12 +102,23 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			'The voice detection model is not installed. Run: lull-assistent setup'
 		);
 	}
-	let listen: SpeechEngine = await createSpeechEngine(config.listen, config.wakeWords);
+	// The listening model in use: the configured one, or Moonshine tiny while that one downloads.
+	let listening: SpeechConfig =
+		isInstalled(speechModelId(config.listen)) || !isInstalled(speechModelId(DEFAULT_CONFIG.listen))
+			? config.listen
+			: DEFAULT_CONFIG.listen;
+	let listen: SpeechEngine = await createSpeechEngine(listening, config.wakeWords);
+	let download: { id: ModelId; done: number; total: number; stop: AbortController } | null = null;
 	let request: SpeechEngine | null = config.request
 		? lazySpeechEngine(config.request, config.wakeWords)
 		: null;
-	let gateModel: GateModel | null = createGateModel(config.gate, spokenNames(config.wakeWords));
-	let wake = wakeWords(config.wakeWords);
+	const newGateModel = () =>
+		createGateModel(config.gate, {
+			names: spokenNames(config.wakeWords),
+			dutch: hearsDutch(listening)
+		});
+	let gateModel: GateModel | null = newGateModel();
+	let wake = wakeWords(config.wakeWords, { dutch: hearsDutch(listening) });
 	let providers = options.provider ? only(options.provider) : createProviders(config);
 	const notes = createNotes(() => expandHome(config.ideasDir));
 	const history = createHistory(paths.history, () => config.historySize);
@@ -437,6 +454,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				request: request?.label ?? null,
 				gate: gateModel?.label ?? null
 			},
+			download: download && { model: download.id, done: download.done, total: download.total },
 			stats: { ...stats }
 		};
 	}
@@ -459,18 +477,81 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		}, 40);
 	}
 
+	// ---- a listening model that is not installed yet ----
+
+	/** Downloads the configured listening model, then listens with it. */
+	function fetchListen() {
+		const id = speechModelId(config.listen);
+		if (download?.id === id) return;
+		download?.stop.abort();
+		const mine = { id, done: 0, total: 0, stop: new AbortController() };
+		download = mine;
+		log(`Downloading the ${id} speech model. ${listen.label} listens meanwhile.`);
+		setProblem('download', null);
+		publishSoon();
+		const onProgress = (done: number, total: number) => {
+			const step = Math.floor(done / 1e6) !== Math.floor(mine.done / 1e6);
+			mine.done = done;
+			mine.total = total;
+			if (step) publishSoon();
+		};
+		const failed = (what: string, e: Error) => {
+			const message = `The ${id} speech model did not ${what} (${e.message}). Lull listens with ${listen.label} and tries again when it restarts.`;
+			log(message);
+			setProblem('download', message);
+		};
+		installModel(id, onProgress, mine.stop.signal)
+			.then(
+				async () => {
+					if (download !== mine) return;
+					download = null;
+					if (speechModelId(config.listen) !== id) return;
+					await useListen(config.listen).catch((e: Error) => failed('load', e));
+				},
+				(e: Error) => {
+					if (download !== mine) return;
+					download = null;
+					failed('download', e);
+				}
+			)
+			.finally(publishSoon);
+	}
+
+	async function useListen(cfg: SpeechConfig) {
+		const engine = await createSpeechEngine(cfg, config.wakeWords);
+		log(`Listening with ${engine.label}.`);
+		const dutchBefore = hearsDutch(listening);
+		listen.close();
+		listen = engine;
+		listening = cfg;
+		wake = wakeWords(config.wakeWords, { dutch: hearsDutch(listening) });
+		if (hearsDutch(listening) !== dutchBefore) {
+			gateModel = newGateModel();
+			warmGate();
+		}
+	}
+
 	// ---- settings ----
 
 	async function applyConfig(next: Config, nextProblems: string[]) {
 		const before = config;
 		const changed = (pick: (c: Config) => unknown) =>
 			JSON.stringify(pick(before)) !== JSON.stringify(pick(next));
-		if (changed((c) => c.listen)) {
+		const wanted = speechModelId(next.listen);
+		if (download && download.id !== wanted) {
+			download.stop.abort();
+			download = null;
+		}
+		const dutchBefore = hearsDutch(listening);
+		if (changed((c) => c.listen) && isInstalled(wanted)) {
 			const engine = await createSpeechEngine(next.listen, next.wakeWords);
 			listen.close();
 			listen = engine;
+			listening = next.listen;
 		}
 		config = next;
+		if (isInstalled(wanted)) setProblem('download', null);
+		else fetchListen();
 		if (changed((c) => [c.request, c.wakeWords])) {
 			request?.close();
 			request = next.request ? lazySpeechEngine(next.request, next.wakeWords) : null;
@@ -481,12 +562,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 					: null
 			);
 		}
-		if (changed((c) => [c.gate, c.wakeWords])) {
-			gateModel = createGateModel(next.gate, spokenNames(next.wakeWords));
+		if (changed((c) => [c.gate, c.wakeWords]) || hearsDutch(listening) !== dutchBefore) {
+			gateModel = newGateModel();
 			setProblem('gate', null);
 			warmGate();
 		}
-		wake = wakeWords(next.wakeWords);
+		wake = wakeWords(next.wakeWords, { dutch: hearsDutch(listening) });
 		if (!options.provider) providers = createProviders(next);
 		if (changed((c) => c.ideasDir)) notes.reset();
 		setProblem('config', nextProblems.length ? nextProblems.join('; ') : null);
@@ -525,6 +606,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	}
 
 	for (const effect of startEffects(state)) perform(effect);
+	if (listening !== config.listen) fetchListen();
 
 	return {
 		status,
@@ -574,6 +656,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			clearTimeout(micRetry);
 			micGeneration++;
 			source.stop();
+			download?.stop.abort();
+			download = null;
 			for (const run of active.values()) run.abort();
 			for (const resolve of questions.values()) resolve({ allow: false, reason: 'Lull stopped.' });
 			questions.clear();

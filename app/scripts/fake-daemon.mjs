@@ -114,6 +114,7 @@ export function sampleStatus(now = Date.now()) {
 		question: null,
 		problems: [],
 		engines: { listen: 'moonshine-tiny-en', request: null, gate: 'llama3.2:1b' },
+		download: null,
 		stats: {
 			startedAt: now - 3 * 60 * MINUTE,
 			audioSeconds: 10_800,
