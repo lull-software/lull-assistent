@@ -19,6 +19,16 @@ export interface AudioSource {
 	readonly audioClock: boolean;
 }
 
+export function concat(parts: Float32Array[]): Float32Array {
+	const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+	let at = 0;
+	for (const p of parts) {
+		out.set(p, at);
+		at += p.length;
+	}
+	return out;
+}
+
 /** A 16-bit mono WAV file in memory. */
 export function encodeWav(samples: Float32Array, rate = SAMPLE_RATE): Buffer {
 	const data = Buffer.alloc(samples.length * 2);

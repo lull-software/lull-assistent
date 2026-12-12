@@ -20,6 +20,13 @@ export function hearsDutch(listen: SpeechConfig): boolean {
 	return listen.engine === 'parakeet-v3' || listen.engine === 'whisper.cpp';
 }
 
+/** Supertonic 3's preset voices, five women's and five men's. */
+export const VOICES = ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5'] as const;
+export type VoiceId = (typeof VOICES)[number];
+
+/** The model that reads answers aloud. */
+export const VOICE_MODEL = 'supertonic-3';
+
 /** An MCP server Claude may use when it answers. Claude Code starts it for each request. */
 export interface McpServer {
 	command: string;
@@ -56,9 +63,16 @@ export interface Config {
 	ideasDir: string;
 	/** Finished requests kept in the history file. 0 keeps none. */
 	historySize: number;
-	timing: Omit<MachineSettings, 'provider'>;
+	timing: Omit<MachineSettings, 'provider' | 'speak'>;
 	sounds: boolean;
 	notifications: boolean;
+	/** Reading answers aloud. */
+	speak: {
+		/** Say the answer to a spoken request. Typed requests stay quiet. */
+		enabled: boolean;
+		voice: VoiceId;
+		threads: number;
+	};
 	/** A PipeWire source name, or null for the default microphone. */
 	microphone: string | null;
 	startMuted: boolean;
@@ -96,13 +110,15 @@ export const DEFAULT_CONFIG: Config = {
 	},
 	sounds: true,
 	notifications: true,
+	speak: { enabled: true, voice: 'F1', threads: 2 },
 	microphone: null,
 	startMuted: false,
 	tools: { servers: {}, t3: false }
 };
 
-export function machineSettings(config: Config): MachineSettings {
-	return { provider: config.provider, ...config.timing };
+/** canSpeak: the voice is installed and there is somewhere to play it. */
+export function machineSettings(config: Config, canSpeak: boolean): MachineSettings {
+	return { provider: config.provider, speak: config.speak.enabled && canSpeak, ...config.timing };
 }
 
 type Json = Record<string, unknown>;
@@ -125,6 +141,11 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 	merged.listen = listen ?? DEFAULT_CONFIG.listen;
 	merged.request = parseSpeech(merged.request, 'request', problems);
 	merged.tools.servers = parseServers(merged.tools.servers, problems);
+	if (!VOICES.includes(merged.speak.voice)) {
+		problems.push(`speak.voice: "${merged.speak.voice}" is not one of ${VOICES.join(', ')}`);
+		merged.speak.voice = DEFAULT_CONFIG.speak.voice;
+	}
+	merged.speak.threads = Math.max(1, Math.floor(merged.speak.threads) || 1);
 	return { config: merged, problems };
 }
 

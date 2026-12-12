@@ -303,6 +303,49 @@ export function isCancel(text: string): boolean {
 	return w.length <= 4 && CANCEL.some((c) => n === c || n.startsWith(c + ' '));
 }
 
+const HUSH = new Set([
+	'stop',
+	'stop it',
+	'stop please',
+	'please stop',
+	'stop talking',
+	'quiet',
+	'be quiet',
+	'hush',
+	'shh',
+	'shush',
+	'enough',
+	'thats enough',
+	'that is enough',
+	'shut up',
+	'cancel',
+	'never mind',
+	'nevermind',
+	'stop maar',
+	'hou op',
+	'hou maar op',
+	'stil',
+	'wees stil',
+	'genoeg',
+	'zo is het genoeg',
+	'laat maar',
+	'ophouden',
+	'zwijg'
+]);
+
+/**
+ * "Stop" while Lull reads an answer aloud. The microphone hears Lull too, so the whole utterance
+ * must say stop, or end with the name and stop ("... Lull, stop"): an answer that merely
+ * contains the word must not cut itself off.
+ */
+export function isHush(text: string): boolean {
+	const w = words(text);
+	const plain = w.filter((x) => !GREETINGS.has(x) && !LULL_ALIASES.includes(x)).join(' ');
+	if (HUSH.has(plain)) return true;
+	const name = w.findLastIndex((x) => LULL_ALIASES.includes(x));
+	return name >= 0 && HUSH.has(w.slice(name + 1).join(' '));
+}
+
 const CLOSERS = new Set([
 	'thanks',
 	'thank you',

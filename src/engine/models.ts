@@ -10,6 +10,7 @@ import { paths } from './paths.ts';
 // does not match is deleted and never loaded.
 
 const SHERPA = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models';
+const SHERPA_TTS = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models';
 const GGML = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main';
 
 interface ModelFile {
@@ -101,6 +102,42 @@ export const MODELS = {
 			{
 				name: 'tokens.txt',
 				sha256: 'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d'
+			}
+		]
+	},
+	'supertonic-3': {
+		id: 'supertonic-3',
+		label: 'Supertonic 3 voice for reading answers aloud, 31 languages, CPU (123 MB download)',
+		url: `${SHERPA_TTS}/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2`,
+		archive: true,
+		files: [
+			{
+				name: 'duration_predictor.int8.onnx',
+				sha256: 'c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db'
+			},
+			{
+				name: 'text_encoder.int8.onnx',
+				sha256: 'c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff'
+			},
+			{
+				name: 'vector_estimator.int8.onnx',
+				sha256: '20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd'
+			},
+			{
+				name: 'vocoder.int8.onnx',
+				sha256: 'e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152'
+			},
+			{
+				name: 'tts.json',
+				sha256: '42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09'
+			},
+			{
+				name: 'unicode_indexer.bin',
+				sha256: '8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30'
+			},
+			{
+				name: 'voice.bin',
+				sha256: '67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8'
 			}
 		]
 	},

@@ -13,7 +13,7 @@ export interface Problem {
 	message: string;
 }
 
-export type PhaseName = 'listening' | 'capturing' | 'thinking' | 'followup';
+export type PhaseName = 'listening' | 'capturing' | 'thinking' | 'followup' | 'talking';
 
 export interface Stats {
 	startedAt: number;
@@ -53,8 +53,9 @@ export interface Status {
 	turn: Turn | null;
 	question: Question | null;
 	problems: Problem[];
-	engines: { listen: string; request: string | null; gate: string | null };
-	/** A listening model the daemon is downloading, in bytes. The current one listens meanwhile. */
+	/** voice: the model and voice that read answers aloud, or null when answers are not read. */
+	engines: { listen: string; request: string | null; gate: string | null; voice: string | null };
+	/** A model the daemon is downloading, in bytes: a listening model or the voice. */
 	download: { model: string; done: number; total: number } | null;
 	stats: Stats;
 }
@@ -79,6 +80,8 @@ export interface Methods {
 	/** Asks the user before a tool changes something. Answers once the user did, or after a minute. */
 	ask: { params: { title: string; detail: string }; result: { allow: boolean; reason: string } };
 	answer: { params: { allow: boolean }; result: Status };
+	/** Says a sample sentence in the configured voice. `cancel` stops it. */
+	previewVoice: { params: void; result: Status };
 }
 
 export type Method = keyof Methods;
