@@ -1,11 +1,12 @@
 // Measures the gate on the benchmark corpus: how often it fires on ambient speech, how often it
 // misses a request, and what the local model costs. Usage:
-//   node bench/gate.ts <ollama-model|-> [stt-results.json] [--model-only]
+//   node bench/gate.ts <ollama-model|-> [stt-results.json] [--model-only] [--corpus <file>]
 // With '-' only the fixed rules run. With an STT results file the gate reads what that speech
-// model heard instead of the reference text.
+// model heard instead of the reference text. An item with a "name" is judged with that name
+// added to "lull", as a user who typed it in Settings would have it.
 import fs from 'node:fs';
 import { MODEL_SCHEMA, modelMessages, parseModelReply, ruleGate } from '../src/core/gate.ts';
-import { wakeWords } from '../src/core/phrases.ts';
+import { spokenNames, wakeWords } from '../src/core/phrases.ts';
 import type { GateVerdict } from '../src/core/types.ts';
 
 interface Item {
@@ -14,28 +15,37 @@ interface Item {
 	complete?: boolean;
 	text: string;
 	lang: string;
+	name?: string;
 }
-const [model, sttFile, flag] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const corpusAt = args.indexOf('--corpus');
+const corpusFile =
+	corpusAt >= 0 ? args.splice(corpusAt, 2)[1]! : new URL('./corpus.json', import.meta.url);
+const [model, sttFile, flag] = args;
 const modelOnly = flag === '--model-only' || sttFile === '--model-only';
-const corpus: Item[] = JSON.parse(
-	fs.readFileSync(new URL('./corpus.json', import.meta.url), 'utf8')
-);
+const data = JSON.parse(fs.readFileSync(corpusFile, 'utf8')) as Item[] | { items: Item[] };
+const corpus = Array.isArray(data) ? data : data.items;
 let items = corpus.map((c) => ({ ...c, input: c.text }));
 if (sttFile && sttFile !== '--model-only') {
 	const rows: { id: string; hyp: string }[] = JSON.parse(fs.readFileSync(sttFile, 'utf8')).rows;
-	items = rows.map((r) => ({ ...corpus.find((c) => c.id === r.id)!, input: r.hyp }));
+	items = rows
+		.filter((r) => corpus.some((c) => c.id === r.id))
+		.map((r) => ({ ...corpus.find((c) => c.id === r.id)!, input: r.hyp }));
 }
-const wake = wakeWords(['lull']);
+const namesOf = (it: Item) => (it.name ? ['lull', it.name] : ['lull']);
 const useModel = model !== '-';
 
-async function askModel(text: string): Promise<{ verdict: GateVerdict; ms: number }> {
+async function askModel(
+	text: string,
+	names: string[]
+): Promise<{ verdict: GateVerdict; ms: number }> {
 	const t0 = performance.now();
 	const res = await fetch('http://127.0.0.1:11434/api/chat', {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({
 			model,
-			messages: modelMessages(text),
+			messages: modelMessages(text, spokenNames(names)),
 			stream: false,
 			format: MODEL_SCHEMA,
 			think: false,
@@ -48,14 +58,17 @@ async function askModel(text: string): Promise<{ verdict: GateVerdict; ms: numbe
 	return { verdict: parseModelReply(body.message!.content), ms: performance.now() - t0 };
 }
 
-if (useModel) await askModel('warm up');
+if (useModel) await askModel('warm up', ['lull']);
 const rows = [];
 let modelCalls = 0;
 const modelMs: number[] = [];
 for (const it of items) {
-	let v: GateVerdict | 'model' = modelOnly ? 'model' : ruleGate(it.input, wake, useModel);
+	const names = namesOf(it);
+	let v: GateVerdict | 'model' = modelOnly
+		? 'model'
+		: ruleGate(it.input, wakeWords(names), useModel);
 	if (v === 'model') {
-		const r = await askModel(it.input);
+		const r = await askModel(it.input, names);
 		modelCalls++;
 		modelMs.push(r.ms);
 		v = r.verdict;

@@ -217,6 +217,17 @@ try {
 	await page.getByRole('button', { name: 'Clear history' }).click();
 	await text('This cannot be undone');
 	await shot('settings-clear', { fullPage: true });
+
+	await page.getByRole('button', { name: 'Keep it' }).click();
+
+	const name = page.getByLabel('Name to call it');
+	await name.fill('lull, mister AI');
+	await name.blur();
+	await text('needs no "Hey mister AI"');
+	await shot('settings-name', { fullPage: true });
+	await page.getByRole('button', { name: 'Done' }).click();
+	await text('Say "Hey mister AI"');
+	await shot('listening-name');
 } finally {
 	await app.close();
 	await fake?.close();

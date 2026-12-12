@@ -27,6 +27,8 @@ read -r -d '' states <<EOF || true
       "route": "ask", "provider": "claude", "request": "How far away is the moon?", "status": "done",
       "reply": "On average about 384,400 kilometres. Light covers that in a little over a second.",
       "startedAt": $((now - 240000)) } } },
+  { "name": "listening-name", "status": { "phase": "listening", "name": "mister AI", "provider": "claude", "turn": null } },
+  { "name": "followup-name", "status": { "phase": "followup", "name": "mister AI", "route": "ask", "provider": "claude", "turn": null } },
   { "name": "muted", "status": { "phase": "listening", "muted": true, "provider": "claude", "turn": null } },
   { "name": "capturing", "status": { "phase": "capturing", "route": "idea", "provider": "claude",
       "draft": { "route": "idea", "text": "a lamp that dims itself when the room goes quiet" }, "turn": null } },

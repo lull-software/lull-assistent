@@ -13,7 +13,7 @@ Speech goes through four steps. Each step is cheaper than the next and lets less
 1. A loudness gate drops silence before anything else runs.
 2. Silero voice detection cuts out stretches of speech.
 3. Moonshine tiny writes each stretch down, on the CPU, in about 42 ms.
-4. A gate decides whether the sentence is for Lull. "Hey Lull" and idea phrases ("I got an idea", "note to self") count at once. Sentences with a hint word ("idea", "remember", something like "Lull") go to a small local model in Ollama, llama3.2:1b by default. Everything else is dropped.
+4. A gate decides whether the sentence is for Lull. "Hey Lull" and idea phrases ("I got an idea", "note to self") count at once. Sentences with a hint word ("idea", "remember", something close to the name) go to a small local model in Ollama, llama3.2:1b by default. Everything else is dropped.
 
 Only a request reaches Claude, Codex or Antigravity. Optionally, a request is first transcribed again with Whisper large-v3-turbo on the GPU, for a better transcript than the listening model's.
 
@@ -22,6 +22,7 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 ## What you can say
 
 - **"Hey Lull, ..."** asks a question. The answer shows as a notification, in the app and in the bar.
+- **A name of your own.** Type any name in Settings, such as "mister AI" or "Jarvis". "Heyyy mister AI" and "Mr. A.I." both count. When the speech model gets the name a little wrong, as "Mr. Aye" or "Javis", the local model decides. A word you often say for other reasons makes a poor name.
 - **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `~/Documents/Lull/Ideas`. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
 - For a few seconds after an answer you can go on without "Hey Lull": "and what about New Zealand?". "Thanks" ends it.
 - **"Never mind"** cancels. **"That's it"** sends right away.
@@ -86,7 +87,7 @@ Settings live in `~/.config/lull-assistent/config.json`. The file holds only wha
 | ------------------------- | ------------------------------ | --------------------------------------------------------------------------------- |
 | `provider`                | `claude`                       | `claude`, `codex` or `antigravity`                                                |
 | `providers.claude`        | `sonnet`, web search and fetch | The model and the only tools Claude may use                                       |
-| `wakeWords`               | `["lull"]`                     | Names it answers to                                                               |
+| `wakeWords`               | `["lull"]`                     | Names it answers to. A name can be more than one word, like `"mister AI"`         |
 | `listen`                  | Moonshine tiny, 1 thread       | The model that transcribes everything                                             |
 | `request`                 | `null`                         | A second, better model for requests only. `null` reuses the listening transcript  |
 | `gate`                    | Ollama, `llama3.2:1b`          | The local model. `"model": null` turns it off                                     |

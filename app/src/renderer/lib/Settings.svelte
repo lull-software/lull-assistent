@@ -131,7 +131,9 @@
 					spellcheck="false"
 				/>
 				<span id="wake-help" class="dim small">
-					Separate names with commas.{config.wakeWords.includes('lull')
+					Separate names with commas. A name can be more than one word, like "mister AI".{config.wakeWords.includes(
+						'lull'
+					)
 						? ' "Lull" also counts when the speech model writes "lol" or "lul".'
 						: ''}
 				</span>
@@ -150,7 +152,7 @@
 				<span>
 					Go on without the name after an answer
 					<span class="dim small block"
-						>For a few seconds, "and what about..." needs no "Hey Lull".</span
+						>For a few seconds, "and what about..." needs no "Hey {status?.name || 'Lull'}".</span
 					>
 				</span>
 			</label>

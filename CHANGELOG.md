@@ -3,6 +3,7 @@
 ## 0.1.0 (unreleased)
 
 - Tools: Claude can use MCP servers from `tools.servers`. Tools in `allow` run at once, and every other tool waits for a spoken "yes", the app, the bar card or `lull-assistent allow`.
+- Names of your own, also of more than one word, such as "mister AI". "Mr." counts as "mister", letters spoken one by one as one word, and a name that comes out a little wrong goes to the local model. The app and the bar say "Hey" with your name.
 - T3 Code: with `tools.t3`, Claude can read T3 Code projects and threads, and start a thread or send it a message after you say yes.
 
 - The daemon: loudness gate, Silero VAD, Moonshine tiny, a three-tier gate with a local model in Ollama, and a state machine for requests, ideas, follow-ups and cancelling.

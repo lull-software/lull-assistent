@@ -60,6 +60,7 @@ After `subscribe`, the daemon sends events without an `id`:
 | Field      | Meaning                                                                                                                                                                       |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `phase`    | `listening`, `capturing` (taking down a request), `thinking` (waiting for the provider) or `followup` (a few seconds after an answer, when speech continues the conversation) |
+| `name`     | The first name the user gave the assistant besides Lull, as typed, such as `mister AI`. Else `Lull`                                                                           |
 | `muted`    | The microphone is closed                                                                                                                                                      |
 | `speaking` | Someone is talking right now. It never says what                                                                                                                              |
 | `route`    | `ask` or `idea` while capturing, thinking or in a follow-up, else `null`                                                                                                      |

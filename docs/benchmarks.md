@@ -50,6 +50,19 @@ About 137 ms of each model call is Ollama's fixed overhead, whatever the prompt.
 
 What this does not show: the corpus is small and was written by the same person who tuned the prompt, and one extra example in the prompt cut recall by about 8 points. Most misses are requests where the speech model wrote "Lull" as an everyday word. The numbers are optimistic for a real room.
 
+## Names
+
+`bench/corpus-names.json` holds 12 sentences for a user who added a name of their own. 8 are requests that call the assistant "mister AI" or "Jarvis" (6 English, 2 Dutch). 4 are background sentences with "mister" or "A.I." in them. `bench/stt/clips.py <S> bench/corpus-names.json` speaks the English ones with the four English voices and the Dutch ones with four Dutch voices, 48 clips in all. `node bench/gate.ts llama3.2:1b <stt-results.json> --corpus bench/corpus-names.json` judges each item with its name next to "lull".
+
+| Transcripts from              | Background sent on | Requests missed before | Requests missed now | Local model calls |
+| ----------------------------- | ------------------ | ---------------------- | ------------------- | ----------------- |
+| Moonshine tiny, English clips | 0 of 16            | 18 of 24               | 1 of 24             | 8                 |
+| Parakeet v3, 2 threads        | 0 of 16            | 21 of 32               | 1 of 32             | 4                 |
+
+"Before" is the same transcripts judged by the previous version, which only matched a name of one word. One run each, with the local model at temperature 0. Moonshine wrote "mister A.I." as "Mr. AI", "Mr. Aye", "Mystery, I" or "Mr. Air", and "Jarvis" as "Javis" or "Jorvis". Parakeet wrote "Mr. AI" in most clips. The rules count "Mr." as "mister" and letters spoken one by one as one word, so "Mr. A. I." is "mister AI". A spelling close to a name, where one vowel may stand for another, goes to the local model instead of counting at once. The rules alone missed 8 of 24 on Moonshine and 5 of 32 on Parakeet.
+
+These are 12 sentences in synthetic voices, and the person who wrote the matching also picked the names. A short or common name fires on everyday talk. With the name "AI", the rules take "AI is changing everything" as a request.
+
 ## End to end
 
 `bench/session.py` builds a 75-second recording: seven background sentences from two other voices at half volume, an idea in two parts ("Hey, I got an idea" and then the idea), a question with a follow-up, and a note to self, over quiet noise at about -60 dBFS.

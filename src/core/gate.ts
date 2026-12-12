@@ -1,4 +1,4 @@
-import { findIdeaOpener, findWake, hasHint, words, type WakeWords } from './phrases.ts';
+import { findIdeaOpener, findWake, hasHint, normalize, words, type WakeWords } from './phrases.ts';
 import { ROUTES, type GateVerdict, type RouteId } from './types.ts';
 
 // The gate decides, for each utterance heard while idle, whether the user is talking to the
@@ -39,9 +39,15 @@ Rules:
 - Mentioning ideas in passing ("I have no idea", "that was a bad idea", "he had an idea") is "none".
 - Remembering the past ("remember that time we...") is "none".
 - "complete" is true when the utterance already holds the request or the idea itself, and false when it is only an opener ("hey Lull", "I got an idea").
-- The transcript can contain recognition errors. "Lull" often comes out as "Lol", "Lo", "Low", "Law", "Halo" or "Hello". An utterance that opens with such a word and then asks a question or gives a task is for the assistant.
+- The transcript can contain recognition errors. "Lull" often comes out as "Lol", "Lo", "Low", "Law", "Halo" or "Hello". An utterance that opens with such a word and then asks a question or gives a task is for the assistant.`;
 
-Answer with JSON only.`;
+export function modelSystem(names: string[]): string {
+	const other = names.filter((n) => normalize(n) !== 'lull').map((n) => `"${n}"`);
+	const also = other.length
+		? `\n- The user also calls the assistant ${other.join(' or ')}. The transcript may spell that name a little differently, and an utterance that opens with it is for the assistant.`
+		: '';
+	return `${MODEL_SYSTEM}${also}\n\nAnswer with JSON only.`;
+}
 
 const SHOTS: [string, { route: GateVerdict['route']; complete: boolean }][] = [
 	['Hey Lull, what time is it in Tokyo', { route: 'ask', complete: true }],
@@ -71,8 +77,8 @@ export interface ChatMessage {
 }
 
 /** The same system prompt and examples every time, so the model server can reuse its cache. */
-export function modelMessages(utterance: string): ChatMessage[] {
-	const m: ChatMessage[] = [{ role: 'system', content: MODEL_SYSTEM }];
+export function modelMessages(utterance: string, names: string[] = []): ChatMessage[] {
+	const m: ChatMessage[] = [{ role: 'system', content: modelSystem(names) }];
 	for (const [u, a] of SHOTS) {
 		m.push({ role: 'user', content: u });
 		m.push({ role: 'assistant', content: JSON.stringify(a) });

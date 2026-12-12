@@ -35,7 +35,7 @@ BarWidget {
     return strings.t("state." + mode)
   }
 
-  readonly property string tooltip: stateText + "\n" + strings.t("hint." + mode)
+  readonly property string tooltip: stateText + "\n" + Logic.withName(strings.t("hint." + mode), lull ? lull.name : "")
 
   function close() { popupOpen = false }
 

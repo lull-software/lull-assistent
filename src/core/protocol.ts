@@ -40,6 +40,7 @@ export interface Status {
 	version: string;
 	protocol: number;
 	pid: number;
+	name: string;
 	muted: boolean;
 	/** Someone is talking right now (voice detected). Never says what. */
 	speaking: boolean;

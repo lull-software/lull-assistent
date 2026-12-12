@@ -80,6 +80,14 @@ function readQuestion(raw) {
   return { title: clip(raw.title, 160), detail: clipLines(raw.detail, 400, 8) };
 }
 
+function readName(raw) {
+  return clip(raw, 40) || "Lull";
+}
+
+function withName(text, name) {
+  return String(text).split("%1").join(name || "Lull");
+}
+
 /** The parts of the daemon's status the widget uses, or null when it does not look like one. */
 function readStatus(raw) {
   if (!raw || typeof raw !== "object" || PHASES.indexOf(raw.phase) < 0) return null;
@@ -91,6 +99,7 @@ function readStatus(raw) {
       problems.push({ code: clip(String(p.code), 40), message: clip(p.message, 240) });
   }
   return {
+    name: readName(raw.name),
     muted: raw.muted === true,
     speaking: raw.speaking === true,
     phase: raw.phase,

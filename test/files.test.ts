@@ -98,6 +98,15 @@ describe('history', () => {
 });
 
 describe('config', () => {
+	it('takes names of up to 40 characters', () => {
+		expect(parseConfig({ wakeWords: ['lull', 'hey mister AI'] }).problems).toEqual([]);
+		for (const wakeWords of [['x'.repeat(41)], ['lull', '?!'], ['lull', 3]]) {
+			const { config, problems } = parseConfig({ wakeWords });
+			expect(problems).toEqual(['wakeWords: every entry must be a name of at most 40 characters']);
+			expect(config.wakeWords).toEqual(['lull']);
+		}
+	});
+
 	it('uses the defaults and reports what it does not understand', () => {
 		expect(parseConfig({})).toEqual({ config: DEFAULT_CONFIG, problems: [] });
 		const { config, problems } = parseConfig({ provider: 'gemini', sounds: 'yes', colour: 'red' });
