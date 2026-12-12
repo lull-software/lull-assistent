@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { DEFAULT_CONFIG } from '../../src/core/config.ts';
+import { displayName } from '../../src/core/phrases.ts';
 
 // A stand-in for the daemon with made-up turns, for the screenshots and the demo. It speaks the
 // daemon's JSON lines (docs/protocol.md) and never listens to anything.
@@ -102,6 +103,7 @@ export function sampleStatus(now = Date.now()) {
 		version: JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url))).version,
 		protocol: 1,
 		pid: 4242,
+		name: 'Lull',
 		muted: false,
 		speaking: false,
 		phase: 'listening',
@@ -207,6 +209,8 @@ export async function startFakeDaemon(socketPath, { history = [], status = sampl
 			case 'configure':
 				config = merge(config, params.patch ?? {});
 				if (config.provider !== current.provider) set({ provider: config.provider });
+				if (displayName(config.wakeWords) !== current.name)
+					set({ name: displayName(config.wakeWords) });
 				return configInfo();
 			default:
 				throw { code: 'unknown_method', message: `Unknown method ${method}.` };

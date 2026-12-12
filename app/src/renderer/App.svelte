@@ -54,7 +54,7 @@
 			case 'listening':
 				return {
 					title: 'Listening',
-					sub: 'Say "Hey Lull" to ask something, or "I got an idea" to keep one.'
+					sub: `Say "Hey ${status.name || 'Lull'}" to ask something, or "I got an idea" to keep one.`
 				};
 			case 'capturing':
 				return {
@@ -64,7 +64,10 @@
 			case 'thinking':
 				return { title: `Asking ${provider}`, sub: '' };
 			case 'followup':
-				return { title: 'Anything else?', sub: 'Go on without "Hey Lull", or say thanks.' };
+				return {
+					title: 'Anything else?',
+					sub: `Go on without "Hey ${status.name || 'Lull'}", or say thanks.`
+				};
 		}
 	});
 </script>

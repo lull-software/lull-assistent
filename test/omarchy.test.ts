@@ -83,6 +83,20 @@ describe('reading the socket', () => {
 		expect(s.draft.endsWith('…')).toBe(true);
 	});
 
+	it('reads the name for the hints, one line of at most 40 characters', () => {
+		expect(Logic.readStatus(status({ name: 'mister AI' })).name).toBe('mister AI');
+		expect(Logic.readStatus(status()).name).toBe('Lull');
+		expect(Logic.readStatus(status({ name: '  ' })).name).toBe('Lull');
+		expect(Logic.readStatus(status({ name: 42 })).name).toBe('Lull');
+		expect(Logic.readStatus(status({ name: 'a\nb' })).name).toBe('a b');
+		expect(Logic.readStatus(status({ name: 'x'.repeat(80) })).name).toHaveLength(40);
+		expect(Logic.withName('Say "Hey %1" to ask something.', 'mister AI')).toBe(
+			'Say "Hey mister AI" to ask something.'
+		);
+		expect(Logic.withName('Click to unmute.', 'Jarvis')).toBe('Click to unmute.');
+		expect(Logic.withName('Say "Hey %1".', '')).toBe('Say "Hey Lull".');
+	});
+
 	it('keeps markup as text: the widget shows it plain, never as rich text', () => {
 		const hostile = '<img src="https://example.invalid/t.png"> <b>bold</b>';
 		const s = Logic.readStatus(
