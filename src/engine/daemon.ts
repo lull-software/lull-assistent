@@ -401,6 +401,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	const thinkingAbout = (turnId: string) =>
 		state.phase.kind === 'thinking' && state.phase.turn.id === turnId;
 
+	/** The last CLI may still be saving its session after its answer. The next one waits. */
+	let lastCli: Promise<void> = Promise.resolve();
+
 	async function runTurn(turn: Turn, utteranceIds: number[], resume: string | null) {
 		let text = turn.request ?? turn.heard;
 		if (!turn.typed) {
@@ -423,6 +426,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			apply({ type: 'transcribed', turnId: turn.id, text });
 			if (!thinkingAbout(turn.id)) return;
 		}
+		await lastCli;
+		if (!thinkingAbout(turn.id)) return;
 		stats.turns++;
 		const run = providers[turn.provider].run(
 			{
@@ -434,6 +439,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			(reply) => apply({ type: 'replyDelta', turnId: turn.id, text: reply })
 		);
 		active.set(turn.id, run);
+		lastCli = run.exited;
 		try {
 			const reply = await run.done;
 			apply({ type: 'replyDone', turnId: turn.id, text: reply.text, sessionId: reply.sessionId });

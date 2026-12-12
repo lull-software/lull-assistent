@@ -24,6 +24,8 @@ export interface ProviderReply {
 export interface ProviderRun {
 	/** Resolves with the answer, or rejects with a ProviderError. */
 	done: Promise<ProviderReply>;
+	/** Resolves once the CLI has exited, which can be most of a second after its answer. */
+	exited: Promise<void>;
 	/** Stops the CLI and everything it started. */
 	abort(): void;
 }
@@ -52,6 +54,7 @@ export class ProviderError extends Error {
 
 /** A turn that takes longer than this is stopped. Web searches can take a while. */
 export const TURN_TIMEOUT_MS = 5 * 60_000;
+const EXIT_GRACE_MS = 10_000;
 
 const LIMIT =
 	/usage limit|rate limit|quota|resource_exhausted|too many requests|\b429\b|limit reached|out of credits/i;
@@ -81,6 +84,8 @@ export interface StreamParser {
 	event(o: Record<string, unknown>): void;
 	/** The reply so far, for the live view. */
 	text(): string;
+	/** The answer as soon as the CLI reported it, before the CLI exits. */
+	answer(): ProviderReply | null;
 	/** The answer once the CLI exited, or the error it reported. */
 	finish(exit: Exit): ProviderReply | ProviderError;
 }
@@ -100,7 +105,7 @@ export function runCli(
 			'not_installed',
 			`${provider.label} is not installed: "${provider.command}" is not on PATH.`
 		);
-		return { done: Promise.reject(error), abort() {} };
+		return { done: Promise.reject(error), exited: Promise.resolve(), abort() {} };
 	}
 	const proc = spawnTracked(binary, args, {
 		cwd,
@@ -111,6 +116,13 @@ export function runCli(
 		proc.child.stdin?.on('error', () => {});
 		proc.child.stdin?.end(stdin);
 	}
+	let stopped: ProviderError | null = null;
+	let timer = setTimeout(() => {
+		stopped = new ProviderError('timeout', `${provider.label} took longer than 5 minutes.`);
+		proc.kill();
+	}, TURN_TIMEOUT_MS);
+	let answered: ((reply: ProviderReply) => void) | null = null;
+	const answer = new Promise<ProviderReply>((resolve) => (answered = resolve));
 	let shown = '';
 	jsonLines(proc.child, (o) => {
 		parser.event(o);
@@ -119,21 +131,31 @@ export function runCli(
 			shown = text;
 			onText(text);
 		}
+		const reply = answered ? parser.answer() : null;
+		if (reply) {
+			// The CLI tidies up after it answered: the turn does not wait for that.
+			answered!(reply);
+			answered = null;
+			clearTimeout(timer);
+			timer = setTimeout(proc.kill, EXIT_GRACE_MS);
+		}
 	});
-	let stopped: ProviderError | null = null;
-	const timer = setTimeout(() => {
-		stopped = new ProviderError('timeout', `${provider.label} took longer than 5 minutes.`);
-		proc.kill();
-	}, TURN_TIMEOUT_MS);
-	const done = proc.exited.then((exit) => {
+	const exited = proc.exited.then((exit) => {
 		clearTimeout(timer);
-		if (stopped) throw stopped;
-		const result = parser.finish(exit);
-		if (result instanceof ProviderError) throw result;
-		return result;
+		return exit;
 	});
+	const done = Promise.race([
+		answer,
+		exited.then((exit) => {
+			if (stopped) throw stopped;
+			const result = parser.finish(exit);
+			if (result instanceof ProviderError) throw result;
+			return result;
+		})
+	]);
 	return {
 		done,
+		exited: exited.then(() => {}),
 		abort() {
 			stopped ??= new ProviderError('aborted', 'Cancelled.');
 			proc.kill();

@@ -1,8 +1,11 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { antigravityArgs, antigravityParser } from '../src/engine/providers/antigravity.ts';
 import { claudeArgs, claudeParser } from '../src/engine/providers/claude.ts';
 import { codexArgs, codexParser, codexStdin } from '../src/engine/providers/codex.ts';
-import { ProviderError, type StreamParser } from '../src/engine/providers/provider.ts';
+import { ProviderError, runCli, type StreamParser } from '../src/engine/providers/provider.ts';
 import type { Exit } from '../src/engine/proc.ts';
 
 // Event shapes copied from real runs of claude 2.1.346, codex 0.177.3 and agy 1.5.24,
@@ -62,7 +65,9 @@ describe('claude', () => {
 	it('streams the text and returns the final answer with the session', () => {
 		const parser = feed(claudeParser(null), stream.slice(0, 5));
 		expect(parser.text()).toBe('100 °C at sea level.');
+		expect(parser.answer()).toBeNull();
 		feed(parser, stream.slice(5));
+		expect(parser.answer()).toEqual({ text: '100 °C at sea level.', sessionId: 's-1' });
 		expect(parser.finish(exit(0))).toEqual({ text: '100 °C at sea level.', sessionId: 's-1' });
 	});
 
@@ -113,6 +118,7 @@ describe('codex', () => {
 			{ type: 'turn.completed', usage: { input_tokens: 10, output_tokens: 3 } }
 		]);
 		expect(parser.text()).toBe('Canberra.');
+		expect(parser.answer()).toEqual({ text: 'Canberra.', sessionId: 't-1' });
 		expect(parser.finish(exit(0))).toEqual({ text: 'Canberra.', sessionId: 't-1' });
 	});
 
@@ -171,6 +177,7 @@ describe('antigravity', () => {
 				result: { conversation_id: 'c-1', status: 'SUCCESS', response: 'Canberra.' }
 			}
 		]);
+		expect(parser.answer()).toEqual({ text: 'Canberra.', sessionId: 'c-1' });
 		expect(parser.finish(exit(0))).toEqual({ text: 'Canberra.', sessionId: 'c-1' });
 	});
 
@@ -201,5 +208,35 @@ describe('antigravity', () => {
 		expect(args.at(-1)).toBe('--print=-v');
 		expect(args).toContain('--sandbox');
 		expect(args).not.toContain('--dangerously-skip-permissions');
+	});
+});
+
+describe('a provider CLI', () => {
+	it('answers as soon as it reports the answer, while it is still tidying up', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-cli-'));
+		const cli = path.join(dir, 'slow-exit');
+		fs.writeFileSync(
+			cli,
+			'#!/bin/sh\necho \'{"type":"result","is_error":false,"result":"Hi.","session_id":"s"}\'\nsleep 1\n',
+			{ mode: 0o755 }
+		);
+		try {
+			const start = performance.now();
+			const run = runCli(
+				{ label: 'Slow', command: cli },
+				[],
+				null,
+				dir,
+				claudeParser(null),
+				() => {}
+			);
+			expect(await run.done).toEqual({ text: 'Hi.', sessionId: 's' });
+			const answered = performance.now() - start;
+			await run.exited;
+			expect(answered).toBeLessThan(700);
+			expect(performance.now() - start).toBeGreaterThan(900);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });
