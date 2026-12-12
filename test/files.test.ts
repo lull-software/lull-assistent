@@ -113,6 +113,18 @@ describe('config', () => {
 		}
 	});
 
+	it('takes a speed between 0.85 and 1.3', () => {
+		expect(parseConfig({ speak: { speed: 1.3 } })).toMatchObject({
+			config: { speak: { speed: 1.3 } },
+			problems: []
+		});
+		for (const speed of [0.7, 1.5, 0]) {
+			const { config, problems } = parseConfig({ speak: { speed } });
+			expect(problems).toEqual([`speak.speed: ${speed} is not between 0.85 and 1.3`]);
+			expect(config.speak.speed).toBe(1);
+		}
+	});
+
 	it('uses the defaults and reports what it does not understand', () => {
 		expect(parseConfig({})).toEqual({ config: DEFAULT_CONFIG, problems: [] });
 		const { config, problems } = parseConfig({ provider: 'gemini', sounds: 'yes', colour: 'red' });

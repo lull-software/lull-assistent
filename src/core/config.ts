@@ -25,6 +25,7 @@ export const VOICES = ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5
 export type VoiceId = (typeof VOICES)[number];
 
 export const VOICE_MODEL = 'supertonic-3';
+export const SPEED_RANGE = { min: 0.85, max: 1.3 } as const;
 
 /** An MCP server Claude may use when it answers. Claude Code starts it for each request. */
 export interface McpServer {
@@ -69,6 +70,8 @@ export interface Config {
 		/** Say the answer to a spoken request. Typed requests stay quiet. */
 		enabled: boolean;
 		voice: VoiceId;
+		/** 1 is the voice's own pace, 1.25 a quarter faster. */
+		speed: number;
 		threads: number;
 	};
 	/** A PipeWire source name, or null for the default microphone. */
@@ -108,7 +111,7 @@ export const DEFAULT_CONFIG: Config = {
 	},
 	sounds: true,
 	notifications: true,
-	speak: { enabled: true, voice: 'F1', threads: 2 },
+	speak: { enabled: true, voice: 'F1', speed: 1, threads: 2 },
 	microphone: null,
 	startMuted: false,
 	tools: { servers: {}, t3: false }
@@ -141,6 +144,11 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 	if (!VOICES.includes(merged.speak.voice)) {
 		problems.push(`speak.voice: "${merged.speak.voice}" is not one of ${VOICES.join(', ')}`);
 		merged.speak.voice = DEFAULT_CONFIG.speak.voice;
+	}
+	const { min, max } = SPEED_RANGE;
+	if (!(merged.speak.speed >= min && merged.speak.speed <= max)) {
+		problems.push(`speak.speed: ${merged.speak.speed} is not between ${min} and ${max}`);
+		merged.speak.speed = DEFAULT_CONFIG.speak.speed;
 	}
 	merged.speak.threads = Math.max(1, Math.floor(merged.speak.threads) || 1);
 	return { config: merged, problems };

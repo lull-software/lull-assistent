@@ -111,6 +111,18 @@
 		void lull.previewVoice();
 	}
 
+	const SPEEDS = [
+		{ speed: 0.85, name: 'Slower' },
+		{ speed: 1, name: 'Normal' },
+		{ speed: 1.15, name: 'Faster' },
+		{ speed: 1.3, name: 'Fastest' }
+	];
+
+	async function pickSpeed(speed: number) {
+		if (config?.speak.speed !== speed) await lull.configure({ speak: { speed } });
+		void lull.previewVoice();
+	}
+
 	const followUp = $derived((config?.timing.followUpMs ?? 0) > 0);
 	const keepHistory = $derived((config?.historySize ?? 0) > 0);
 </script>
@@ -248,6 +260,21 @@
 						</div>
 					</div>
 				{/each}
+				<div class="voices">
+					<span class="dim small">Speed</span>
+					<div class="row" role="radiogroup" aria-label="Speed">
+						{#each SPEEDS as s (s.speed)}
+							<button
+								type="button"
+								class="voice"
+								role="radio"
+								aria-checked={config.speak.speed === s.speed}
+								disabled={!voiceReady}
+								onclick={() => pickSpeed(s.speed)}>{s.name}</button
+							>
+						{/each}
+					</div>
+				</div>
 				{#if voiceDownload}
 					<div class="download" role="status">
 						<progress max={voiceDownload.total || undefined} value={voiceDownload.done}></progress>
@@ -261,7 +288,9 @@
 				{:else if voiceProblem}
 					<p class="small" role="status">{voiceProblem.message}</p>
 				{:else if voiceReady}
-					<p class="dim small">Choose a voice to hear it. Every voice speaks English and Dutch.</p>
+					<p class="dim small">
+						Choose a voice or a speed to hear it. Every voice speaks English and Dutch.
+					</p>
 				{:else}
 					<p class="dim small">The voice is waiting for the speech model to download first.</p>
 				{/if}

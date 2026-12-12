@@ -257,6 +257,9 @@ try {
 	await page.getByRole('radio', { name: 'Warm' }).click();
 	await text('supertonic-3 M5');
 	await shot('settings-voice', { fullPage: true });
+	await page.getByRole('radio', { name: 'Faster' }).click();
+	await page.getByRole('radio', { name: 'Faster', checked: true }).waitFor();
+	await shot('settings-speed', { fullPage: true });
 	fake.set({
 		engines: { ...fake.status.engines, voice: null },
 		download: { model: 'supertonic-3', done: 52e6, total: 128_774_318 }
