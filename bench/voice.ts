@@ -1,7 +1,7 @@
 // Measures the voice that reads answers aloud: how soon the first words come, whether making the
 // next sentence keeps ahead of playing the last one, what it costs, and whether Parakeet hears the
 // words back. Usage:
-//   node bench/voice.ts [--threads 2] [--runs 3] [--voice F1] [--as-written] [--verbose]
+//   node bench/voice.ts [--threads 2] [--runs 3] [--voice F1] [--speed 1] [--as-written] [--verbose]
 // It reads the answers in bench/corpus-spoken.json the way the daemon does, with the installed
 // supertonic-3 and parakeet-v3 models (lull-assistent setup, with Dutch on). It plays nothing.
 // --as-written leaves numbers as the answer wrote them, to compare.
@@ -26,12 +26,15 @@ const { values } = parseArgs({
 		threads: { type: 'string', default: '2' },
 		runs: { type: 'string', default: '3' },
 		voice: { type: 'string', default: 'F1' },
+		speed: { type: 'string', default: '1' },
 		'as-written': { type: 'boolean', default: false },
 		verbose: { type: 'boolean', default: false }
 	}
 });
 const threads = Number(values.threads);
 const runs = Number(values.runs);
+const speed = Number(values.speed);
+if (!(speed > 0)) throw new Error(`--speed must be a number above 0, not ${values.speed}.`);
 const sid = VOICES.indexOf(values.voice as VoiceId);
 if (sid < 0) throw new Error(`No voice ${values.voice}. Try one of ${VOICES.join(', ')}.`);
 const corpus = JSON.parse(
@@ -122,6 +125,7 @@ const rtf: number[] = [];
 let speechS = 0;
 let busyCpuMs = 0;
 let late = 0;
+let silent = 0;
 let lateMs = 0;
 const errors = { en: { errors: 0, words: 0 }, nl: { errors: 0, words: 0 } };
 
@@ -139,15 +143,16 @@ for (let run = 1; run <= runs; run++) {
 			const wave = await tts.generateAsync({
 				text: values['as-written'] ? sentence : speakable(sentence, lang),
 				sid,
-				speed: 1,
-				generationConfig: { sid, speed: 1, numSteps: STEPS, extra: { lang } }
+				speed,
+				generationConfig: { sid, speed, numSteps: STEPS, extra: { lang } }
 			});
 			const ms = performance.now() - start;
 			busyCpuMs += cpuMs() - cpu;
 			const samples = trim(wave.samples);
+			if (!samples.length) silent++;
 			const seconds = samples.length / tts.sampleRate + (i ? PAUSE_S : 0);
 			speechS += seconds;
-			rtf.push(ms / 1000 / seconds);
+			if (seconds) rtf.push(ms / 1000 / seconds);
 			ready += ms;
 			if (i === 0) firstSound.push(ms);
 			else if (ready > played) {
@@ -172,12 +177,14 @@ const pct = (e: { errors: number; words: number }) =>
 	`${((100 * e.errors) / e.words).toFixed(1)}% (${e.errors} of ${e.words} words)`;
 console.log(
 	[
-		`threads ${threads}, ${STEPS} steps, voice ${values.voice}, ${runs} runs of ${corpus.length} answers`,
+		`threads ${threads}, ${STEPS} steps, voice ${values.voice}, speed ${speed}, ${runs} runs of ${corpus.length} answers`,
+		`${(speechS / runs).toFixed(1)} s of speech per run, pauses included`,
 		`load ${loadMs.toFixed(0)} ms, memory after load +${voiceMb.toFixed(0)} MB`,
 		`first sound after ${median(firstSound).toFixed(0)} ms (median), ${Math.max(...firstSound).toFixed(0)} ms (slowest)`,
 		`real-time factor ${median(rtf).toFixed(3)} (median), ${Math.max(...rtf).toFixed(3)} (slowest)`,
 		`CPU ${(busyCpuMs / 1000 / speechS).toFixed(2)} s per second of speech`,
 		`sentences that started late: ${late}, by ${lateMs.toFixed(0)} ms at most`,
+		`sentences that came out without sound: ${silent}`,
 		`heard back by Parakeet: English ${pct(errors.en)}, Dutch ${pct(errors.nl)} word errors`
 	].join('\n')
 );
