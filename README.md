@@ -119,7 +119,7 @@ The daemon is the only part that listens. Clients talk to it over a Unix socket,
 
 - The CLI in this repository.
 - The Lull assistent app, in `app/`. See below.
-- The Omarchy bar widget follows in its own pull request.
+- The Omarchy bar widget, in `omarchy/`. See below.
 
 ## The app
 
@@ -136,6 +136,18 @@ npm run screenshots   # every state at desktop and phone width, into app/out/scr
 ```
 
 There is no installable package yet. Run it from the checkout.
+
+## The Omarchy bar widget
+
+![The bar widget and the card it opens, while listening, taking down an idea, and with a problem](docs/omarchy-widget.png)
+
+On Omarchy, a small icon in the bar shows what Lull is doing. Click it to mute or unmute. Right-click it for the last request and answer, and for anything that needs fixing. The icon lights up while Lull takes down your words for a provider. It follows Omarchy's theme and language, with English and Dutch strings so far.
+
+```sh
+omarchy plugin add https://github.com/lull-software/lull-assistent.git --enable
+```
+
+The widget only talks to the daemon's socket, so start the daemon too, with `lull-assistent service install`.
 
 ## Development
 

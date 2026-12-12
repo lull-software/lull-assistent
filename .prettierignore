@@ -3,3 +3,5 @@ package-lock.json
 *.py
 bench/corpus.json
 app/
+manifest.json
+omarchy/
