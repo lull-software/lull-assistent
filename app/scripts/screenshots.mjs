@@ -4,7 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron } from 'playwright';
-import { sampleHistory, sampleStatus, sampleTurn, startFakeDaemon } from './fake-daemon.mjs';
+import {
+	SAMPLE_SPEAKERS,
+	sampleHistory,
+	sampleStatus,
+	sampleTurn,
+	startFakeDaemon
+} from './fake-daemon.mjs';
 
 // Screenshots of every state of the window, against the fake daemon, with no microphone and no
 // window on screen (Chromium's headless platform). Usage: npm run screenshots [-- <folder>]
@@ -279,6 +285,25 @@ try {
 	await text('without reading them');
 	await shot('settings-voice-failed', { fullPage: true });
 	fake.set({ problems: [], engines: { ...fake.status.engines, voice: 'supertonic-3 M5' } });
+
+	const systemDefault = page.getByRole('checkbox', { name: /System default/ });
+	await page.getByRole('checkbox', { name: /Kitchen speaker/ }).check();
+	await page.getByRole('checkbox', { name: /System default/, checked: false }).waitFor();
+	await page.getByRole('checkbox', { name: /USB Headset/ }).check();
+	await shot('settings-speakers', { fullPage: true });
+	fake.setSpeakers(
+		SAMPLE_SPEAKERS.map((s) =>
+			s.description === 'Kitchen speaker' ? { ...s, connected: false } : s
+		)
+	);
+	await text('Not connected');
+	await shot('settings-speakers-missing', { fullPage: true });
+	fake.setSpeakers(null);
+	await text('could not list the speakers');
+	await shot('settings-speakers-failed', { fullPage: true });
+	fake.setSpeakers(SAMPLE_SPEAKERS);
+	await systemDefault.check();
+	await text('Follows your sound settings, now Built-in Audio');
 
 	await page.getByRole('button', { name: 'Done' }).click();
 	await text('Say "Hey mister AI"');
