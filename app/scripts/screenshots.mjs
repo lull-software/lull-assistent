@@ -291,6 +291,15 @@ try {
 	await page.getByRole('checkbox', { name: /System default/, checked: false }).waitFor();
 	await page.getByRole('checkbox', { name: /USB Headset/ }).check();
 	await shot('settings-speakers', { fullPage: true });
+	const test = page.getByRole('button', { name: 'Test the voice' });
+	await test.click();
+	await page.getByRole('button', { name: 'Stop' }).waitFor();
+	await test.waitFor();
+	// The fake's sample would end before both sizes are shot, so this talk lasts until Stop.
+	fake.set({ phase: 'talking', route: null });
+	await shot('settings-speakers-testing', { fullPage: true });
+	await page.getByRole('button', { name: 'Stop' }).click();
+	await test.waitFor();
 	fake.setSpeakers(
 		SAMPLE_SPEAKERS.map((s) =>
 			s.description === 'Kitchen speaker' ? { ...s, connected: false } : s
