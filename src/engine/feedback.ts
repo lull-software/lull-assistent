@@ -6,6 +6,7 @@ import { notification } from '../core/messages.ts';
 import type { Question, TurnRecord } from '../core/types.ts';
 import { encodeWav } from './audio.ts';
 import { onPath } from './proc.ts';
+import { playOn } from './speakers.ts';
 
 // Short tones instead of speech: a chime when Lull starts listening, another when the answer
 // is in. They are generated once into the cache, so nothing ships as a binary asset.
@@ -51,12 +52,14 @@ function render(notes: [number, number, number][]): Float32Array {
 
 export function createFeedback(
 	dir: string,
-	enabled: () => { sounds: boolean; notifications: boolean }
+	enabled: () => { sounds: boolean; notifications: boolean },
+	speakers: () => string[]
 ) {
 	const player = onPath('pw-play')
-		? (f: string) => ['pw-play', ['--volume', '0.7', f]] as const
+		? (f: string, s: string | null) =>
+				['pw-play', ['--volume', '0.7', ...(s ? ['--target', s] : []), f]] as const
 		: onPath('paplay')
-			? (f: string) => ['paplay', [f]] as const
+			? (f: string, s: string | null) => ['paplay', [...(s ? [`--device=${s}`] : []), f]] as const
 			: onPath('aplay')
 				? (f: string) => ['aplay', ['-q', f]] as const
 				: null;
@@ -80,8 +83,13 @@ export function createFeedback(
 	return {
 		play(sound: Sound) {
 			if (!enabled().sounds || !player) return;
-			const [command, args] = player(file(sound));
-			run(command, args);
+			const f = file(sound);
+			void playOn(speakers()).then((where) => {
+				for (const speaker of where) {
+					const [command, args] = player(f, speaker);
+					run(command, args);
+				}
+			});
 		},
 		/** Shows the answer, the saved idea or what went wrong. Cancelled turns stay quiet. */
 		notify(turn: TurnRecord) {

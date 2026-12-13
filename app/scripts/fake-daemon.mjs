@@ -48,6 +48,14 @@ export const SAMPLE_SERVERS = {
 	}
 };
 
+/** Sorted by description, as the daemon sends them. */
+export const SAMPLE_SPEAKERS = [
+	['alsa_output.pci-0000_00_1f.3.analog-stereo', 'Built-in Audio Analog Stereo'],
+	['bluez_output.00_00_00_00_00_00.1', 'Kitchen speaker'],
+	['alsa_output.pci-0000_01_00.1.hdmi-stereo', 'Monitor Digital Stereo (HDMI)'],
+	['alsa_output.usb-Generic_USB_Headset-00.analog-stereo', 'USB Headset Analog Stereo']
+].map(([name, description], i) => ({ name, description, default: i === 0, connected: true }));
+
 /** A few days of made-up requests, oldest first, as the daemon's history returns them. */
 export function sampleHistory(now = Date.now()) {
 	const t = (id, minutesAgo, fields) => sampleTurn(id, minutesAgo, fields, now);
@@ -147,7 +155,8 @@ function merge(base, patch) {
 /**
  * Serves the fake daemon on socketPath. The returned handle changes what it reports:
  * set() merges into the status, finish() records a turn, failNext() makes the next call of a
- * method fail, close() stops it as if the daemon quit.
+ * method fail, setSpeakers() changes the output devices (null: PipeWire cannot list them),
+ * close() stops it as if the daemon quit.
  */
 export async function startFakeDaemon(socketPath, { history = [], status = sampleStatus() } = {}) {
 	fs.mkdirSync(path.dirname(socketPath), { recursive: true, mode: 0o700 });
@@ -159,6 +168,7 @@ export async function startFakeDaemon(socketPath, { history = [], status = sampl
 		...DEFAULT_CONFIG,
 		tools: { servers: SAMPLE_SERVERS, t3: true }
 	});
+	let speakers = structuredClone(SAMPLE_SPEAKERS);
 	const failures = new Map();
 	const subscribers = new Set();
 	const sockets = new Set();
@@ -221,6 +231,9 @@ export async function startFakeDaemon(socketPath, { history = [], status = sampl
 				if (voice !== current.engines.voice) set({ engines: { ...current.engines, voice } });
 				return configInfo();
 			}
+			case 'speakers':
+				if (!speakers) throw { code: 'failed', message: 'Lull needs PipeWire (pw-dump).' };
+				return speakers;
 			case 'previewVoice': {
 				if (!current.engines.voice || ['capturing', 'thinking'].includes(current.phase))
 					return current;
@@ -314,6 +327,7 @@ export async function startFakeDaemon(socketPath, { history = [], status = sampl
 		set,
 		finish,
 		failNext: (method, code, message) => failures.set(method, { code, message }),
+		setSpeakers: (list) => (speakers = structuredClone(list)),
 		close: () =>
 			new Promise((resolve) => {
 				for (const s of sockets) s.destroy();

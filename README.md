@@ -68,9 +68,12 @@ lull-assistent mute            # closes the microphone; unmute, toggle
 lull-assistent say "what is 12% of 85"
 lull-assistent say --idea "a bar widget that shows the moon phase"
 lull-assistent history
+lull-assistent speakers        # the output devices; speakers 1 3 talks on two at once
 ```
 
 Muting stops the recorder process, so the microphone is closed, not ignored.
+
+Lull talks and chimes on the system's default output, or on the devices you pick under Speakers in the app's Settings or with `lull-assistent speakers`. With more than one picked, each plays the same sound at the same time. A picked device that is switched off is skipped, and when none of them is connected Lull talks on the default output.
 
 ## Settings
 
@@ -100,6 +103,7 @@ Settings live in `~/.config/lull-assistent/config.json`. The file holds only wha
 | `timing.followUpMs`       | `8000`                             | How long after an answer you can go on without the name. `0` turns follow-ups off               |
 | `sounds`, `notifications` | `true`                             | Chimes and desktop notifications                                                                |
 | `microphone`              | `null`                             | A PipeWire source name, or the default microphone                                               |
+| `speakers`                | `[]`                               | PipeWire output names to talk and chime on, all at once. Empty plays on the default output      |
 | `tools.servers`           | `{}`                               | MCP servers Claude may use. See [Tools](#tools)                                                 |
 | `tools.t3`                | `false`                            | Lets Claude see and start T3 Code threads. See [T3 Code](#t3-code)                              |
 

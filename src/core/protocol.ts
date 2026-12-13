@@ -60,6 +60,18 @@ export interface Status {
 	stats: Stats;
 }
 
+/** An output device: a PipeWire sink. */
+export interface Speaker {
+	/** The node name, as `speakers` in the config holds it. */
+	name: string;
+	/** The name people know it by, such as "Scarlett 4i4 4th Gen Analog Surround 2.1". */
+	description: string;
+	/** It is the system's default output right now. */
+	default: boolean;
+	/** False for a picked device that is not there now, such as a speaker that is switched off. */
+	connected: boolean;
+}
+
 export interface Methods {
 	status: { params: void; result: Status };
 	/** Answers with the status, then sends events on the same connection. */
@@ -82,6 +94,8 @@ export interface Methods {
 	answer: { params: { allow: boolean }; result: Status };
 	/** Says a sample sentence in the configured voice. `cancel` stops it. */
 	previewVoice: { params: void; result: Status };
+	/** The output devices connected now and the picked ones that are not, by description. */
+	speakers: { params: void; result: Speaker[] };
 }
 
 export type Method = keyof Methods;

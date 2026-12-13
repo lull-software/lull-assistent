@@ -123,6 +123,20 @@
 		void lull.previewVoice();
 	}
 
+	$effect(() => {
+		void lull.listSpeakers();
+		const timer = setInterval(lull.listSpeakers, 3000);
+		return () => clearInterval(timer);
+	});
+
+	const picked = $derived(config?.speakers ?? []);
+	const systemDefault = $derived(lull.speakers?.find((s) => s.default) ?? null);
+
+	async function pickSpeakers(speakers: string[]) {
+		await lull.configure({ speakers });
+		if (config?.speak.enabled && voiceReady) void lull.previewVoice();
+	}
+
 	const followUp = $derived((config?.timing.followUpMs ?? 0) > 0);
 	const keepHistory = $derived((config?.historySize ?? 0) > 0);
 </script>
@@ -294,6 +308,56 @@
 				{:else}
 					<p class="dim small">The voice is waiting for the speech model to download first.</p>
 				{/if}
+			{/if}
+		</section>
+
+		<section aria-labelledby="speakers">
+			<h2 id="speakers">Speakers</h2>
+			<label class="check">
+				<input
+					type="checkbox"
+					checked={!picked.length}
+					onchange={(e) => {
+						e.currentTarget.checked = true;
+						if (picked.length) void pickSpeakers([]);
+					}}
+				/>
+				<span>
+					System default
+					<span class="dim small block">
+						Follows your sound settings{systemDefault ? `, now ${systemDefault.description}` : ''}.
+					</span>
+				</span>
+			</label>
+			{#each lull.speakers ?? [] as output (output.name)}
+				<label class="check">
+					<input
+						type="checkbox"
+						checked={picked.includes(output.name)}
+						onchange={(e) =>
+							pickSpeakers(
+								e.currentTarget.checked
+									? [...picked, output.name]
+									: picked.filter((name) => name !== output.name)
+							)}
+					/>
+					<span class="device">
+						{output.description}
+						{#if !output.connected}
+							<span class="dim small block">Not connected. Lull skips it until it is back.</span>
+						{/if}
+					</span>
+				</label>
+			{/each}
+			{#if lull.speakersError}
+				<p class="small" role="status">
+					Lull could not list the speakers, so it uses the system default. {lull.speakersError}
+				</p>
+			{:else}
+				<p class="dim small">
+					Lull talks and chimes on every device you pick, all at once. When none of them is
+					connected, it uses the system default.
+				</p>
 			{/if}
 		</section>
 
@@ -583,7 +647,8 @@
 		gap: 8px;
 	}
 
-	.path {
+	.path,
+	.device {
 		overflow-wrap: anywhere;
 	}
 

@@ -76,6 +76,8 @@ export interface Config {
 	};
 	/** A PipeWire source name, or null for the default microphone. */
 	microphone: string | null;
+	/** PipeWire sink names Lull talks and chimes on, all at once. Empty plays on the default output. */
+	speakers: string[];
 	startMuted: boolean;
 	tools: {
 		/** MCP servers by name, in Claude Code's format plus `enabled` and `allow`. */
@@ -113,6 +115,7 @@ export const DEFAULT_CONFIG: Config = {
 	notifications: true,
 	speak: { enabled: true, voice: 'F1', speed: 1, threads: 2 },
 	microphone: null,
+	speakers: [],
 	startMuted: false,
 	tools: { servers: {}, t3: false }
 };
@@ -151,6 +154,11 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 		merged.speak.speed = DEFAULT_CONFIG.speak.speed;
 	}
 	merged.speak.threads = Math.max(1, Math.floor(merged.speak.threads) || 1);
+	if (!merged.speakers.every((s) => typeof s === 'string' && s.trim())) {
+		problems.push('speakers: every entry must be the name of an output device');
+		merged.speakers = [];
+	}
+	merged.speakers = [...new Set(merged.speakers)];
 	return { config: merged, problems };
 }
 

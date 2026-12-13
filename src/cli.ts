@@ -13,6 +13,7 @@ import { readConfig } from './engine/config-file.ts';
 import { installModel, isInstalled, MODELS, type ModelId } from './engine/models.ts';
 import { paths } from './engine/paths.ts';
 import { onPath } from './engine/proc.ts';
+import { listSpeakers } from './engine/speakers.ts';
 import { speechModelId } from './engine/speech.ts';
 import { findPlayer } from './engine/voice.ts';
 
@@ -27,6 +28,8 @@ Usage:
   lull-assistent say [--idea] <text>
                                    Ask something by typing; --idea saves it as a note
   lull-assistent history [-n 20] [--json]
+  lull-assistent speakers [<number>... | default]
+                                   The output devices; pick the ones Lull talks on, all at once
   lull-assistent setup             Download the speech models and the local model
   lull-assistent doctor            Check that everything it needs is in place
   lull-assistent service install   Start it with your session (systemd user service)
@@ -298,6 +301,35 @@ async function ollamaHas(config: Config): Promise<boolean | null> {
 	}
 }
 
+async function speakersCommand() {
+	await withClient(async (c) => {
+		let list = await c.call('speakers');
+		if (rest.length) {
+			const reset = rest.join() === 'default';
+			const picked = rest.map((arg) => list[Number(arg) - 1]?.name);
+			if (!reset && !picked.every(Boolean))
+				fail(`Pick numbers from 1 to ${list.length}, or default.`);
+			await c.call('configure', { patch: { speakers: reset ? [] : picked } });
+			list = await c.call('speakers');
+		}
+		const chosen = (await c.call('config')).config.speakers;
+		list.forEach((s, i) => {
+			const on = chosen.length ? chosen.includes(s.name) : s.default;
+			const notes = [s.default && 'default', !s.connected && 'not connected'].filter(Boolean);
+			out(
+				`${on ? '*' : ' '} ${i + 1}  ${s.description}${notes.length ? ` (${notes.join(', ')})` : ''}`
+			);
+		});
+		out();
+		out(
+			chosen.length
+				? 'Lull talks on the ones marked *, all at once, or on the default output when none of them is connected.'
+				: "Lull talks on the system's default output."
+		);
+		out('Pick with: lull-assistent speakers 1 3, or: lull-assistent speakers default');
+	});
+}
+
 async function setupCommand() {
 	const { config } = readConfig();
 	for (const id of wantedModels(config)) {
@@ -416,9 +448,20 @@ async function doctorCommand() {
 			);
 	}
 	if (config.speak.enabled) {
-		const player = findPlayer()?.(44_100)[0];
+		const player = findPlayer()?.(44_100, null)[0];
 		if (player) ok(`Answers are read aloud (${player})`);
 		else fix('No audio player found, so answers are not read aloud. Install pipewire (pw-play).');
+	}
+	if (config.speakers.length) {
+		const connected = await listSpeakers().catch(() => null);
+		if (!connected)
+			fix('Lull cannot list the speakers (pw-dump), so it plays on the default output.');
+		else
+			for (const name of config.speakers) {
+				const found = connected.find((s) => s.name === name);
+				if (found) ok(`Speaker: ${found.description}`);
+				else out(`      Not connected, skipped until it is: ${name}`);
+			}
 	}
 	if (onPath('notify-send')) ok('Notifications (notify-send)');
 	else out('      notify-send missing: answers only show in the app and the bar');
@@ -544,6 +587,9 @@ switch (command) {
 		break;
 	case 'history':
 		await historyCommand();
+		break;
+	case 'speakers':
+		await speakersCommand();
 		break;
 	case 'setup':
 		await setupCommand();

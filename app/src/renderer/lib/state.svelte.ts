@@ -1,4 +1,4 @@
-import type { ConfigInfo, Status } from '../../../../src/core/protocol.ts';
+import type { ConfigInfo, Speaker, Status } from '../../../../src/core/protocol.ts';
 import type { RouteId, TurnRecord } from '../../../../src/core/types.ts';
 import type { Connection, LullApi } from '../../api.ts';
 
@@ -8,6 +8,9 @@ const api = (window as unknown as { lull: LullApi }).lull;
 
 export type View = 'home' | 'settings';
 
+const reason = (e: unknown) =>
+	(e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+
 class Lull {
 	connection = $state<Connection>({ state: 'connecting' });
 	status = $state<Status | null>(null);
@@ -16,6 +19,9 @@ class Lull {
 	view = $state<View>('home');
 	/** The last thing that went wrong in the window, shown until the next action. */
 	error = $state<string | null>(null);
+	/** The output devices, read again while Settings is open. */
+	speakers = $state<Speaker[] | null>(null);
+	speakersError = $state<string | null>(null);
 
 	constructor() {
 		api.onConnection((c) => this.#setConnection(c));
@@ -50,12 +56,18 @@ class Lull {
 		try {
 			await fn();
 		} catch (e) {
-			this.error = (e as Error).message.replace(
-				/^Error invoking remote method '[^']+': (Error: )?/,
-				''
-			);
+			this.error = reason(e);
 		}
 	}
+
+	listSpeakers = async () => {
+		try {
+			this.speakers = await api.call('speakers');
+			this.speakersError = null;
+		} catch (e) {
+			this.speakersError = reason(e);
+		}
+	};
 
 	toggleMute = () => this.#try(() => api.call('toggle'));
 	cancel = () => this.#try(() => api.call('cancel'));
