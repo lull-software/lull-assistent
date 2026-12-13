@@ -120,7 +120,7 @@ try {
 	await text('Waiting for you');
 	await shot('listening', { fullPage: true });
 
-	// The column says why it is empty, and reads the threads again when the window comes back.
+	// The list says why it is empty, and reads the threads again when the window comes back.
 	fake.failNext('threads', 'failed', 'The t3 command is not installed.');
 	await page.reload();
 	await text('The t3 command is not installed');

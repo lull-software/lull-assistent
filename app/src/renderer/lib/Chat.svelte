@@ -43,7 +43,6 @@
 	main {
 		display: grid;
 		gap: 16px;
-		max-width: 720px;
 	}
 
 	h2 {
