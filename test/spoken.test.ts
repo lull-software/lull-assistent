@@ -104,6 +104,17 @@ describe('what Lull says aloud', () => {
 		}
 	});
 
+	it('reads the sentence around a draft and never the draft, also while it streams', () => {
+		const answer =
+			"Here's a short email for Sam.\n\n```\nHi Sam,\n\nI'll be ten minutes late. Start without me." +
+			'\n\nThanks,\nAlex\n```\n\nWant it shorter?';
+		expect(readable(answer, true)).toEqual(["Here's a short email for Sam.", 'Want it shorter?']);
+		for (let end = 0; end <= answer.length; end++) {
+			const early = readable(answer.slice(0, end), false).join(' ');
+			expect(early, answer.slice(0, end)).not.toMatch(/Sam,|late|without|Thanks|Alex/);
+		}
+	});
+
 	it('says nothing when the answer is only code', () => {
 		expect(spokenAnswer(turn('```js\nconsole.log(1)\n```'))).toBe('');
 	});

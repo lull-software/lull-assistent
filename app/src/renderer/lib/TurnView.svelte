@@ -10,6 +10,13 @@
 	const note = $derived('note' in turn ? turn.note : null);
 	const isIdea = $derived(turn.route === 'idea');
 	const body = $derived(blocks(turn.reply));
+
+	let copied = $state<number | null>(null);
+	async function copy(text: string, i: number) {
+		await navigator.clipboard.writeText(text);
+		copied = i;
+		setTimeout(() => copied === i && (copied = null), 2000);
+	}
 </script>
 
 <article class:compact>
@@ -29,7 +36,9 @@
 	{:else if turn.status === 'cancelled'}
 		<p class="dim">Cancelled.</p>
 	{:else if compact}
-		<p class="reply clamp">{isIdea ? (noteTitle(turn.reply) ?? turn.reply) : turn.reply}</p>
+		<p class="reply clamp">
+			{isIdea ? (noteTitle(turn.reply) ?? turn.reply) : turn.reply.replace(/^\s*```.*$/gm, '')}
+		</p>
 	{:else}
 		<div class="reply">
 			{#each body as block, i (i)}
@@ -37,6 +46,13 @@
 					<h3>{block.text}</h3>
 				{:else if block.kind === 'item'}
 					<p class="item">{block.text}</p>
+				{:else if block.kind === 'draft'}
+					<div class="draft">
+						<pre>{block.text}</pre>
+						<button class="ghost" type="button" onclick={() => copy(block.text, i)}>
+							{copied === i ? 'Copied' : 'Copy'}
+						</button>
+					</div>
 				{:else}
 					<p>{block.text}</p>
 				{/if}
@@ -102,6 +118,26 @@
 		width: 6px;
 		height: 1px;
 		background: var(--lull-soft);
+	}
+
+	.draft {
+		display: grid;
+		gap: 4px;
+		padding: 14px 16px 6px;
+		border-radius: var(--lull-radius);
+		background: var(--lull-elevated);
+	}
+
+	.draft pre {
+		margin: 0;
+		font: inherit;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+
+	.draft button {
+		justify-self: end;
+		margin-right: -10px;
 	}
 
 	.clamp {

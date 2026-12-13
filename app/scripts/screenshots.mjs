@@ -168,6 +168,21 @@ try {
 	await shot('asking-t3');
 	fake.set({ question: null, turn: moon });
 
+	// A draft to send sits in its own box with a Copy button. A test never writes to a clipboard.
+	const email = sampleTurn('email', 0, {
+		request: 'Write a short email to Sam that I will be ten minutes late for the standup',
+		heard: 'hey lull write a short email to sam that i will be ten minutes late for the standup',
+		reply:
+			"Here's a short email for Sam.\n\n```\nHi Sam,\n\nI'll be about ten minutes late for the standup. Start without me, and I'll catch up on the notes.\n\nThanks,\nAlex\n```"
+	});
+	fake.set({ phase: 'followup', turn: email });
+	await text('Hi Sam,');
+	await shot('draft');
+	await page.evaluate(() => (navigator.clipboard.writeText = async () => {}));
+	await page.getByRole('button', { name: 'Copy', exact: true }).click();
+	await text('Copied');
+	fake.set({ phase: 'thinking', turn: moon });
+
 	fake.set({
 		phase: 'talking',
 		turn: { ...moon, reply: 'On average about 384,400 kilometres. Light covers that in a' }

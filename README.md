@@ -24,6 +24,7 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 ## What you can say
 
 - **"Hey Lull, ..."** asks a question. Lull reads the answer aloud and shows it as a notification, in the app and in the bar.
+- **"Hey Lull, write an email to Sam that I'm running late"** writes a draft: an email, a message or a prompt for a coding agent. Lull says only the sentence before it, and the app shows the draft in a box with a Copy button. "Make it shorter" right after changes it.
 - **"Stop"** while Lull reads cuts it short, as do "hou op", a click on the bar icon and the app's Stop button. A question you type gets no spoken answer.
 - **A name of your own.** Type any name in Settings, such as "mister AI" or "Jarvis". "Heyyy mister AI" and "Mr. A.I." both count. When the speech model gets the name a little wrong, as "Mr. Aye" or "Javis", the local model decides. A word you often say for other reasons makes a poor name.
 - **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `~/Documents/Lull/Ideas`. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
