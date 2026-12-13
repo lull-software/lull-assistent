@@ -137,10 +137,10 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 
 With `"tools": { "t3": true }`, or the T3 Code switch in the app's settings, Claude can work with [T3 Code](https://github.com/pingdotgg/t3code) through the `t3` command:
 
-- `t3_projects`, `t3_threads` and `t3_thread` read your projects, their threads and a thread's latest messages. They run without asking.
+- `t3_recent` lists the threads of the last week in every project, those that wait for you first. `t3_projects`, `t3_threads` and `t3_thread` read your projects, their threads and a thread's latest messages. They run without asking.
 - `t3_start_thread` gives a coding agent a new task in a project, and `t3_send_message` adds to a thread. Both ask you first, with the project or thread name and the whole message.
 
-Say "Hey Lull, have an agent in my app project add a dark mode" and Lull asks "Start a T3 Code thread in app" before anything starts. T3 Code has to be installed and running. Lull reads the project list from T3 Code's database, read-only, because `t3` has no command for it. `lull-assistent doctor` checks both.
+Say "Hey Lull, what is waiting for me in T3 Code?" for the threads that need you. Say "Hey Lull, have an agent in my app project add a dark mode" and Lull asks "Start a T3 Code thread in app" before anything starts. T3 Code has to be installed and running. Lull reads the project list from T3 Code's database, read-only, because `t3` has no command for it. `lull-assistent doctor` checks both.
 
 The app's Home lists the threads that changed in the last week. A thread waits for you when its agent asked something, or when it stopped and you have not marked it done in T3 Code. A click opens it in T3 Code. `t3` lists one project at a time, so Lull reads T3 Code's thread table, read-only as well, to ask only the projects that changed.
 

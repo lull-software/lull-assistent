@@ -83,6 +83,40 @@ describe('T3 Code tools', () => {
 		expect(calls).toHaveLength(1);
 	});
 
+	it('lists the threads of every project that wait for the user first', async () => {
+		const at = Date.parse('2026-12-13T12:00:00Z');
+		const thread = (n: number, fields: object) => ({
+			id: `t-${n}`,
+			title: `Thread ${n}`,
+			project: 'App',
+			status: 'completed',
+			waitingForInput: false,
+			settled: true,
+			snoozed: false,
+			updatedAt: at - n * 60_000,
+			link: null,
+			...fields
+		});
+		const all = [
+			thread(0, { status: 'running' }),
+			thread(1, { waitingForInput: true, status: 'running', project: 'Site' }),
+			...Array.from({ length: 25 }, (_, n) => thread(n + 2, { settled: false })),
+			...Array.from({ length: 12 }, (_, n) => thread(n + 30, {}))
+		];
+		const t = t3Tools(
+			fakeT3().run,
+			async () => PROJECTS,
+			async () => all
+		);
+		const out = (await t.find((x) => x.name === 't3_recent')!.call({})).split('\n');
+		expect(out[0]).toBe('26 wait for the user:');
+		expect(out[1]).toBe('Thread 1 | Site | Has a question | 2026-12-13T11:59:00.000Z | t-1');
+		expect(out[2]).toBe('Thread 2 | App | Your turn | 2026-12-13T11:58:00.000Z | t-2');
+		expect(out[21]).toBe('13 more changed this week:');
+		expect(out[22]).toBe('Thread 0 | App | Working | 2026-12-13T12:00:00.000Z | t-0');
+		expect(out).toHaveLength(32);
+	});
+
 	it('reads a thread with a bounded number of messages', async () => {
 		const { run, calls } = fakeT3({
 			'thread show': {
@@ -186,6 +220,7 @@ describe('T3 Code tools', () => {
 		expect(hasTools(on)).toBe(true);
 		expect(allowedTools(on)).toEqual([
 			'mcp__lull__t3_projects',
+			'mcp__lull__t3_recent',
 			'mcp__lull__t3_threads',
 			'mcp__lull__t3_thread'
 		]);

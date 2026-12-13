@@ -12,7 +12,7 @@ export function enabledServers(servers: Record<string, McpServer>): [string, Mcp
 }
 
 /** Lull's T3 Code tools that only read. The others ask first. */
-export const T3_READ_TOOLS = ['t3_projects', 't3_threads', 't3_thread'];
+export const T3_READ_TOOLS = ['t3_projects', 't3_recent', 't3_threads', 't3_thread'];
 
 /** True when Claude gets any MCP tool, so Lull's own server has to start. */
 export function hasTools(tools: Config['tools']): boolean {
