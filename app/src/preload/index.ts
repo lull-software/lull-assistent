@@ -13,7 +13,8 @@ const api: LullApi = {
 	onConnection: (listener) => listen('lull:connection', listener),
 	connection: () => ipcRenderer.invoke('lull:connection'),
 	startDaemon: () => ipcRenderer.invoke('lull:start'),
-	openPath: (target) => ipcRenderer.invoke('lull:open', target)
+	openPath: (target) => ipcRenderer.invoke('lull:open', target),
+	openLink: (url) => ipcRenderer.invoke('lull:open-link', url)
 };
 
 contextBridge.exposeInMainWorld('lull', api);

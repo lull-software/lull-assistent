@@ -6,6 +6,7 @@
 	import Orb, { type OrbState } from './lib/Orb.svelte';
 	import Settings from './lib/Settings.svelte';
 	import { lull, type Tab } from './lib/state.svelte.ts';
+	import Threads from './lib/Threads.svelte';
 	import TurnView from './lib/TurnView.svelte';
 
 	const connection = $derived(lull.connection);
@@ -210,6 +211,9 @@
 					</div>
 				{/if}
 			</div>
+			{#if online && lull.config?.config.tools.t3}
+				<Threads />
+			{/if}
 		</main>
 	{/if}
 </div>

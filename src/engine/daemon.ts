@@ -20,7 +20,8 @@ import {
 	type ServerEvent,
 	type Speaker,
 	type Stats,
-	type Status
+	type Status,
+	type T3Thread
 } from '../core/protocol.ts';
 import {
 	ROUTES,
@@ -41,6 +42,7 @@ import { createNotes } from './notes.ts';
 import { expandHome, paths } from './paths.ts';
 import { createProviders, ProviderError, type Provider } from './providers/index.ts';
 import { createSpeakerList } from './speakers.ts';
+import { createThreadList } from './t3.ts';
 import type { ProviderRun } from './providers/provider.ts';
 import {
 	MissingModelError,
@@ -83,6 +85,7 @@ export interface Daemon {
 	answer(allow: boolean): Status;
 	previewVoice(): Status;
 	speakers(): Promise<Speaker[]>;
+	threads(): Promise<T3Thread[]>;
 	history(limit?: number): TurnRecord[];
 	clearHistory(): void;
 	config(): ConfigInfo;
@@ -137,6 +140,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		() => config.speakers
 	);
 	const speakers = createSpeakerList();
+	const threads = createThreadList();
 	fs.mkdirSync(paths.workspace, { recursive: true, mode: 0o700 });
 	// A file replay speaks only into a file, so a test never makes a sound.
 	const output: VoiceOutput | null = options.speakTo
@@ -764,6 +768,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			return status();
 		},
 		speakers: () => speakers(config.speakers),
+		threads: () =>
+			config.tools.t3
+				? threads()
+				: Promise.reject(new Error('T3 Code is off. Turn it on in Settings, under Tools.')),
 		history: (limit) => history.list(limit),
 		clearHistory: () => history.clear(),
 		config: configInfo,

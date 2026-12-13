@@ -99,8 +99,8 @@ try {
 		modelCalls: 0,
 		turns: 0
 	};
-	fake = await startFakeDaemon(socket, { status: first });
-	await text('Lull is listening');
+	fake = await startFakeDaemon(socket, { status: first, threads: [] });
+	await text('No thread changed this week');
 	await shot('first-run');
 	const tab = (name) => page.getByRole('button', { name, exact: true }).click();
 	await tab('Chat');
@@ -117,7 +117,16 @@ try {
 	const lamp = history.at(-1);
 	fake = await startFakeDaemon(socket, { history, status: { ...sampleStatus(), turn: lamp } });
 	await text('Saved to your ideas');
+	await text('Waiting for you');
 	await shot('listening', { fullPage: true });
+
+	// The column says why it is empty, and reads the threads again when the window comes back.
+	fake.failNext('threads', 'failed', 'The t3 command is not installed.');
+	await page.reload();
+	await text('The t3 command is not installed');
+	await shot('threads-failed');
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await text('Waiting for you');
 
 	fake.set({
 		phase: 'capturing',

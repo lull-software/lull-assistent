@@ -72,6 +72,25 @@ export interface Speaker {
 	connected: boolean;
 }
 
+/** A T3 Code thread, as `t3 thread list` describes it. */
+export interface T3Thread {
+	id: string;
+	title: string;
+	/** The title of its project in T3 Code. */
+	project: string;
+	/** As T3 Code says it, such as `running`, `idle`, `completed`, `failed` or `interrupted`. */
+	status: string;
+	/** The agent asked the user something and waits for the answer. */
+	waitingForInput: boolean;
+	/** The user marked it done. */
+	settled: boolean;
+	snoozed: boolean;
+	/** In ms since 1970. */
+	updatedAt: number;
+	/** Opens the thread in T3 Code. Always https. */
+	link: string | null;
+}
+
 export interface Methods {
 	status: { params: void; result: Status };
 	/** Answers with the status, then sends events on the same connection. */
@@ -96,6 +115,8 @@ export interface Methods {
 	previewVoice: { params: void; result: Status };
 	/** The output devices connected now and the picked ones that are not, by description. */
 	speakers: { params: void; result: Speaker[] };
+	/** The T3 Code threads that changed in the last week, newest first. Needs `tools.t3`. */
+	threads: { params: void; result: T3Thread[] };
 }
 
 export type Method = keyof Methods;

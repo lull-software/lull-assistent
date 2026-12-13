@@ -56,6 +56,60 @@ export const SAMPLE_SPEAKERS = [
 	['alsa_output.usb-Generic_USB_Headset-00.analog-stereo', 'USB Headset Analog Stereo']
 ].map(([name, description], i) => ({ name, description, default: i === 0, connected: true }));
 
+/** Made-up T3 Code threads, newest first, as the daemon's `threads` returns them. */
+export function sampleThreads(now = Date.now()) {
+	const thread = (n, minutesAgo, fields) => ({
+		id: `00000000-0000-4000-8000-00000000000${n}`,
+		waitingForInput: false,
+		settled: false,
+		snoozed: false,
+		updatedAt: now - minutesAgo * MINUTE,
+		link: `https://app.t3.codes/threads/demo/00000000-0000-4000-8000-00000000000${n}`,
+		...fields
+	});
+	return [
+		thread(1, 6, {
+			title: 'Add a dark mode to the settings page',
+			project: 'garden-app',
+			status: 'running'
+		}),
+		thread(2, 25, {
+			title: 'Find out why the export times out',
+			project: 'garden-app',
+			status: 'running',
+			waitingForInput: true
+		}),
+		thread(3, 70, {
+			title: 'Write the release notes for 2.4',
+			project: 'docs',
+			status: 'completed'
+		}),
+		thread(4, 180, {
+			title: 'Fix the flaky sign-in test',
+			project: 'garden-app',
+			status: 'failed'
+		}),
+		thread(5, 26 * 60, {
+			title: 'Move the build to Node 24',
+			project: 'tools',
+			status: 'completed',
+			settled: true
+		}),
+		thread(6, 30 * 60, {
+			title: 'Sketch the onboarding screens',
+			project: 'garden-app',
+			status: 'completed',
+			settled: true
+		}),
+		thread(7, 50 * 60, {
+			title: 'Clean up the old feature flags',
+			project: 'tools',
+			status: 'interrupted',
+			settled: true
+		})
+	];
+}
+
 /** A few days of made-up requests, oldest first, as the daemon's history returns them. */
 export function sampleHistory(now = Date.now()) {
 	const t = (id, minutesAgo, fields) => sampleTurn(id, minutesAgo, fields, now);
@@ -158,7 +212,10 @@ function merge(base, patch) {
  * method fail, setSpeakers() changes the output devices (null: PipeWire cannot list them),
  * close() stops it as if the daemon quit.
  */
-export async function startFakeDaemon(socketPath, { history = [], status = sampleStatus() } = {}) {
+export async function startFakeDaemon(
+	socketPath,
+	{ history = [], status = sampleStatus(), threads = sampleThreads() } = {}
+) {
 	fs.mkdirSync(path.dirname(socketPath), { recursive: true, mode: 0o700 });
 	fs.rmSync(socketPath, { force: true });
 
@@ -234,6 +291,8 @@ export async function startFakeDaemon(socketPath, { history = [], status = sampl
 			case 'speakers':
 				if (!speakers) throw { code: 'failed', message: 'Lull needs PipeWire (pw-dump).' };
 				return speakers;
+			case 'threads':
+				return threads;
 			case 'previewVoice': {
 				if (!current.engines.voice || ['capturing', 'thinking'].includes(current.phase))
 					return current;

@@ -165,6 +165,8 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 				return daemon.previewVoice();
 			case 'speakers':
 				return daemon.speakers();
+			case 'threads':
+				return daemon.threads();
 			default:
 				throw new BadRequest('unknown_method', `Unknown method "${String(method)}".`);
 		}

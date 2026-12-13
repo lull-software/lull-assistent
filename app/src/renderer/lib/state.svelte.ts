@@ -1,4 +1,4 @@
-import type { ConfigInfo, Speaker, Status } from '../../../../src/core/protocol.ts';
+import type { ConfigInfo, Speaker, Status, T3Thread } from '../../../../src/core/protocol.ts';
 import type { RouteId, TurnRecord } from '../../../../src/core/types.ts';
 import type { Connection, LullApi } from '../../api.ts';
 
@@ -23,6 +23,9 @@ class Lull {
 	/** The output devices, read again while Settings is open. */
 	speakers = $state<Speaker[] | null>(null);
 	speakersError = $state<string | null>(null);
+	/** The T3 Code threads of the last week, read again when Home shows. */
+	threads = $state<T3Thread[] | null>(null);
+	threadsError = $state<string | null>(null);
 
 	constructor() {
 		api.onConnection((c) => this.#setConnection(c));
@@ -70,12 +73,22 @@ class Lull {
 		}
 	};
 
+	listThreads = async () => {
+		try {
+			this.threads = await api.call('threads');
+			this.threadsError = null;
+		} catch (e) {
+			this.threadsError = reason(e);
+		}
+	};
+
 	toggleMute = () => this.#try(() => api.call('toggle'));
 	cancel = () => this.#try(() => api.call('cancel'));
 	answer = (allow: boolean) => this.#try(() => api.call('answer', { allow }));
 	previewVoice = () => this.#try(() => api.call('previewVoice'));
 	start = () => this.#try(() => api.startDaemon());
 	open = (path: string) => this.#try(() => api.openPath(path));
+	openLink = (url: string) => this.#try(() => api.openLink(url));
 	say = (text: string, route: RouteId) => this.#try(() => api.call('say', { text, route }));
 	clearHistory = () =>
 		this.#try(async () => {

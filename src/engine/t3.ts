@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { clip } from '../core/messages.ts';
+import type { T3Thread } from '../core/protocol.ts';
 import { LULL_SERVER } from '../core/tools.ts';
 import type { Tool } from './mcp.ts';
 import { obj, str } from './providers/provider.ts';
@@ -42,27 +43,41 @@ export interface Project {
 }
 
 export type ReadProjects = () => Promise<Project[]>;
+/** The ids of the projects with a thread that changed since an ISO time, most recent first. */
+export type ReadActiveProjects = (since: string) => Promise<string[]>;
 
-export const readProjects: ReadProjects = async () => {
+async function query(sql: string, ...params: string[]) {
 	const { DatabaseSync } = await import('node:sqlite');
 	const home = process.env.T3CODE_HOME || path.join(os.homedir(), '.t3');
 	const db = new DatabaseSync(path.join(home, 'userdata', 'statev2.sqlite'), { readOnly: true });
 	try {
-		return db
-			.prepare(
-				'select project_id, title, workspace_root from projection_projects ' +
-					'where deleted_at is null and archived_at is null order by title'
-			)
-			.all()
-			.map((r) => ({
-				id: String(r.project_id),
-				title: String(r.title),
-				folder: String(r.workspace_root)
-			}));
+		return db.prepare(sql).all(...params);
 	} finally {
 		db.close();
 	}
-};
+}
+
+export const readProjects: ReadProjects = async () =>
+	(
+		await query(
+			'select project_id, title, workspace_root from projection_projects ' +
+				'where deleted_at is null and archived_at is null order by title'
+		)
+	).map((r) => ({
+		id: String(r.project_id),
+		title: String(r.title),
+		folder: String(r.workspace_root)
+	}));
+
+export const readActiveProjects: ReadActiveProjects = async (since) =>
+	(
+		await query(
+			'select project_id from orchestration_v2_projection_threads ' +
+				'where deleted_at is null and archived_at is null and updated_at >= ? ' +
+				'group by project_id order by max(updated_at) desc',
+			since
+		)
+	).map((r) => String(r.project_id));
 
 /** A project by its id, its folder or a folder inside it. Only these reach `t3`. */
 export function findProject(list: Project[], value: unknown): Project | undefined {
@@ -89,6 +104,82 @@ function message(v: unknown): string {
 }
 
 const parse = (text: string) => obj(JSON.parse(text)) ?? {};
+
+const WEEK = 7 * 86_400_000;
+const AT_ONCE = 8;
+
+function toThread(raw: unknown, project: string): T3Thread | null {
+	const t = obj(raw);
+	const id = str(t?.threadId);
+	const updatedAt = Date.parse(str(t?.updatedAt) ?? '');
+	if (!t || !id || Number.isNaN(updatedAt)) return null;
+	const link = str(t.link);
+	return {
+		id,
+		title: str(t.title) || 'Untitled',
+		project,
+		status: str(t.status) ?? 'unknown',
+		waitingForInput: t.waitingForInput === true,
+		settled: t.settled === true,
+		snoozed: t.snoozed === true,
+		updatedAt,
+		link: link?.startsWith('https://') ? link : null
+	};
+}
+
+/**
+ * The threads that changed in the last week, newest first. `t3` lists one project at a time and
+ * takes most of a second each, so T3 Code's database picks the projects that had a thread change,
+ * and they are asked 8 at a time. Every project is asked when the database cannot say.
+ */
+export async function recentThreads(
+	run: RunT3,
+	projects: ReadProjects,
+	active: ReadActiveProjects,
+	now = Date.now()
+): Promise<T3Thread[]> {
+	const since = now - WEEK;
+	const all = await projects().catch((e: Error) => {
+		throw new Error(`Could not read the T3 Code projects: ${e.message}`);
+	});
+	const ids = await active(new Date(since).toISOString()).catch(() => all.map((p) => p.id));
+	const asked = ids.flatMap((id) => all.filter((p) => p.id === id));
+	const results: PromiseSettledResult<(T3Thread | null)[]>[] = [];
+	for (let i = 0; i < asked.length; i += AT_ONCE) {
+		const batch = asked.slice(i, i + AT_ONCE).map(async (p) => {
+			const out: unknown = JSON.parse(await run(['thread', 'list', '--json', '--project', p.id]));
+			return (Array.isArray(out) ? out : []).map((t) => toThread(t, p.title));
+		});
+		results.push(...(await Promise.allSettled(batch)));
+	}
+	const failed = results.find((r) => r.status === 'rejected');
+	if (failed && results.every((r) => r.status === 'rejected')) throw failed.reason;
+	return results
+		.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
+		.filter((t): t is T3Thread => t !== null && t.updatedAt >= since)
+		.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** recentThreads, kept for a minute, so going back and forth between windows runs `t3` once. */
+export function createThreadList(
+	run: RunT3 = runT3(),
+	projects: ReadProjects = readProjects,
+	active: ReadActiveProjects = readActiveProjects,
+	now: () => number = Date.now
+): () => Promise<T3Thread[]> {
+	let last: { at: number; list: Promise<T3Thread[]> } | null = null;
+	return () => {
+		const at = now();
+		if (!last || at - last.at > 60_000) {
+			const list = recentThreads(run, projects, active, at);
+			last = { at, list };
+			list.catch(() => {
+				if (last?.list === list) last = null;
+			});
+		}
+		return last.list;
+	};
+}
 
 export function t3Tools(run: RunT3 = runT3(), projects: ReadProjects = readProjects): Tool[] {
 	async function list(): Promise<Project[]> {
