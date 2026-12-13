@@ -100,8 +100,16 @@ try {
 		turns: 0
 	};
 	fake = await startFakeDaemon(socket, { status: first });
-	await text('Nothing yet');
+	await text('Lull is listening');
 	await shot('first-run');
+	const tab = (name) => page.getByRole('button', { name, exact: true }).click();
+	await tab('Chat');
+	await text('Nothing yet today');
+	await shot('first-run-chat');
+	await tab('History');
+	await text('Nothing yet');
+	await shot('first-run-history');
+	await tab('Home');
 
 	// A few days in. A new connection loads the history.
 	await fake.close();
@@ -191,6 +199,9 @@ try {
 	await shot('follow-up');
 
 	// Typed at the moment a spoken request went out: the daemon refuses it.
+	await tab('Chat');
+	await page.getByLabel('Question').waitFor();
+	await shot('chat', { fullPage: true });
 	fake.failNext('say', 'busy', 'Lull is still answering. Cancel it first.');
 	await page.getByLabel('Question').fill('What is the time in Tokyo?');
 	await page.getByRole('button', { name: 'Ask', exact: true }).last().click();
@@ -223,6 +234,8 @@ try {
 	await shot('needs-attention');
 
 	fake.set({ problems: [], turn: answered });
+	await tab('History');
+	await shot('history', { fullPage: true });
 	await page.getByRole('button', { name: /book club/ }).click();
 	await text('Show less');
 	await shot('history-open', { fullPage: true });
@@ -306,6 +319,9 @@ try {
 	await text('Follows your sound settings, now Built-in Audio');
 
 	await page.getByRole('button', { name: 'Settings', pressed: true }).click();
+	// The lit gear goes back to the tab Settings was opened from.
+	await page.getByRole('heading', { name: 'History' }).waitFor();
+	await tab('Home');
 	await text('Say "Hey mister AI"');
 	await shot('listening-name');
 	fake.set({ phase: 'talking', route: null });

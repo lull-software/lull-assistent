@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { PROVIDER_NAMES } from '../../../src/core/messages.ts';
-	import Composer from './lib/Composer.svelte';
+	import Chat from './lib/Chat.svelte';
 	import History from './lib/History.svelte';
 	import Logo from './lib/Logo.svelte';
 	import Orb, { type OrbState } from './lib/Orb.svelte';
 	import Settings from './lib/Settings.svelte';
-	import { lull } from './lib/state.svelte.ts';
+	import { lull, type Tab } from './lib/state.svelte.ts';
 	import TurnView from './lib/TurnView.svelte';
 
 	const connection = $derived(lull.connection);
@@ -13,9 +13,24 @@
 	const online = $derived(connection.state === 'connected' && status !== null);
 	const provider = $derived(status ? PROVIDER_NAMES[status.provider] : 'the provider');
 	const current = $derived(status?.turn ?? null);
-	const earlier = $derived([...lull.history].reverse().filter((t) => t.id !== current?.id));
+	const newestFirst = $derived([...lull.history].reverse());
 	const busy = $derived(status?.phase === 'capturing' || status?.phase === 'thinking');
 	const question = $derived(status?.question ?? null);
+
+	const TABS: { tab: Tab; label: string }[] = [
+		{ tab: 'home', label: 'Home' },
+		{ tab: 'chat', label: 'Chat' },
+		{ tab: 'history', label: 'History' }
+	];
+	let back = $state<Tab>('home');
+
+	function toggleSettings() {
+		if (lull.view === 'settings') lull.view = back;
+		else {
+			back = lull.view;
+			lull.view = 'settings';
+		}
+	}
 
 	const orb = $derived.by((): OrbState => {
 		if (!online || !status) return 'offline';
@@ -51,11 +66,13 @@
 		if (status.muted)
 			return { title: 'Muted', sub: 'The microphone is closed. You can still type.' };
 		switch (status.phase) {
-			case 'listening':
+			case 'listening': {
+				const hour = new Date().getHours();
 				return {
-					title: 'Listening',
-					sub: `Say "Hey ${status.name || 'Lull'}" to ask something, or "I got an idea" to keep one.`
+					title: hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening',
+					sub: `Lull is listening. Say "Hey ${status.name || 'Lull'}" to ask something, or "I got an idea" to keep one.`
 				};
+			}
 			case 'capturing':
 				return {
 					title: status.route === 'idea' ? 'Taking down your idea' : 'Go on',
@@ -81,16 +98,26 @@
 	<header>
 		<div class="brand">
 			<Logo />
-			<span>Lull assistent</span>
+			<span class="wordmark">Lull assistent</span>
 		</div>
 		{#if online}
+			<nav aria-label="Pages">
+				{#each TABS as { tab, label } (tab)}
+					<button
+						class="ghost"
+						type="button"
+						aria-current={lull.view === tab ? 'page' : undefined}
+						onclick={() => (lull.view = tab)}>{label}</button
+					>
+				{/each}
+			</nav>
 			<button
 				class="ghost cog"
 				type="button"
 				title="Settings"
 				aria-label="Settings"
 				aria-pressed={lull.view === 'settings'}
-				onclick={() => (lull.view = lull.view === 'home' ? 'settings' : 'home')}
+				onclick={toggleSettings}
 			>
 				<!-- Lucide's settings icon (ISC License, Copyright (c) Lucide Icons and Contributors), as in Lull Music. -->
 				<svg
@@ -119,8 +146,14 @@
 
 	{#if online && lull.view === 'settings'}
 		<Settings />
+	{:else if online && lull.view === 'chat'}
+		<Chat />
+	{:else if online && lull.view === 'history'}
+		<main class="history">
+			<History turns={newestFirst} />
+		</main>
 	{:else}
-		<main>
+		<main class="home">
 			<div class="now">
 				<section class="state" aria-live="polite">
 					<Orb state={orb} />
@@ -176,19 +209,7 @@
 						<TurnView turn={current} />
 					</div>
 				{/if}
-
-				{#if online}
-					<Composer
-						disabled={status?.phase === 'thinking' || status?.turn?.status === 'thinking'}
-					/>
-				{/if}
 			</div>
-
-			{#if online}
-				<div class="earlier">
-					<History turns={earlier} />
-				</div>
-			{/if}
 		</main>
 	{/if}
 </div>
@@ -206,7 +227,18 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		gap: 12px;
 		min-height: 44px;
+	}
+
+	nav {
+		display: flex;
+		gap: 4px;
+	}
+
+	nav .ghost[aria-current='page'] {
+		background: var(--lull-hover);
+		color: var(--lull-silver);
 	}
 
 	.cog {
@@ -223,7 +255,7 @@
 		color: var(--lull-silver);
 	}
 
-	main {
+	.home {
 		display: grid;
 		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
 		gap: 56px;
@@ -287,8 +319,9 @@
 		font-weight: 500;
 	}
 
-	.earlier {
-		padding-top: 8px;
+	.history {
+		display: grid;
+		max-width: 720px;
 	}
 
 	.question {
@@ -326,7 +359,7 @@
 			gap: 20px;
 		}
 
-		main {
+		.home {
 			grid-template-columns: minmax(0, 1fr);
 			gap: 36px;
 		}
@@ -340,6 +373,17 @@
 
 		h1 {
 			font-size: 28px;
+		}
+	}
+
+	/* Room for the three tabs and the gear on a phone. */
+	@media (max-width: 520px) {
+		.wordmark {
+			display: none;
+		}
+
+		nav .ghost {
+			padding: 0 12px;
 		}
 	}
 </style>
