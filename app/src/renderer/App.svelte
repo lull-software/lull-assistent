@@ -149,7 +149,7 @@
 	{:else if online && lull.view === 'chat'}
 		<Chat />
 	{:else if online && lull.view === 'history'}
-		<main class="history">
+		<main>
 			<History turns={newestFirst} />
 		</main>
 	{:else}
@@ -216,7 +216,7 @@
 
 <style>
 	.app {
-		max-width: 1120px;
+		max-width: 784px;
 		margin: 0 auto;
 		padding: 18px 32px 40px;
 		display: grid;
@@ -257,9 +257,7 @@
 
 	.home {
 		display: grid;
-		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-		gap: 56px;
-		align-items: start;
+		gap: 36px;
 	}
 
 	.now {
@@ -319,11 +317,6 @@
 		font-weight: 500;
 	}
 
-	.history {
-		display: grid;
-		max-width: 720px;
-	}
-
 	.question {
 		display: grid;
 		gap: 8px;
@@ -357,11 +350,6 @@
 		.app {
 			padding: 12px 18px 32px;
 			gap: 20px;
-		}
-
-		.home {
-			grid-template-columns: minmax(0, 1fr);
-			gap: 36px;
 		}
 
 		.state {
