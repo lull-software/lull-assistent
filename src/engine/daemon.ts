@@ -18,6 +18,7 @@ import {
 	type ConfigInfo,
 	type Problem,
 	type ServerEvent,
+	type Speaker,
 	type Stats,
 	type Status
 } from '../core/protocol.ts';
@@ -39,6 +40,7 @@ import { installModel, isInstalled, modelFile, type ModelId } from './models.ts'
 import { createNotes } from './notes.ts';
 import { expandHome, paths } from './paths.ts';
 import { createProviders, ProviderError, type Provider } from './providers/index.ts';
+import { createSpeakerList } from './speakers.ts';
 import type { ProviderRun } from './providers/provider.ts';
 import {
 	MissingModelError,
@@ -80,6 +82,7 @@ export interface Daemon {
 	ask(title: string, detail: string): Promise<{ allow: boolean; reason: string }>;
 	answer(allow: boolean): Status;
 	previewVoice(): Status;
+	speakers(): Promise<Speaker[]>;
 	history(limit?: number): TurnRecord[];
 	clearHistory(): void;
 	config(): ConfigInfo;
@@ -128,14 +131,19 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	let providers = options.provider ? only(options.provider) : createProviders(config);
 	const notes = createNotes(() => expandHome(config.ideasDir));
 	const history = createHistory(paths.history, () => config.historySize);
-	const feedback = createFeedback(paths.sounds, () => config);
+	const feedback = createFeedback(
+		paths.sounds,
+		() => config,
+		() => config.speakers
+	);
+	const speakers = createSpeakerList();
 	fs.mkdirSync(paths.workspace, { recursive: true, mode: 0o700 });
 	// A file replay speaks only into a file, so a test never makes a sound.
 	const output: VoiceOutput | null = options.speakTo
 		? { kind: 'file', file: options.speakTo }
 		: options.input.kind === 'file'
 			? null
-			: { kind: 'speakers' };
+			: { kind: 'speakers', speakers: () => config.speakers };
 	const voice = output ? createVoice(() => config.speak, output) : null;
 	const canPlay = () => output?.kind === 'file' || findPlayer() !== null;
 	const canSpeak = () => !!voice && isInstalled(VOICE_MODEL) && canPlay();
@@ -755,6 +763,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			apply({ type: 'preview', text: hearsDutch(listening) ? `${en} ${nl}` : en });
 			return status();
 		},
+		speakers: () => speakers(config.speakers),
 		history: (limit) => history.list(limit),
 		clearHistory: () => history.clear(),
 		config: configInfo,

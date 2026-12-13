@@ -38,12 +38,15 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 | `ask`                      | `{"title": "...", "detail": "..."}`         | `{"allow", "reason"}` once the user answered, or after a minute          |
 | `answer`                   | `{"allow": true \| false}`                  | `Status`. Answers the question that waits                                |
 | `previewVoice`             |                                             | `Status`. Says a sample sentence in the chosen voice                     |
+| `speakers`                 |                                             | `Speaker[]`, the output devices. Fails without PipeWire                  |
 
 Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `failed`.
 
 `ask` is for Lull's own MCP server: Claude Code calls it before a tool that is not allowed outright. It is refused at once when no request is running or another question waits. A question also ends with no when the request is cancelled or ends.
 
 Lull starts reading an answer aloud while it still streams in, and the phase is `talking` from then on. `cancel` then stops the voice and the answer still arrives. A second `cancel` stops the request.
+
+A `Speaker` is `{"name", "description", "default", "connected"}`. `name` is what `speakers` in the config holds, `default` marks the system's default output now, and a picked device that is not there, such as a speaker that is switched off, comes with `"connected": false`. The list is sorted by `description`.
 
 `configure` merges objects key by key and replaces anything else, so `{"patch": {"timing": {"followUpMs": 0}}}` changes one setting. A patch that would not parse is refused and nothing is written.
 

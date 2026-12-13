@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import sherpa, { type OfflineTts } from 'sherpa-onnx-node';
 import { VOICE_MODEL, VOICES, type Config } from '../core/config.ts';
@@ -6,11 +6,14 @@ import { languageOf, sentences, speakable, type Lang } from '../core/spoken.ts';
 import { concat, encodeWav } from './audio.ts';
 import { isInstalled, modelFile } from './models.ts';
 import { onPath } from './proc.ts';
+import { playOn } from './speakers.ts';
 
 // Each sentence is made while the one before it plays, so the first words come within a second
 // however long the answer is. An answer that is still streaming in is said as its sentences come.
 
-export type VoiceOutput = { kind: 'speakers' } | { kind: 'file'; file: string };
+/** `speakers` gives the output devices picked in the config, read before each talk. */
+export type VoiceOutput =
+	{ kind: 'speakers'; speakers: () => string[] } | { kind: 'file'; file: string };
 
 /** Supertonic's flow steps per sentence: 5 reads as clearly as its default 8 at 60% of the time. */
 export const STEPS = 5;
@@ -80,9 +83,12 @@ function queue() {
 	};
 }
 
-export function findPlayer(): ((rate: number) => [string, string[]]) | null {
+/** A player command for one output device, or for the default output when it is null. */
+export type Player = (rate: number, speaker: string | null) => [string, string[]];
+
+export function findPlayer(): Player | null {
 	if (onPath('pw-play')) {
-		return (rate) => [
+		return (rate, speaker) => [
 			'pw-play',
 			[
 				'--raw',
@@ -94,14 +100,22 @@ export function findPlayer(): ((rate: number) => [string, string[]]) | null {
 				'f32',
 				'-P',
 				'{ "application.name": "Lull assistent", "node.description": "Lull assistent" }',
+				...(speaker ? ['--target', speaker] : []),
 				'-'
 			]
 		];
 	}
 	if (onPath('paplay')) {
-		return (rate) => [
+		return (rate, speaker) => [
 			'paplay',
-			['--raw', `--rate=${rate}`, '--channels=1', '--format=float32le', '--client-name=Lull']
+			[
+				'--raw',
+				`--rate=${rate}`,
+				'--channels=1',
+				'--format=float32le',
+				'--client-name=Lull',
+				...(speaker ? [`--device=${speaker}`] : [])
+			]
 		];
 	}
 	if (onPath('aplay')) {
@@ -177,17 +191,20 @@ export function createVoice(
 		const sid = VOICES.indexOf(voice);
 		const rate = engine.sampleRate;
 		const pause = new Float32Array(Math.round(PAUSE_S * rate));
-		let player: ReturnType<typeof spawn> | null = null;
-		let exited: Promise<void> = Promise.resolve();
-		// Seconds of sound written to the player, and when it began to play them.
+		// PipeWire answers while the first sentence is made, so asking it adds no wait.
+		const where = output.kind === 'speakers' ? playOn(output.speakers()) : null;
+		let players: ChildProcess[] = [];
+		let exited: Promise<unknown> = Promise.resolve();
+		// Seconds of sound written to the players, and when they began to play them.
 		let queued = 0;
 		let since = 0;
 		const play = (samples: Float32Array) => {
 			if (!queued) since = performance.now();
 			queued += samples.length / rate;
-			player!.stdin!.write(Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength));
+			const bytes = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength);
+			for (const p of players) p.stdin!.write(bytes);
 		};
-		const stop = () => player?.kill('SIGTERM');
+		const stop = () => players.forEach((p) => p.kill('SIGTERM'));
 		signal.addEventListener('abort', stop);
 		try {
 			let first = true;
@@ -197,7 +214,7 @@ export function createVoice(
 				if (next === undefined) {
 					// The player's stream must not run dry while the next sentence is made, so it gets silence.
 					const ahead = queued - (performance.now() - since) / 1000;
-					if (player && ahead < AHEAD_S) play(new Float32Array(Math.round(AHEAD_S * rate)));
+					if (players.length && ahead < AHEAD_S) play(new Float32Array(Math.round(AHEAD_S * rate)));
 					await script.wait(50, signal);
 					continue;
 				}
@@ -217,18 +234,27 @@ export function createVoice(
 						written.push(...parts);
 						continue;
 					}
-					if (!player) {
-						const command = findPlayer()?.(rate);
+					if (!players.length) {
+						const command = findPlayer();
 						if (!command) throw new Error('No audio player found: install pipewire (pw-play).');
-						player = spawn(command[0], command[1], { stdio: ['pipe', 'ignore', 'ignore'] });
-						const child = player;
-						exited = new Promise((resolve, reject) => {
-							child.on('error', reject);
-							child.on('close', () => resolve());
+						const speakers = await where!;
+						if (signal.aborted) return;
+						players = speakers.map((speaker) => {
+							const [cmd, args] = command(rate, speaker);
+							return spawn(cmd, args, { stdio: ['pipe', 'ignore', 'ignore'] });
 						});
+						exited = Promise.all(
+							players.map(
+								(child) =>
+									new Promise<void>((resolve, reject) => {
+										child.on('error', reject);
+										child.on('close', () => resolve());
+										child.stdin!.on('error', () => {});
+									})
+							)
+						);
 						// A stop returns before awaiting it, and an unhandled rejection ends the daemon.
 						exited.catch(() => {});
-						child.stdin!.on('error', () => {});
 					}
 					for (const p of parts) play(p);
 				}
@@ -238,7 +264,7 @@ export function createVoice(
 				fs.writeFileSync(output.file, encodeWav(concat(written), rate));
 				return;
 			}
-			player?.stdin!.end();
+			for (const p of players) p.stdin!.end();
 			await exited;
 		} finally {
 			signal.removeEventListener('abort', stop);

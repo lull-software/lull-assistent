@@ -125,6 +125,24 @@ describe('config', () => {
 		}
 	});
 
+	it('takes the names of output devices, each once', () => {
+		const usb = 'alsa_output.usb-Generic_USB_Audio-00.analog-stereo';
+		const speaker = 'bluez_output.00_00_00_00_00_00.1';
+		expect(parseConfig({ speakers: [usb, speaker, usb] })).toMatchObject({
+			config: { speakers: [usb, speaker] },
+			problems: []
+		});
+		for (const speakers of [[''], [usb, 3]]) {
+			const { config, problems } = parseConfig({ speakers });
+			expect(problems).toEqual(['speakers: every entry must be the name of an output device']);
+			expect(config.speakers).toEqual([]);
+		}
+		const file = path.join(dir, 'config.json');
+		writeConfig({ speakers: [usb, speaker] }, file);
+		writeConfig({ speakers: [speaker] }, file);
+		expect(readConfig(file).config.speakers).toEqual([speaker]);
+	});
+
 	it('uses the defaults and reports what it does not understand', () => {
 		expect(parseConfig({})).toEqual({ config: DEFAULT_CONFIG, problems: [] });
 		const { config, problems } = parseConfig({ provider: 'gemini', sounds: 'yes', colour: 'red' });

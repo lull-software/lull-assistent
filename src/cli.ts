@@ -416,7 +416,7 @@ async function doctorCommand() {
 			);
 	}
 	if (config.speak.enabled) {
-		const player = findPlayer()?.(44_100)[0];
+		const player = findPlayer()?.(44_100, null)[0];
 		if (player) ok(`Answers are read aloud (${player})`);
 		else fix('No audio player found, so answers are not read aloud. Install pipewire (pw-play).');
 	}
