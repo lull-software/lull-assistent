@@ -314,7 +314,7 @@ try {
 	await systemDefault.check();
 	await text('Follows your sound settings, now Built-in Audio');
 
-	await page.getByRole('button', { name: 'Done' }).click();
+	await page.getByRole('button', { name: 'Settings', pressed: true }).click();
 	await text('Say "Hey mister AI"');
 	await shot('listening-name');
 	fake.set({ phase: 'talking', route: null });

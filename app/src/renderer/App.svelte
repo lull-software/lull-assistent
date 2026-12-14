@@ -85,11 +85,30 @@
 		</div>
 		{#if online}
 			<button
-				class="ghost"
+				class="ghost cog"
 				type="button"
+				title="Settings"
+				aria-label="Settings"
+				aria-pressed={lull.view === 'settings'}
 				onclick={() => (lull.view = lull.view === 'home' ? 'settings' : 'home')}
 			>
-				{lull.view === 'home' ? 'Settings' : 'Done'}
+				<!-- Lucide's settings icon (ISC License, Copyright (c) Lucide Icons and Contributors), as in Lull Music. -->
+				<svg
+					width="18"
+					height="18"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path
+						d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
+					/>
+					<circle cx="12" cy="12" r="3" />
+				</svg>
 			</button>
 		{/if}
 	</header>
@@ -188,6 +207,13 @@
 		align-items: center;
 		justify-content: space-between;
 		min-height: 44px;
+	}
+
+	.cog {
+		display: grid;
+		place-items: center;
+		width: 40px;
+		padding: 0;
 	}
 
 	.brand {
