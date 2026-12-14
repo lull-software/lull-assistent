@@ -6,7 +6,8 @@ import type { Connection, LullApi } from '../../api.ts';
 
 const api = (window as unknown as { lull: LullApi }).lull;
 
-export type View = 'home' | 'settings';
+export type Tab = 'home' | 'chat' | 'history';
+export type View = Tab | 'settings';
 
 const reason = (e: unknown) =>
 	(e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');

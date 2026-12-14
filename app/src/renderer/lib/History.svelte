@@ -9,7 +9,7 @@
 </script>
 
 <section aria-labelledby="earlier">
-	<h2 id="earlier">Earlier</h2>
+	<h2 id="earlier">History</h2>
 	{#if turns.length === 0}
 		<div class="empty">
 			<p>Nothing yet.</p>

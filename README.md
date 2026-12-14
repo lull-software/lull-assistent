@@ -170,9 +170,9 @@ The daemon is the only part that listens. Clients talk to it over a Unix socket,
 
 ## The app
 
-![The app while Lull listens: the last idea, a box to type in, and earlier requests](docs/app-listening.png)
+![The app's Home tab while Lull listens: a greeting and the last idea](docs/app-listening.png)
 
-The app shows what Lull is doing, the last answer and what you asked before. You can type a question or an idea, mute the microphone and change the settings. It is a client like the others, so closing it never stops Lull. When Lull is not running, the app offers to start it.
+The app has three tabs. Home shows what Lull is doing and the last answer, with a button to mute the microphone. Chat holds today's questions and answers above a box to type a question or an idea in. History holds everything you asked before, and the gear opens the settings. It is a client like the others, so closing it never stops Lull. When Lull is not running, the app offers to start it.
 
 ```sh
 cd app
