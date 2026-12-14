@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
+import { connect } from '../client.ts';
 import { clip } from '../core/messages.ts';
 import type { T3Thread } from '../core/protocol.ts';
+import { threadState, waitsForYou } from '../core/threads.ts';
 import { LULL_SERVER } from '../core/tools.ts';
 import type { Tool } from './mcp.ts';
 import { obj, str } from './providers/provider.ts';
@@ -181,7 +183,21 @@ export function createThreadList(
 	};
 }
 
-export function t3Tools(run: RunT3 = runT3(), projects: ReadProjects = readProjects): Tool[] {
+/** The daemon's `threads`, so a question shares the list that Home keeps. */
+export async function daemonThreads(): Promise<T3Thread[]> {
+	const client = await connect();
+	try {
+		return await client.call('threads');
+	} finally {
+		client.close();
+	}
+}
+
+export function t3Tools(
+	run: RunT3 = runT3(),
+	projects: ReadProjects = readProjects,
+	recent: () => Promise<T3Thread[]> = daemonThreads
+): Tool[] {
 	async function list(): Promise<Project[]> {
 		try {
 			return await projects();
@@ -207,6 +223,29 @@ export function t3Tools(run: RunT3 = runT3(), projects: ReadProjects = readProje
 			async call() {
 				const all = await list();
 				return [`${all.length} projects:`, ...all.map((p) => `${p.title}: ${p.folder}`)].join('\n');
+			}
+		},
+		{
+			name: 't3_recent',
+			description:
+				"Lists the user's T3 Code threads of the last week in every project: first those that " +
+				'wait for the user, then the rest, newest first. Title, project, state, updated, id.',
+			inputSchema: { type: 'object', properties: {} },
+			annotations: readOnly,
+			async call() {
+				const all = await recent();
+				const line = (t: T3Thread) =>
+					[t.title, t.project, threadState(t), new Date(t.updatedAt).toISOString(), t.id].join(
+						' | '
+					);
+				const waiting = all.filter(waitsForYou);
+				const rest = all.filter((t) => !waitsForYou(t));
+				return [
+					`${waiting.length} wait for the user:`,
+					...waiting.slice(0, 20).map(line),
+					`${rest.length} more changed this week:`,
+					...rest.slice(0, 10).map(line)
+				].join('\n');
 			}
 		},
 		{
