@@ -132,11 +132,6 @@
 	const picked = $derived(config?.speakers ?? []);
 	const systemDefault = $derived(lull.speakers?.find((s) => s.default) ?? null);
 
-	async function pickSpeakers(speakers: string[]) {
-		await lull.configure({ speakers });
-		if (config?.speak.enabled && voiceReady) void lull.previewVoice();
-	}
-
 	const followUp = $derived((config?.timing.followUpMs ?? 0) > 0);
 	const keepHistory = $derived((config?.historySize ?? 0) > 0);
 </script>
@@ -319,7 +314,7 @@
 					checked={!picked.length}
 					onchange={(e) => {
 						e.currentTarget.checked = true;
-						if (picked.length) void pickSpeakers([]);
+						if (picked.length) void lull.configure({ speakers: [] });
 					}}
 				/>
 				<span>
@@ -335,11 +330,11 @@
 						type="checkbox"
 						checked={picked.includes(output.name)}
 						onchange={(e) =>
-							pickSpeakers(
-								e.currentTarget.checked
+							lull.configure({
+								speakers: e.currentTarget.checked
 									? [...picked, output.name]
 									: picked.filter((name) => name !== output.name)
-							)}
+							})}
 					/>
 					<span class="device">
 						{output.description}
@@ -358,6 +353,15 @@
 					Lull talks and chimes on every device you pick, all at once. When none of them is
 					connected, it uses the system default.
 				</p>
+			{/if}
+			{#if config.speak.enabled && voiceReady}
+				<div>
+					{#if status?.phase === 'talking'}
+						<button class="voice" type="button" onclick={lull.cancel}>Stop</button>
+					{:else}
+						<button class="voice" type="button" onclick={lull.previewVoice}>Test the voice</button>
+					{/if}
+				</div>
 			{/if}
 		</section>
 
