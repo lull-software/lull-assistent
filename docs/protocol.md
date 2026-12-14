@@ -39,6 +39,7 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 | `answer`                   | `{"allow": true \| false}`                  | `Status`. Answers the question that waits                                |
 | `previewVoice`             |                                             | `Status`. Says a sample sentence in the chosen voice                     |
 | `speakers`                 |                                             | `Speaker[]`, the output devices. Fails without PipeWire                  |
+| `threads`                  |                                             | `T3Thread[]`, the T3 Code threads of the last week. Needs `tools.t3`     |
 
 Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `failed`.
 
@@ -47,6 +48,8 @@ Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_lon
 Lull starts reading an answer aloud while it still streams in, and the phase is `talking` from then on. `cancel` then stops the voice and the answer still arrives. A second `cancel` stops the request.
 
 A `Speaker` is `{"name", "description", "default", "connected"}`. `name` is what `speakers` in the config holds, `default` marks the system's default output now, and a picked device that is not there, such as a speaker that is switched off, comes with `"connected": false`. The list is sorted by `description`.
+
+A `T3Thread` is `{"id", "title", "project", "status", "waitingForInput", "settled", "snoozed", "updatedAt", "link"}`, newest first. `status` is T3 Code's own word, such as `running`, `completed` or `failed`. `settled` means the user marked it done, `updatedAt` is in ms and `link` opens the thread in T3 Code. The daemon asks `t3` for the threads of each project that changed in the last week, 8 projects at a time, and keeps the answer for a minute.
 
 `configure` merges objects key by key and replaces anything else, so `{"patch": {"timing": {"followUpMs": 0}}}` changes one setting. A patch that would not parse is refused and nothing is written.
 

@@ -142,6 +142,8 @@ With `"tools": { "t3": true }`, or the T3 Code switch in the app's settings, Cla
 
 Say "Hey Lull, have an agent in my app project add a dark mode" and Lull asks "Start a T3 Code thread in app" before anything starts. T3 Code has to be installed and running. Lull reads the project list from T3 Code's database, read-only, because `t3` has no command for it. `lull-assistent doctor` checks both.
 
+The app's Home lists the threads that changed in the last week. A thread waits for you when its agent asked something, or when it stopped and you have not marked it done in T3 Code. A click opens it in T3 Code. `t3` lists one project at a time, so Lull reads T3 Code's thread table, read-only as well, to ask only the projects that changed.
+
 ## Privacy
 
 - Audio never touches the disk. It stays in memory until the gate has decided, and is dropped right after.
@@ -170,9 +172,9 @@ The daemon is the only part that listens. Clients talk to it over a Unix socket,
 
 ## The app
 
-![The app's Home tab while Lull listens: a greeting and the last idea](docs/app-listening.png)
+![The app's Home tab while Lull listens: a greeting, the last idea and the T3 Code threads](docs/app-listening.png)
 
-The app has three tabs. Home shows what Lull is doing and the last answer, with a button to mute the microphone. Chat holds today's questions and answers above a box to type a question or an idea in. History holds everything you asked before, and the gear opens the settings. It is a client like the others, so closing it never stops Lull. When Lull is not running, the app offers to start it.
+The app has three tabs. Home shows what Lull is doing and the last answer, with a button to mute the microphone, and with T3 Code on, the threads that wait for you and the ones you worked on lately. Chat holds today's questions and answers above a box to type a question or an idea in. History holds everything you asked before, and the gear opens the settings. It is a client like the others, so closing it never stops Lull. When Lull is not running, the app offers to start it.
 
 ```sh
 cd app

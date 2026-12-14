@@ -3,12 +3,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/core/config.ts';
+import type { T3Thread } from '../src/core/protocol.ts';
+import { threadState, waitsForYou } from '../src/core/threads.ts';
 import { T3_READ_TOOLS, allowedTools, hasTools } from '../src/core/tools.ts';
 import { approveTool } from '../src/engine/mcp.ts';
 import { claudeArgs, mcpConfig } from '../src/engine/providers/claude.ts';
 import {
+	createThreadList,
 	describeT3,
 	findProject,
+	recentThreads,
 	runT3,
 	t3Tools,
 	type Project,
@@ -191,6 +195,178 @@ describe('T3 Code tools', () => {
 		const args = claudeArgs(options, request, { file: 'f', allowed: allowedTools(on), t3: true });
 		expect(args[args.indexOf('--append-system-prompt') + 1]).toMatch(/T3 Code .*t3_start_thread/);
 		expect(args[args.indexOf('--allowedTools') + 1]).toBe(allowedTools(on).join(','));
+	});
+});
+
+describe('recent T3 Code threads', () => {
+	const NOW = Date.parse('2026-12-13T12:00:00Z');
+	const ago = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString();
+	const [APP, SITE] = PROJECTS.map((p) => p.id) as [string, string];
+	const projects = async () => PROJECTS;
+
+	/** `t3 thread list` that answers each project with its own list, or fails for an Error. */
+	function lists(byProject: Record<string, unknown>) {
+		const asked: string[] = [];
+		const run: RunT3 = async (args) => {
+			const id = args[args.indexOf('--project') + 1]!;
+			asked.push(id);
+			const out = byProject[id] ?? [];
+			if (out instanceof Error) throw out;
+			return JSON.stringify(out);
+		};
+		return { run, asked };
+	}
+
+	it('lists the last week of threads of the projects that changed, newest first', async () => {
+		const { run, asked } = lists({
+			[APP]: [
+				{
+					threadId: 'a1',
+					title: 'Fix login',
+					status: 'running',
+					settled: false,
+					waitingForInput: false,
+					snoozed: false,
+					updatedAt: ago(1),
+					link: 'https://app.t3.codes/threads/e/a1'
+				},
+				{ threadId: 'a2', title: 'Old', status: 'completed', updatedAt: ago(24 * 8) }
+			],
+			[SITE]: [
+				{
+					threadId: 's1',
+					title: '',
+					status: 'completed',
+					settled: true,
+					updatedAt: ago(3),
+					link: 'javascript:alert(1)'
+				},
+				{ threadId: 's2', title: 'Ask', waitingForInput: true, updatedAt: ago(2) },
+				{ threadId: 's3', title: 'No time' },
+				{ title: 'No id', updatedAt: ago(1) }
+			]
+		});
+		const active = async (since: string) => {
+			expect(since).toBe(ago(24 * 7));
+			return [SITE, 'gone', APP];
+		};
+		const threads = await recentThreads(run, projects, active, NOW);
+		expect(asked).toEqual([SITE, APP]);
+		expect(threads.map((t) => t.id)).toEqual(['a1', 's2', 's1']);
+		expect(threads[0]).toEqual({
+			id: 'a1',
+			title: 'Fix login',
+			project: 'App',
+			status: 'running',
+			waitingForInput: false,
+			settled: false,
+			snoozed: false,
+			updatedAt: NOW - 3_600_000,
+			link: 'https://app.t3.codes/threads/e/a1'
+		});
+		expect(threads[1]).toMatchObject({ project: 'Site', status: 'unknown', waitingForInput: true });
+		expect(threads[2]).toMatchObject({ title: 'Untitled', settled: true, link: null });
+	});
+
+	it('asks 8 projects at a time, and every project when the database cannot say', async () => {
+		const many = Array.from({ length: 11 }, (_, n) => ({
+			id: `p${n}`,
+			title: `P${n}`,
+			folder: `/p${n}`
+		}));
+		let running = 0;
+		let most = 0;
+		const asked: string[] = [];
+		const run: RunT3 = async (args) => {
+			asked.push(args.at(-1)!);
+			most = Math.max(most, ++running);
+			await new Promise((r) => setTimeout(r, 1));
+			running--;
+			return '[]';
+		};
+		await recentThreads(
+			run,
+			async () => many,
+			async () => ['p3', 'p9'],
+			NOW
+		);
+		expect(asked).toEqual(['p3', 'p9']);
+		asked.length = 0;
+		const broken = async () => Promise.reject(new Error('no such table'));
+		await recentThreads(run, async () => many, broken, NOW);
+		expect(asked.sort()).toEqual(many.map((p) => p.id).sort());
+		expect(most).toBe(8);
+	});
+
+	it('fails only when no project could be listed', async () => {
+		const active = async () => [APP, SITE];
+		const down = new Error('T3 Code is not running.');
+		const some = lists({ [APP]: down, [SITE]: [{ threadId: 's1', updatedAt: ago(1) }] });
+		expect((await recentThreads(some.run, projects, active, NOW)).map((t) => t.id)).toEqual(['s1']);
+		const none = lists({ [APP]: down, [SITE]: down });
+		await expect(recentThreads(none.run, projects, active, NOW)).rejects.toThrow(
+			'T3 Code is not running.'
+		);
+		const missing = async () => Promise.reject(new Error('unable to open database file'));
+		await expect(recentThreads(none.run, missing, active, NOW)).rejects.toThrow(
+			'Could not read the T3 Code projects: unable to open database file'
+		);
+	});
+
+	it('keeps the list for a minute, and never keeps a failure', async () => {
+		let now = NOW;
+		let fail = false;
+		let calls = 0;
+		const run: RunT3 = async () => {
+			calls++;
+			if (fail) throw new Error('down');
+			return JSON.stringify([{ threadId: 'a1', updatedAt: ago(1) }]);
+		};
+		const list = createThreadList(
+			run,
+			projects,
+			async () => [APP],
+			() => now
+		);
+		await Promise.all([list(), list()]);
+		now += 60_000;
+		await list();
+		expect(calls).toBe(1);
+		now += 1;
+		fail = true;
+		await expect(list()).rejects.toThrow('down');
+		fail = false;
+		expect(await list()).toHaveLength(1);
+		expect(calls).toBe(3);
+	});
+});
+
+describe('where a T3 Code thread stands', () => {
+	const thread = (fields: Partial<T3Thread>): T3Thread => ({
+		id: 't',
+		title: 'T',
+		project: 'App',
+		status: 'completed',
+		waitingForInput: false,
+		settled: false,
+		snoozed: false,
+		updatedAt: 0,
+		link: null,
+		...fields
+	});
+	const cases: [Partial<T3Thread>, boolean, string][] = [
+		[{ status: 'running', waitingForInput: true }, true, 'Has a question'],
+		[{ status: 'running' }, false, 'Working'],
+		[{ status: 'completed' }, true, 'Your turn'],
+		[{ status: 'idle' }, true, 'Your turn'],
+		[{ status: 'failed' }, true, 'Failed'],
+		[{ status: 'interrupted' }, true, 'Stopped'],
+		[{ status: 'completed', settled: true }, false, 'Done'],
+		[{ status: 'completed', snoozed: true }, false, 'Snoozed']
+	];
+	it.each(cases)('%o waits for you: %s, reads %s', (fields, waits, words) => {
+		expect(waitsForYou(thread(fields))).toBe(waits);
+		expect(threadState(thread(fields))).toBe(words);
 	});
 });
 

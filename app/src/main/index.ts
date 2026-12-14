@@ -190,6 +190,10 @@ ipcMain.handle('lull:open', async (_event, target: string) => {
 	if (!isNote && !fs.statSync(target).isDirectory()) return;
 	await shell.openPath(target);
 });
+ipcMain.handle('lull:open-link', async (_event, url: string) => {
+	if (typeof url === 'string' && URL.parse(url)?.protocol === 'https:')
+		await shell.openExternal(url);
+});
 
 if (!app.requestSingleInstanceLock()) {
 	app.quit();

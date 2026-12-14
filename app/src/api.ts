@@ -23,7 +23,8 @@ export const WINDOW_METHODS = [
 	'configure',
 	'answer',
 	'previewVoice',
-	'speakers'
+	'speakers',
+	'threads'
 ] as const satisfies readonly Method[];
 
 export type WindowMethod = (typeof WINDOW_METHODS)[number];
@@ -39,4 +40,6 @@ export interface LullApi {
 	startDaemon(): Promise<void>;
 	/** Opens an idea note or the ideas folder in the default app. */
 	openPath(path: string): Promise<void>;
+	/** Opens a T3 Code thread's link in the browser. */
+	openLink(url: string): Promise<void>;
 }
