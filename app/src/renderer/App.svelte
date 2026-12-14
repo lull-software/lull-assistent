@@ -5,7 +5,7 @@
 	import Logo from './lib/Logo.svelte';
 	import Orb, { type OrbState } from './lib/Orb.svelte';
 	import Settings from './lib/Settings.svelte';
-	import { lull, type Tab } from './lib/state.svelte.ts';
+	import { lull, type Tab, type View } from './lib/state.svelte.ts';
 	import TurnView from './lib/TurnView.svelte';
 
 	const connection = $derived(lull.connection);
@@ -24,11 +24,16 @@
 	];
 	let back = $state<Tab>('home');
 
+	function show(view: View) {
+		lull.view = view;
+		window.scrollTo(0, 0);
+	}
+
 	function toggleSettings() {
-		if (lull.view === 'settings') lull.view = back;
+		if (lull.view === 'settings') show(back);
 		else {
 			back = lull.view;
-			lull.view = 'settings';
+			show('settings');
 		}
 	}
 
@@ -107,7 +112,7 @@
 						class="ghost"
 						type="button"
 						aria-current={lull.view === tab ? 'page' : undefined}
-						onclick={() => (lull.view = tab)}>{label}</button
+						onclick={() => show(tab)}>{label}</button
 					>
 				{/each}
 			</nav>
@@ -218,17 +223,23 @@
 	.app {
 		max-width: 784px;
 		margin: 0 auto;
-		padding: 18px 32px 40px;
+		padding: 0 32px 40px;
 		display: grid;
-		gap: 28px;
+		gap: 16px;
 	}
 
 	header {
+		position: sticky;
+		top: 0;
+		z-index: 1;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
+		box-sizing: content-box;
 		min-height: 44px;
+		padding: 18px 0 12px;
+		background: var(--lull-bg);
 	}
 
 	nav {
@@ -348,8 +359,12 @@
 
 	@media (max-width: 820px) {
 		.app {
-			padding: 12px 18px 32px;
-			gap: 20px;
+			padding: 0 18px 32px;
+			gap: 12px;
+		}
+
+		header {
+			padding: 12px 0 8px;
 		}
 
 		.state {

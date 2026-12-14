@@ -46,16 +46,20 @@ async function resize([width, height]) {
 }
 
 /** Both widths of the current state. fullPage also catches what is below the fold. */
-async function shot(name, { fullPage = false } = {}) {
+async function shot(name, { fullPage = false, scrollY } = {}) {
 	// A full page has nothing to scroll, and the scrollbar would leave a strip of the width out.
 	const noScrollbar = fullPage
 		? await page.addStyleTag({ content: 'html { scrollbar-width: none !important; }' })
 		: null;
 	for (const [kind, size] of Object.entries(SIZES)) {
 		await resize(size);
+		// The top bar stays in the window, so a full page is taken from the top.
+		if (fullPage || scrollY !== undefined)
+			await page.evaluate((y) => window.scrollTo(0, y), scrollY ?? 0);
 		await page.waitForTimeout(450);
 		await page.screenshot({ path: path.join(outDir, `${name}-${kind}.png`), fullPage });
 	}
+	if (scrollY !== undefined) await page.evaluate(() => window.scrollTo(0, 0));
 	await noScrollbar?.evaluate((el) => el.remove());
 	await resize(SIZES.desktop);
 	console.log(name);
@@ -236,6 +240,7 @@ try {
 	fake.set({ problems: [], turn: answered });
 	await tab('History');
 	await shot('history', { fullPage: true });
+	await shot('history-scrolled', { scrollY: 400 });
 	await page.getByRole('button', { name: /book club/ }).click();
 	await text('Show less');
 	await shot('history-open', { fullPage: true });
