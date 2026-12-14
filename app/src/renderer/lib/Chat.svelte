@@ -12,9 +12,8 @@
 			.sort((a, b) => a.startedAt - b.startedAt)
 	);
 
-	let end = $state<HTMLElement>();
 	$effect(() => {
-		if (today.length) end?.scrollIntoView({ block: 'end' });
+		if (today.length) window.scrollTo(0, document.documentElement.scrollHeight);
 	});
 </script>
 
@@ -34,9 +33,7 @@
 			</p>
 		</div>
 	{/if}
-	<div bind:this={end}>
-		<Composer disabled={status?.phase === 'thinking' || status?.turn?.status === 'thinking'} />
-	</div>
+	<Composer disabled={status?.phase === 'thinking' || status?.turn?.status === 'thinking'} />
 </main>
 
 <style>
