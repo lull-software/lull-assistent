@@ -24,7 +24,7 @@ export const STEPS = 5;
 export const PAUSE_S = 0.6;
 /** Supertonic pads each sentence with half a second of silence on both ends. */
 const QUIET = 0.005;
-/** How long the room may echo the last word before Lull listens for a follow-up. */
+/** How long the room may echo the last word before Sail listens for a follow-up. */
 export const TAIL_MS = 300;
 
 /** The text of one talk, handed over as it comes in. */
@@ -46,7 +46,7 @@ export interface Voice {
 	close(): void;
 }
 
-/** How far ahead of the player Lull keeps silence while it waits for the next sentence. */
+/** How far ahead of the player Sail keeps silence while it waits for the next sentence. */
 const AHEAD_S = 0.15;
 
 function queue() {
@@ -113,7 +113,7 @@ export function findPlayer(): Player | null {
 				`--rate=${rate}`,
 				'--channels=1',
 				'--format=float32le',
-				'--client-name=Lull',
+				'--client-name=Lull Sail',
 				...(speaker ? [`--device=${speaker}`] : [])
 			]
 		];

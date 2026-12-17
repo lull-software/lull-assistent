@@ -7,9 +7,11 @@ import {
 	type MachineSettings,
 	type State
 } from '../src/core/machine.ts';
+import { wakeWords } from '../src/core/phrases.ts';
 import type { GateVerdict } from '../src/core/types.ts';
 
 const settings: MachineSettings = {
+	wake: wakeWords(['sail', 'mister AI']),
 	provider: 'claude',
 	speak: false,
 	endSilenceMs: 1200,
@@ -59,12 +61,12 @@ describe('the assistant state machine', () => {
 
 	it('sends a complete request after the end silence', () => {
 		const { state, effects } = run([
-			[0, heard('hey lull what is the capital of australia', ask)],
+			[0, heard('hey sail what is the capital of australia', ask)],
 			[1200, { type: 'timeout', timer: 'capture' }]
 		]);
 		expect(state.phase.kind).toBe('thinking');
 		const r = runEffect(effects);
-		expect(r?.turn.heard).toBe('hey lull what is the capital of australia');
+		expect(r?.turn.heard).toBe('hey sail what is the capital of australia');
 		expect(r?.resume).toBeNull();
 		expect(effects).toContainEqual({ type: 'sound', sound: 'wake' });
 	});
@@ -84,7 +86,7 @@ describe('the assistant state machine', () => {
 
 	it('gives up quietly when nothing follows an opener', () => {
 		const { state, effects } = run([
-			[0, heard('hey lull', { route: 'ask', complete: false, by: 'wake' })],
+			[0, heard('hey sail', { route: 'ask', complete: false, by: 'wake' })],
 			[6000, { type: 'timeout', timer: 'capture' }]
 		]);
 		expect(state.phase.kind).toBe('listening');
@@ -94,7 +96,7 @@ describe('the assistant state machine', () => {
 
 	it('does not send while the user is still talking', () => {
 		const { effects } = run([
-			[0, heard('hey lull what is the weather', ask)],
+			[0, heard('hey sail what is the weather', ask)],
 			[800, { type: 'speechStart' }]
 		]);
 		const timers = effects.filter((e) => e.type === 'timer');
@@ -111,7 +113,7 @@ describe('the assistant state machine', () => {
 
 	it('cancels a capture on "never mind" without calling the provider', () => {
 		const { state, effects } = run([
-			[0, heard('hey lull', { route: 'ask', complete: false, by: 'wake' })],
+			[0, heard('hey sail', { route: 'ask', complete: false, by: 'wake' })],
 			[2000, heard('never mind')]
 		]);
 		expect(state.phase.kind).toBe('listening');
@@ -120,7 +122,7 @@ describe('the assistant state machine', () => {
 
 	it('resumes the provider session for a follow-up and stops on thanks', () => {
 		const first = run([
-			[0, heard('hey lull what is the capital of australia', ask)],
+			[0, heard('hey sail what is the capital of australia', ask)],
 			[1200, { type: 'timeout', timer: 'capture' }],
 			[3000, { type: 'replyDone', turnId: 'id1', text: 'Canberra.', sessionId: 'sess-1' }]
 		]);
@@ -142,14 +144,14 @@ describe('the assistant state machine', () => {
 
 	it('starts a new conversation once the old one went stale', () => {
 		const first = run([
-			[0, heard('hey lull what is the capital of australia', ask)],
+			[0, heard('hey sail what is the capital of australia', ask)],
 			[1200, { type: 'timeout', timer: 'capture' }],
 			[3000, { type: 'replyDone', turnId: 'id1', text: 'Canberra.', sessionId: 'sess-1' }],
 			[11_000, { type: 'timeout', timer: 'followup' }]
 		]);
 		const later = run(
 			[
-				[400_000, heard('hey lull how long should i boil an egg', ask)],
+				[400_000, heard('hey sail how long should i boil an egg', ask)],
 				[401_200, { type: 'timeout', timer: 'capture' }]
 			],
 			first.state,
@@ -160,14 +162,14 @@ describe('the assistant state machine', () => {
 
 	it('continues a recent question, so "how many people live there" works', () => {
 		const first = run([
-			[0, heard('hey lull what is the capital of australia', ask)],
+			[0, heard('hey sail what is the capital of australia', ask)],
 			[1200, { type: 'timeout', timer: 'capture' }],
 			[3000, { type: 'replyDone', turnId: 'id1', text: 'Canberra.', sessionId: 'sess-1' }],
 			[11_000, { type: 'timeout', timer: 'followup' }]
 		]);
 		const later = run(
 			[
-				[60_000, heard('hey lull how many people live there', ask)],
+				[60_000, heard('hey sail how many people live there', ask)],
 				[61_200, { type: 'timeout', timer: 'capture' }]
 			],
 			first.state,
@@ -209,7 +211,7 @@ describe('the assistant state machine', () => {
 
 	it('never resumes a session of another provider', () => {
 		const first = run([
-			[0, heard('hey lull what is the capital of australia', ask)],
+			[0, heard('hey sail what is the capital of australia', ask)],
 			[1200, { type: 'timeout', timer: 'capture' }],
 			[3000, { type: 'replyDone', turnId: 'id1', text: 'Canberra.', sessionId: 'claude-1' }],
 			[3100, { type: 'settings', settings: { ...settings, provider: 'codex' } }]
@@ -228,7 +230,7 @@ describe('the assistant state machine', () => {
 
 	it('keeps an answer coming after mute but closes the mic', () => {
 		const { state, effects } = run([
-			[0, heard('hey lull what is the capital of australia', ask)],
+			[0, heard('hey sail what is the capital of australia', ask)],
 			[1200, { type: 'timeout', timer: 'capture' }],
 			[1500, { type: 'mute' }],
 			[3000, { type: 'replyDone', turnId: 'id1', text: 'Canberra.', sessionId: null }]
@@ -241,7 +243,7 @@ describe('the assistant state machine', () => {
 
 	it('forgets a session the provider lost', () => {
 		const first = run([
-			[0, heard('hey lull one', ask)],
+			[0, heard('hey sail one', ask)],
 			[1200, { type: 'timeout', timer: 'capture' }],
 			[2000, { type: 'replyDone', turnId: 'id1', text: 'ok', sessionId: 'gone' }],
 			[3000, heard('and two')],
@@ -266,7 +268,7 @@ describe('the assistant state machine', () => {
 
 	it('ignores replies for a turn that was cancelled', () => {
 		const { state } = run([
-			[0, heard('hey lull what is the capital of australia', ask)],
+			[0, heard('hey sail what is the capital of australia', ask)],
 			[1200, { type: 'timeout', timer: 'capture' }],
 			[1500, { type: 'cancel' }],
 			[3000, { type: 'replyDone', turnId: 'id1', text: 'Canberra.', sessionId: null }]
@@ -279,7 +281,7 @@ describe('the assistant state machine', () => {
 describe('reading answers aloud', () => {
 	const talking = initialState({ ...settings, speak: true }, false);
 	const asked: [number, Event][] = [
-		[0, heard('hey lull what time is it in tokyo', ask)],
+		[0, heard('hey sail what time is it in tokyo', ask)],
 		[1200, { type: 'timeout', timer: 'capture' }],
 		[3000, { type: 'replyDone', turnId: 'id1', text: '**Twenty past nine.**', sessionId: 's1' }]
 	];
@@ -303,7 +305,7 @@ describe('reading answers aloud', () => {
 		expect(echo.state.phase.kind).toBe('talking');
 		expect(echo.effects).toEqual([{ type: 'release', utteranceIds: [uid] }]);
 
-		const stopped = run([[5000, heard('Lull, stop.')]], said.state);
+		const stopped = run([[5000, heard('Sail, stop.')]], said.state);
 		expect(stopped.state.phase.kind).toBe('listening');
 		expect(stopped.effects).toContainEqual({ type: 'hush', id: 'id3' });
 		const late = run([[6000, { type: 'spoken', id: 'id3' }]], stopped.state);
@@ -397,7 +399,7 @@ describe('reading an answer while it streams in', () => {
 		{ type: 'replyDelta', turnId: 'id1', text }
 	];
 	const asked: [number, Event][] = [
-		[0, heard('hey lull what is the capital of australia', ask)],
+		[0, heard('hey sail what is the capital of australia', ask)],
 		[1200, { type: 'timeout', timer: 'capture' }],
 		delta(2000, 'Canberra is the capital'),
 		delta(2100, 'Canberra is the capital of Australia. About'),
@@ -479,7 +481,7 @@ describe('reading an answer while it streams in', () => {
 
 	it('stops talking to ask, hears the answer, and reads on after the tool ran', () => {
 		const steps: [number, Event][] = [
-			[0, heard('hey lull mail bob that I am late', ask)],
+			[0, heard('hey sail mail bob that I am late', ask)],
 			[1200, { type: 'timeout', timer: 'capture' }],
 			delta(2000, 'I will mail Bob now. One'),
 			delta(2050, 'I will mail Bob now. One moment.'),
@@ -519,7 +521,7 @@ describe('reading an answer while it streams in', () => {
 
 	it('reads the end of a message the provider left for a tool, then the answer', () => {
 		const steps: [number, Event][] = [
-			[0, heard('hey lull what is the weather', ask)],
+			[0, heard('hey sail what is the weather', ask)],
 			[1200, { type: 'timeout', timer: 'capture' }],
 			delta(2000, 'Let me look that up.'),
 			delta(2100, ''),
@@ -535,7 +537,7 @@ describe('reading an answer while it streams in', () => {
 
 	it('reads a Dutch answer as Dutch from its first sentence', () => {
 		const steps: [number, Event][] = [
-			[0, heard('hey lull wat is de hoofdstad van australie', ask)],
+			[0, heard('hey sail wat is de hoofdstad van australie', ask)],
 			[1200, { type: 'timeout', timer: 'capture' }],
 			delta(2000, 'Canberra. Het')
 		];

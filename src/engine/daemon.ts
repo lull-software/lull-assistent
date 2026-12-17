@@ -10,7 +10,7 @@ import {
 } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
 import { initialState, startEffects, step, type Effect, type Event } from '../core/machine.ts';
-import { displayName, spokenNames, wakeWords } from '../core/phrases.ts';
+import { displayName, spokenNames } from '../core/phrases.ts';
 import { instructionsFor } from '../core/prompts.ts';
 import { VOICE_SAMPLE } from '../core/spoken.ts';
 import {
@@ -72,7 +72,7 @@ export interface DaemonOptions {
 	/** Answers every request instead of the configured CLI. For tests and demos. */
 	provider?: Provider;
 	configFile?: string;
-	/** Writes what Lull says to this WAV file instead of the speakers. For tests and demos. */
+	/** Writes what Sail says to this WAV file instead of the speakers. For tests and demos. */
 	speakTo?: string;
 	log?: (line: string) => void;
 }
@@ -128,7 +128,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			dutch: hearsDutch(listening)
 		});
 	let gateModel: GateModel | null = newGateModel();
-	let wake = wakeWords(config.wakeWords, { dutch: hearsDutch(listening) });
 	let providers = options.provider ? only(options.provider) : createProviders(config);
 	const notes = createNotes(() => expandHome(config.ideasDir));
 	const history = createHistory(paths.history, () => config.historySize);
@@ -153,7 +152,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		setProblem(
 			'player',
 			config.speak.enabled && voice && !canPlay()
-				? 'Lull found no pw-play, paplay or aplay to play sound with, so answers are only shown.'
+				? 'Sail found no pw-play, paplay or aplay to play sound with, so answers are only shown.'
 				: null
 		);
 	checkPlayer();
@@ -210,7 +209,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	// Audio of recent utterances, kept in memory only until the state machine releases it.
 	const audio = new Map<number, { samples: Float32Array; at: number }>();
 	let utteranceSeq = 0;
-	/** Goes up when Lull stops talking: speech heard before that was mostly its own voice. */
+	/** Goes up when Sail stops talking: speech heard before that was mostly its own voice. */
 	let hearing = 0;
 	let queue: Promise<void> = Promise.resolve();
 	const running = new Set<Promise<void>>();
@@ -318,7 +317,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		const phase = state.phase.kind;
 		if (phase !== 'listening' && phase !== 'followup') return null;
 		const model = phase === 'listening' ? gateModel : null;
-		const rule = ruleGate(text, wake, model !== null);
+		const rule = ruleGate(text, state.settings.wake, model !== null);
 		if (rule !== 'model') return rule;
 		stats.modelCalls++;
 		try {
@@ -400,7 +399,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		const { id } = effect;
 		const stop = new AbortController();
 		try {
-			if (!voice) throw new Error('Lull has nowhere to play the voice.');
+			if (!voice) throw new Error('Sail has nowhere to play the voice.');
 			const { script, done } = voice.talk(stop.signal);
 			talk = { id, stop, script };
 			script.add(effect.text, effect.lang);
@@ -408,7 +407,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			await done;
 			setProblem('voice', null);
 		} catch (e) {
-			setProblem('voice', `Lull could not read the answer aloud (${(e as Error).message}).`);
+			setProblem('voice', `Sail could not read the answer aloud (${(e as Error).message}).`);
 		}
 		if (!stop.signal.aborted && !fileMode) await new Promise((r) => setTimeout(r, TAIL_MS));
 		if (talk?.id === id) talk = null;
@@ -619,8 +618,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			const failed = (what: string, e: Error) => {
 				const message =
 					id === VOICE_MODEL
-						? `The ${id} voice did not ${what} (${e.message}). Lull shows answers without reading them and tries again when it restarts.`
-						: `The ${id} speech model did not ${what} (${e.message}). Lull listens with ${listen.label} and tries again when it restarts.`;
+						? `The ${id} voice did not ${what} (${e.message}). Sail shows answers without reading them and tries again when it restarts.`
+						: `The ${id} speech model did not ${what} (${e.message}). Sail listens with ${listen.label} and tries again when it restarts.`;
 				log(message);
 				setProblem(problemKey(id), message);
 			};
@@ -654,7 +653,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		listen.close();
 		listen = engine;
 		listening = cfg;
-		wake = wakeWords(config.wakeWords, { dutch: hearsDutch(listening) });
 		if (hearsDutch(listening) !== dutchBefore) {
 			gateModel = newGateModel();
 			warmGate();
@@ -695,7 +693,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			setProblem('gate', null);
 			warmGate();
 		}
-		wake = wakeWords(next.wakeWords, { dutch: hearsDutch(listening) });
 		if (!options.provider) providers = createProviders(next);
 		if (changed((c) => c.ideasDir)) notes.reset();
 		setProblem('config', nextProblems.length ? nextProblems.join('; ') : null);
@@ -799,7 +796,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			download = null;
 			talk?.stop.abort();
 			for (const run of active.values()) run.abort();
-			for (const resolve of questions.values()) resolve({ allow: false, reason: 'Lull stopped.' });
+			for (const resolve of questions.values()) resolve({ allow: false, reason: 'Sail stopped.' });
 			questions.clear();
 			await Promise.allSettled([...running]);
 			listen.close();

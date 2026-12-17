@@ -82,11 +82,11 @@ function readQuestion(raw) {
 }
 
 function readName(raw) {
-  return clip(raw, 40) || "Lull";
+  return clip(raw, 40) || "Sail";
 }
 
 function withName(text, name) {
-  return String(text).split("%1").join(name || "Lull");
+  return String(text).split("%1").join(name || "Sail");
 }
 
 /** The parts of the daemon's status the widget uses, or null when it does not look like one. */

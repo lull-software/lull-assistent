@@ -14,7 +14,7 @@
 	let { state }: { state: OrbState } = $props();
 </script>
 
-<!-- A calm sign of what Lull is doing. It shows that someone talks, never what. -->
+<!-- A calm sign of what Sail is doing. It shows that someone talks, never what. -->
 <div class="orb {state}" aria-hidden="true">
 	<div class="core"></div>
 </div>

@@ -3,7 +3,7 @@
 //   node bench/gate.ts <ollama-model|-> [stt-results.json] [--model-only] [--corpus <file>] [--dutch]
 // With '-' only the fixed rules run. With an STT results file the gate reads what that speech
 // model heard instead of the reference text. An item with a "name" is judged with that name
-// added to "lull", as a user who typed it in Settings would have it. --dutch judges as Lull does
+// added to "sail", as a user who typed it in Settings would have it. --dutch judges as Sail does
 // when its listening model hears Dutch. A "short" item is a reply such as "ja, doe maar": it
 // counts as right when the phrase lists read it as the reply it expects.
 import fs from 'node:fs';
@@ -45,7 +45,7 @@ if (sttFile && sttFile !== '--model-only') {
 		.filter((r) => corpus.some((c) => c.id === r.id))
 		.map((r) => ({ ...corpus.find((c) => c.id === r.id)!, input: r.hyp }));
 }
-const namesOf = (it: Item) => (it.name ? ['lull', it.name] : ['lull']);
+const namesOf = (it: Item) => (it.name ? ['sail', it.name] : ['sail']);
 const useModel = model !== '-';
 
 async function askModel(
@@ -71,15 +71,16 @@ async function askModel(
 	return { verdict: parseModelReply(body.message!.content), ms: performance.now() - t0 };
 }
 
-if (useModel) await askModel('warm up', ['lull']);
+if (useModel) await askModel('warm up', ['sail']);
+const wake = wakeWords(['sail']);
 const replyOf = (text: string) =>
-	isYes(text)
+	isYes(text, wake)
 		? 'yes'
-		: isNo(text)
+		: isNo(text, wake)
 			? 'no'
-			: isCloser(text)
+			: isCloser(text, wake)
 				? 'closer'
-				: isCancel(text)
+				: isCancel(text, wake)
 					? 'cancel'
 					: endsWithSendPhrase(text)
 						? 'send'
@@ -96,7 +97,7 @@ for (const it of items) {
 	const names = namesOf(it);
 	let v: GateVerdict | 'model' = modelOnly
 		? 'model'
-		: ruleGate(it.input, wakeWords(names, { dutch }), useModel);
+		: ruleGate(it.input, wakeWords(names), useModel);
 	if (v === 'model') {
 		const r = await askModel(it.input, names);
 		modelCalls++;

@@ -5,7 +5,7 @@ import qs.Ui
 import "Logic.js" as Logic
 
 // The card a right click opens: the state, a question that waits, what needs fixing, how to
-// start Lull, and the last request with its answer. Every text from the daemon is plain text.
+// start Sail, and the last request with its answer. Every text from the daemon is plain text.
 
 Column {
   id: content

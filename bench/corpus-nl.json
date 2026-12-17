@@ -7,73 +7,73 @@
 			"id": "nl-a01",
 			"lang": "nl",
 			"route": "ask",
-			"text": "Hé Lull, hoe laat is het in Tokio?"
+			"text": "Hé Sail, hoe laat is het in Tokio?"
 		},
 		{
 			"id": "nl-a02",
 			"lang": "nl",
 			"route": "ask",
-			"text": "Hey Lull, wat is de hoofdstad van Australië?"
+			"text": "Hey Sail, wat is de hoofdstad van Australië?"
 		},
 		{
 			"id": "nl-a03",
 			"lang": "nl",
 			"route": "ask",
-			"text": "Lull, hoeveel ongelezen mails heb ik vandaag?"
+			"text": "Sail, hoeveel ongelezen mails heb ik vandaag?"
 		},
 		{
 			"id": "nl-a04",
 			"lang": "nl",
 			"route": "ask",
-			"text": "Hoi Lull, wat moet ik vanavond koken met rijst en kip?"
+			"text": "Hoi Sail, wat moet ik vanavond koken met rijst en kip?"
 		},
 		{
 			"id": "nl-a05",
 			"lang": "nl",
 			"route": "ask",
-			"text": "Hallo Lull, hoe lang moet een ei koken voor een zachte dooier?"
+			"text": "Hallo Sail, hoe lang moet een ei koken voor een zachte dooier?"
 		},
 		{
 			"id": "nl-a06",
 			"lang": "nl",
 			"route": "ask",
-			"text": "Zeg Lull, wat voor weer wordt het morgen in Utrecht?"
+			"text": "Zeg Sail, wat voor weer wordt het morgen in Utrecht?"
 		},
 		{
 			"id": "nl-a07",
 			"lang": "nl",
 			"route": "ask",
-			"text": "Hé Lull, laat een agent in mijn app project een donkere modus toevoegen."
+			"text": "Hé Sail, laat een agent in mijn app project een donkere modus toevoegen."
 		},
 		{
 			"id": "nl-a08",
 			"lang": "nl",
 			"route": "ask",
-			"text": "Oké Lull, wat staat er morgen in mijn agenda?"
+			"text": "Oké Sail, wat staat er morgen in mijn agenda?"
 		},
 		{
 			"id": "nl-a09",
 			"lang": "nl",
 			"route": "ask",
-			"text": "Hé Lull, hoe ver is het van Amsterdam naar Parijs?"
+			"text": "Hé Sail, hoe ver is het van Amsterdam naar Parijs?"
 		},
 		{
 			"id": "nl-a10",
 			"lang": "nl",
 			"route": "ask",
-			"text": "Lull, zet een timer van vijf minuten."
+			"text": "Sail, zet een timer van vijf minuten."
 		},
 		{
 			"id": "nl-a11",
 			"lang": "nl",
 			"route": "ask",
-			"text": "Hoi Lull, wat betekent het woord sereen?"
+			"text": "Hoi Sail, wat betekent het woord sereen?"
 		},
 		{
 			"id": "nl-a12",
 			"lang": "nl",
 			"route": "ask",
-			"text": "Oké Lull, vertaal goedemorgen naar het Spaans."
+			"text": "Oké Sail, vertaal goedemorgen naar het Spaans."
 		},
 		{
 			"id": "nl-i01",
@@ -109,7 +109,7 @@
 			"id": "nl-i06",
 			"lang": "nl",
 			"route": "idea",
-			"text": "Hé Lull, ik heb een idee voor een verjaardagscadeau voor mijn zus."
+			"text": "Hé Sail, ik heb een idee voor een verjaardagscadeau voor mijn zus."
 		},
 		{
 			"id": "nl-i07",
@@ -145,13 +145,13 @@
 			"id": "nl-n04",
 			"lang": "nl",
 			"route": "none",
-			"text": "Lul niet zo, dat weet je best."
+			"text": "Sale begint morgen al bij de Zara."
 		},
 		{
 			"id": "nl-n05",
 			"lang": "nl",
 			"route": "none",
-			"text": "Wat een lulverhaal was dat zeg."
+			"text": "Hé, sale is pas volgende week hoor."
 		},
 		{
 			"id": "nl-n06",
@@ -205,7 +205,7 @@
 			"id": "nl-n14",
 			"lang": "nl",
 			"route": "none",
-			"text": "Lol, dat filmpje was echt grappig."
+			"text": "Sale of niet, ik koop die jas niet."
 		},
 		{
 			"id": "nl-n15",
@@ -217,13 +217,13 @@
 			"id": "nl-n16",
 			"lang": "nl",
 			"route": "none",
-			"text": "Ze lullen maar wat in die vergadering."
+			"text": "Die winkel heeft het hele jaar sale."
 		},
 		{
 			"id": "nl-n17",
 			"lang": "nl",
 			"route": "none",
-			"text": "Lol, wat een rare kat is dat."
+			"text": "Zeil jij nog wel eens in het weekend?"
 		},
 		{
 			"id": "nl-n18",
@@ -241,7 +241,7 @@
 			"id": "nl-n20",
 			"lang": "nl",
 			"route": "none",
-			"text": "Lul toch niet zo moeilijk."
+			"text": "Zo, sale in de hele stad vandaag."
 		},
 		{
 			"id": "nl-n21",
@@ -315,6 +315,90 @@
 			"route": "short",
 			"expect": "send",
 			"text": "Dat was het."
+		},
+		{
+			"id": "nl-h01",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Hé Sail, zet de muziek wat zachter."
+		},
+		{
+			"id": "nl-h02",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Sail, open mijn agenda."
+		},
+		{
+			"id": "nl-h03",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Oké Sail, wie heeft er gisteren gewonnen?"
+		},
+		{
+			"id": "nl-h04",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Hoi Sail, kun je mijn laatste mail voorlezen?"
+		},
+		{
+			"id": "nl-h05",
+			"lang": "nl",
+			"route": "ask",
+			"text": "Sail, speel iets rustigs."
+		},
+		{
+			"id": "nl-h06",
+			"lang": "nl",
+			"route": "idea",
+			"text": "Hé Sail, ik heb een idee voor het weekend."
+		},
+		{
+			"id": "nl-h07",
+			"lang": "nl",
+			"route": "none",
+			"text": "De sale was al voorbij toen we aankwamen."
+		},
+		{
+			"id": "nl-h08",
+			"lang": "nl",
+			"route": "none",
+			"text": "Zal ik vanavond koken?"
+		},
+		{
+			"id": "nl-h09",
+			"lang": "nl",
+			"route": "none",
+			"text": "Hé, zal ik je even helpen?"
+		},
+		{
+			"id": "nl-h10",
+			"lang": "nl",
+			"route": "none",
+			"text": "Sale bij de schoenenwinkel, alles moet weg."
+		},
+		{
+			"id": "nl-h11",
+			"lang": "nl",
+			"route": "none",
+			"text": "Oké, sell out noemen ze dat."
+		},
+		{
+			"id": "nl-h12",
+			"lang": "nl",
+			"route": "none",
+			"text": "Ze zeilen elk weekend op de plas."
+		},
+		{
+			"id": "nl-h13",
+			"lang": "nl",
+			"route": "none",
+			"text": "Hallo, zei de man aan de deur."
+		},
+		{
+			"id": "nl-h14",
+			"lang": "nl",
+			"route": "none",
+			"text": "Zielig voor die hond zeg."
 		}
 	]
 }

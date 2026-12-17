@@ -1,4 +1,4 @@
-// The parts of sherpa-onnx-node that Lull uses. The package ships no type declarations.
+// The parts of sherpa-onnx-node that Sail uses. The package ships no type declarations.
 declare module 'sherpa-onnx-node' {
 	export interface Wave {
 		samples: Float32Array;

@@ -11,6 +11,9 @@ S = sys.argv[1]
 data = json.load(open(sys.argv[2] if len(sys.argv) > 2 else os.path.join(S, "bench/corpus.json")))
 corpus = data["items"] if isinstance(data, dict) else data
 voices = data["voices"] if isinstance(data, dict) else {"en": ["en_US-kristin-medium", "en_GB-alan-medium", "en_US-ryan-high", "en_GB-northern_english_male-medium"], "nl": ["nl_BE-rdh-medium"]}
+def spoken(u):
+    # Dutch voices read "Sail" by Dutch spelling rules. "Seel" is how a Dutch speaker says it.
+    return u["text"].replace("Sail", "Seel") if u["lang"] == "nl" else u["text"]
 out_dir = os.path.join(S, "audio/clips"); os.makedirs(out_dir, exist_ok=True)
 manifest = []
 for lang, names in voices.items():
@@ -18,7 +21,7 @@ for lang, names in voices.items():
         voice = PiperVoice.load(os.path.join(S, "models/piper", name + ".onnx"))
         sr = voice.config.sample_rate
         for u in [c for c in corpus if c["lang"] == lang]:
-            chunks = [np.frombuffer(c.audio_int16_bytes, dtype=np.int16) for c in voice.synthesize(u["text"])]
+            chunks = [np.frombuffer(c.audio_int16_bytes, dtype=np.int16) for c in voice.synthesize(spoken(u))]
             pcm = np.concatenate(chunks).astype(np.float32) / 32768.0
             n = int(len(pcm) * 16000 / sr)
             pcm16k = np.interp(np.linspace(0, len(pcm) - 1, n), np.arange(len(pcm)), pcm)

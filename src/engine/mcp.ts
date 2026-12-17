@@ -3,7 +3,7 @@ import { connect } from '../client.ts';
 import { describeTool } from '../core/tools.ts';
 import { obj, str } from './providers/provider.ts';
 
-// Lull's own MCP server, started by Claude Code for each request (`lull-sail mcp`). It
+// Sail's own MCP server, started by Claude Code for each request (`lull-sail mcp`). It
 // speaks JSON-RPC over stdin and stdout, one message per line, which is all MCP's stdio
 // transport needs.
 
@@ -51,7 +51,7 @@ export function approveTool(
 			try {
 				answer = await ask(await describe(str(args.tool_name) ?? 'a tool', input));
 			} catch (e) {
-				answer = { allow: false, reason: `Lull could not ask the user: ${(e as Error).message}` };
+				answer = { allow: false, reason: `Sail could not ask the user: ${(e as Error).message}` };
 			}
 			return JSON.stringify(
 				answer.allow

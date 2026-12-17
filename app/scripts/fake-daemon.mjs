@@ -165,7 +165,7 @@ export function sampleStatus(now = Date.now()) {
 		version: JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url))).version,
 		protocol: 1,
 		pid: 4242,
-		name: 'Lull',
+		name: 'Sail',
 		muted: false,
 		speaking: false,
 		phase: 'listening',
@@ -289,7 +289,7 @@ export async function startFakeDaemon(
 				return configInfo();
 			}
 			case 'speakers':
-				if (!speakers) throw { code: 'failed', message: 'Lull needs PipeWire (pw-dump).' };
+				if (!speakers) throw { code: 'failed', message: 'Sail needs PipeWire (pw-dump).' };
 				return speakers;
 			case 'threads':
 				return threads;

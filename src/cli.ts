@@ -24,23 +24,23 @@ Usage:
   lull-sail status [--json]   What it is doing now
   lull-sail watch             Follow what it does, live
   lull-sail mute | unmute | toggle | cancel
-  lull-sail allow | deny      Answer the question Lull asks before a tool changes something
+  lull-sail allow | deny      Answer the question Sail asks before a tool changes something
   lull-sail say [--idea] <text>
                               Ask something by typing; --idea saves it as a note
   lull-sail history [-n 20] [--json]
   lull-sail speakers [<number>... | default]
-                              The output devices; pick the ones Lull talks on, all at once
+                              The output devices; pick the ones Sail talks on, all at once
   lull-sail setup             Download the speech models and the local model
   lull-sail doctor            Check that everything it needs is in place
   lull-sail service install   Start it with your session (systemd user service)
   lull-sail service uninstall
-  lull-sail mcp               Lull's own MCP server, which Claude starts (not for you)
+  lull-sail mcp               Sail's own MCP server, which Claude starts (not for you)
 
 daemon options:
   --audio-file <f.wav>  Listen to a 16 kHz mono WAV file instead of the microphone
   --realtime            Play the file at real speed (default: as fast as possible)
   --fake-provider       Answer without calling any provider
-  --speak-to <f.wav>    Write what Lull says to a WAV file instead of the speakers
+  --speak-to <f.wav>    Write what Sail says to a WAV file instead of the speakers
   --exit-when-done      Exit once the file is done and every request settled
   --no-socket           Do not open the control socket
 
@@ -209,7 +209,7 @@ async function statusCommand() {
 		const up = (Date.now() - s.stats.startedAt) / 1000;
 		out(
 			`Heard ${s.stats.utterances} utterances in ${Math.round(s.stats.audioSeconds)} s of audio; ` +
-				`${s.stats.gated} were for Lull, ${s.stats.turns} requests sent.`
+				`${s.stats.gated} were for Sail, ${s.stats.turns} requests sent.`
 		);
 		out(
 			`CPU ${s.stats.cpuPercent}% of one core lately (${s.stats.cpuSeconds.toFixed(1)} s in ${Math.round(up)} s), memory ${s.stats.rssMb} MB.`
@@ -323,8 +323,8 @@ async function speakersCommand() {
 		out();
 		out(
 			chosen.length
-				? 'Lull talks on the ones marked *, all at once, or on the default output when none of them is connected.'
-				: "Lull talks on the system's default output."
+				? 'Sail talks on the ones marked *, all at once, or on the default output when none of them is connected.'
+				: "Sail talks on the system's default output."
 		);
 		out('Pick with: lull-sail speakers 1 3, or: lull-sail speakers default');
 	});
@@ -356,7 +356,7 @@ async function setupCommand() {
 		const has = await ollamaHas(config);
 		if (has === null) {
 			out(
-				`skip  Ollama is not running at ${config.gate.url}. Without it only "hey Lull" and idea phrases trigger.`
+				`skip  Ollama is not running at ${config.gate.url}. Without it only "hey Sail" and idea phrases trigger.`
 			);
 		} else if (has) {
 			out(`ok    Local model ${config.gate.model}`);
@@ -399,7 +399,7 @@ async function doctorCommand() {
 				`whisper-server not found (${config.request.server}). Install whisper.cpp or set request.server.`
 			);
 	}
-	if (!config.gate.model) ok('Local model off: only "hey Lull" and idea phrases trigger');
+	if (!config.gate.model) ok('Local model off: only "hey Sail" and idea phrases trigger');
 	else if (config.gate.api === 'ollama') {
 		const has = await ollamaHas(config);
 		if (has) ok(`Local model ${config.gate.model} in Ollama`);
@@ -455,7 +455,7 @@ async function doctorCommand() {
 	if (config.speakers.length) {
 		const connected = await listSpeakers().catch(() => null);
 		if (!connected)
-			fix('Lull cannot list the speakers (pw-dump), so it plays on the default output.');
+			fix('Sail cannot list the speakers (pw-dump), so it plays on the default output.');
 		else
 			for (const name of config.speakers) {
 				const found = connected.find((s) => s.name === name);
@@ -542,7 +542,7 @@ async function simple(method: 'mute' | 'unmute' | 'toggle' | 'cancel') {
 async function answerCommand(allow: boolean) {
 	await withClient(async (c) => {
 		const s = await c.call('status');
-		if (!s.question) return fail('Lull is not asking anything.');
+		if (!s.question) return fail('Sail is not asking anything.');
 		await c.call('answer', { allow });
 		out(`${allow ? 'Allowed' : 'Denied'}: ${s.question.title}`);
 	});

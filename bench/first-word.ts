@@ -1,4 +1,4 @@
-// Measures how long after a spoken question Lull starts to say the answer, on the daemon as it
+// Measures how long after a spoken question Sail starts to say the answer, on the daemon as it
 // runs live: microphone, voice detection, listening model, gate, state machine, the Claude
 // adapter and the voice. Usage:
 //   node bench/first-word.ts --session <session.wav> --recordings <dir> [--questions 5]
@@ -28,7 +28,7 @@ const RATE = 16_000;
 const LEAD_S = 1.5;
 const questions = Number(values.questions);
 
-// The question "Hey Lull, what is the capital of Australia", cut where its speech ends.
+// The question "Hey Sail, what is the capital of Australia", cut where its speech ends.
 const parts = JSON.parse(fs.readFileSync(values.session.replace(/\.wav$/, '.json'), 'utf8')).parts;
 const asked = parts.findIndex((p: { expect: string }) => p.expect === 'ask');
 const wav = fs.readFileSync(values.session);
@@ -151,7 +151,7 @@ const results: (number | null)[] = [];
 const log: string[] = [];
 for (let q = 0; q < questions; q++) {
 	const daemon = await startDaemon({ input: { kind: 'mic' }, log: (l) => log.push(l) });
-	// The player notes the first sound when Lull is stopped, or once it played everything.
+	// The player notes the first sound when Sail is stopped, or once it played everything.
 	const before = talks().length;
 	const deadline = Date.now() + 30_000;
 	while (Date.now() < deadline) {

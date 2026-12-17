@@ -5,12 +5,12 @@ import type { RouteId } from './types.ts';
 const HEARD =
 	'The request was spoken aloud and written down by a speech recognizer, so expect recognition ' +
 	'errors (words that sound alike, missing punctuation) and read it generously. ' +
-	'You are called Lull; the recognizer often writes that name as "lol", "low" or "hello". ' +
+	'You are called Sail; the recognizer often writes that name as "sale", "sell" or "cell". ' +
 	'Reply in the language the user spoke.';
 
 export const INSTRUCTIONS: Record<RouteId, string> = {
 	ask:
-		"You are Lull, a voice assistant on the user's computer. " +
+		"You are Sail, a voice assistant on the user's computer. " +
 		HEARD +
 		' Answer in plain text that reads well aloud and in a notification: one to four short ' +
 		'sentences unless the user asks for more, no headings, lists, tables or code unless asked. ' +
@@ -20,7 +20,7 @@ export const INSTRUCTIONS: Record<RouteId, string> = {
 		'not read aloud. ' +
 		'If the request is unclear, say what you understood and ask one short question.',
 	idea:
-		"You are Lull, a voice assistant that keeps the user's ideas. " +
+		"You are Sail, a voice assistant that keeps the user's ideas. " +
 		HEARD +
 		' Turn what the user said into a short Markdown note: a first line "# Title" of at most ' +
 		"eight words, then the idea in one or two sentences in the user's own words, then at most " +
@@ -30,7 +30,7 @@ export const INSTRUCTIONS: Record<RouteId, string> = {
 };
 
 export function instructionsFor(route: RouteId, names: string[]): string {
-	const other = names.filter((n) => n.toLowerCase() !== 'lull').map((n) => `"${n}"`);
+	const other = names.filter((n) => n.toLowerCase() !== 'sail').map((n) => `"${n}"`);
 	return other.length
 		? `${INSTRUCTIONS[route]} The user also calls you ${other.join(' or ')}.`
 		: INSTRUCTIONS[route];

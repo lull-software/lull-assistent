@@ -158,7 +158,7 @@ const UNCLOSED =
 	/\[[^\]\n]*(?:\](?:\([^)\n]*)?)?$|(?<!`)`[^`\n]*$|<[^<>\n]{0,40}$|(?:^|\n)[ \t]*\|[^\n]*$/;
 
 /**
- * The sentences of an answer that Lull reads aloud, cut after about 700 characters. While the
+ * The sentences of an answer that Sail reads aloud, cut after about 700 characters. While the
  * answer still streams in, its last sentence and an unclosed link, code, tag or table row wait.
  */
 export function readable(reply: string, done: boolean): string[] {

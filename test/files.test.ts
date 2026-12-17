@@ -105,11 +105,11 @@ describe('config', () => {
 	});
 
 	it('takes names of up to 40 characters', () => {
-		expect(parseConfig({ wakeWords: ['lull', 'hey mister AI'] }).problems).toEqual([]);
-		for (const wakeWords of [['x'.repeat(41)], ['lull', '?!'], ['lull', 3]]) {
+		expect(parseConfig({ wakeWords: ['sail', 'hey mister AI'] }).problems).toEqual([]);
+		for (const wakeWords of [['x'.repeat(41)], ['sail', '?!'], ['sail', 3]]) {
 			const { config, problems } = parseConfig({ wakeWords });
 			expect(problems).toEqual(['wakeWords: every entry must be a name of at most 40 characters']);
-			expect(config.wakeWords).toEqual(['lull']);
+			expect(config.wakeWords).toEqual(['sail']);
 		}
 	});
 

@@ -27,10 +27,10 @@ function verdict(route: RouteId, rest: string[], by: GateVerdict['by']): GateVer
 	return { route, complete: rest.length >= COMPLETE_WORDS[route], by };
 }
 
-export const MODEL_SYSTEM = `You are the gate of a voice assistant named Lull. A microphone is always on, and you get one transcribed utterance at a time. Most speech is not for the assistant: conversations with other people, TV, videos, thinking out loud. Decide whether the speaker is talking to the assistant.
+export const MODEL_SYSTEM = `You are the gate of a voice assistant named Sail. A microphone is always on, and you get one transcribed utterance at a time. Most speech is not for the assistant: conversations with other people, TV, videos, thinking out loud. Decide whether the speaker is talking to the assistant.
 
 Routes:
-- "ask": the speaker addresses the assistant, usually by its name ("Lull", "hey Lull"), with a question or a task.
+- "ask": the speaker addresses the assistant, usually by its name ("Sail", "hey Sail"), with a question or a task.
 - "idea": the speaker wants to capture an idea or a note: "I got an idea", "quick idea", "note to self", "write down", "remember that".
 - "none": anything else.
 
@@ -38,8 +38,8 @@ Rules:
 - A question or request to another person ("can you pass the salt", "what do you want for dinner") is "none" unless the assistant is named.
 - Mentioning ideas in passing ("I have no idea", "that was a bad idea", "he had an idea") is "none".
 - Remembering the past ("remember that time we...") is "none".
-- "complete" is true when the utterance already holds the request or the idea itself, and false when it is only an opener ("hey Lull", "I got an idea").
-- The transcript can contain recognition errors. "Lull" often comes out as "Lol", "Lo", "Low", "Law", "Halo" or "Hello". An utterance that opens with such a word and then asks a question or gives a task is for the assistant.`;
+- "complete" is true when the utterance already holds the request or the idea itself, and false when it is only an opener ("hey Sail", "I got an idea").
+- The transcript can contain recognition errors. "Sail" often comes out as "Sale", "Sell", "Seal", "Cell" or "Syle". An utterance that opens with such a word and then asks a question or gives a task is for the assistant.`;
 
 export interface PromptOptions {
 	names?: string[];
@@ -47,10 +47,10 @@ export interface PromptOptions {
 }
 
 const DUTCH_RULES = `
-- The speaker may also talk Dutch, and the same rules hold. In Dutch "lol" (fun) and "lul" are everyday words, so "Lol, dat was echt grappig" and "Lul niet zo" are "none". Small talk such as "Hallo, hoe gaat het" is "none". Mentioning ideas in passing ("ik heb geen idee", "dat is een slecht idee", "ze had een idee") is "none". "Onthoud dat ...", "noteer ..." and "schrijf op ..." capture a note, so they are "idea".`;
+- The speaker may also talk Dutch, and the same rules hold. Shops say "sale" in Dutch too, so "Sale tot zondag" is "none". Small talk such as "Hallo, hoe gaat het" is "none". Mentioning ideas in passing ("ik heb geen idee", "dat is een slecht idee", "ze had een idee") is "none". "Onthoud dat ...", "noteer ..." and "schrijf op ..." capture a note, so they are "idea".`;
 
 export function modelSystem({ names = [], dutch = false }: PromptOptions = {}): string {
-	const other = names.filter((n) => normalize(n) !== 'lull').map((n) => `"${n}"`);
+	const other = names.filter((n) => normalize(n) !== 'sail').map((n) => `"${n}"`);
 	const also = other.length
 		? `\n- The user also calls the assistant ${other.join(' or ')}. The transcript may spell that name a little differently, and an utterance that opens with it is for the assistant.`
 		: '';
@@ -58,21 +58,21 @@ export function modelSystem({ names = [], dutch = false }: PromptOptions = {}): 
 }
 
 const SHOTS: [string, { route: GateVerdict['route']; complete: boolean }][] = [
-	['Hey Lull, what time is it in Tokyo', { route: 'ask', complete: true }],
+	['Hey Sail, what time is it in Tokyo', { route: 'ask', complete: true }],
 	['Could you grab the mail on your way in', { route: 'none', complete: false }],
 	['I have no idea where he went', { route: 'none', complete: false }],
 	['Remember that the plumber comes on Friday', { route: 'idea', complete: true }],
 	['Remember that time we missed the train', { route: 'none', complete: false }],
-	['Low, can you make me a packing list for camping', { route: 'ask', complete: true }],
-	['Halo, what is the boiling point of water', { route: 'ask', complete: true }],
+	['Sale, can you make me a packing list for camping', { route: 'ask', complete: true }],
+	['Cell, what is the boiling point of water', { route: 'ask', complete: true }],
 	['Hello, how are you doing today', { route: 'none', complete: false }],
 	['She told me she has an idea for the wedding', { route: 'none', complete: false }],
-	['Well, I think we should leave early', { route: 'none', complete: false }]
+	['Sale prices are great this week', { route: 'none', complete: false }]
 ];
 
 const DUTCH_SHOTS: typeof SHOTS = [
-	['Hé Lull, hoeveel graden wordt het morgen in Gent', { route: 'ask', complete: true }],
-	['Lol, wat een rare film was dat gisteren', { route: 'none', complete: false }],
+	['Hé Sail, hoeveel graden wordt het morgen in Gent', { route: 'ask', complete: true }],
+	['Sale bij de Hema tot en met zondag', { route: 'none', complete: false }],
 	['Onthoud dat de huur op de eerste van de maand moet', { route: 'idea', complete: true }],
 	['Hij had geen idee waar de sleutels lagen', { route: 'none', complete: false }],
 	['Hallo, alles goed met je', { route: 'none', complete: false }]

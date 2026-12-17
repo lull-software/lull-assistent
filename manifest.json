@@ -12,7 +12,7 @@
   },
   "barWidget": {
     "displayName": "Lull Sail",
-    "description": "Whether Lull is listening. Click to mute, right-click for the last answer.",
+    "description": "Whether Sail is listening. Click to mute, right-click for the last answer.",
     "category": "Productivity",
     "allowMultiple": false,
     "defaultSection": "right"

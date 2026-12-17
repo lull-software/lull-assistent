@@ -9,7 +9,7 @@ import { LULL_SERVER } from '../core/tools.ts';
 import type { Tool } from './mcp.ts';
 import { obj, str } from './providers/provider.ts';
 
-// T3 Code tools for Lull's MCP server. They run the `t3` command, which talks to the running
+// T3 Code tools for Sail's MCP server. They run the `t3` command, which talks to the running
 // T3 Code app. `t3` has no command that lists projects, so the projects come from T3 Code's
 // database, opened read-only.
 

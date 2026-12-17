@@ -10,12 +10,13 @@ import {
 	type MachineSettings,
 	type State
 } from '../src/core/machine.ts';
-import { isNo, isYes } from '../src/core/phrases.ts';
+import { isNo, isYes, wakeWords } from '../src/core/phrases.ts';
 import { allowedTools, describeTool } from '../src/core/tools.ts';
 import { approveTool, serveMcp, type Tool } from '../src/engine/mcp.ts';
 import { claudeArgs, mcpConfig } from '../src/engine/providers/claude.ts';
 
 const settings: MachineSettings = {
+	wake: wakeWords(['sail', 'mister AI']),
 	provider: 'claude',
 	speak: false,
 	endSilenceMs: 1200,
@@ -126,12 +127,13 @@ describe('a question before a tool changes something', () => {
 	});
 
 	it('hears short answers only', () => {
-		for (const yes of ['Yes.', 'Yeah, do it!', 'Go ahead', 'Lull, yes', 'Ja graag']) {
-			expect(isYes(yes), yes).toBe(true);
+		for (const yes of ['Yes.', 'Yeah, do it!', 'Go ahead', 'Sail, yes', 'Ja graag']) {
+			expect(isYes(yes, settings.wake), yes).toBe(true);
 		}
-		for (const no of ['No.', 'Nope', "Don't do it", 'Nee']) expect(isNo(no), no).toBe(true);
+		for (const no of ['No.', 'Nope', "Don't do it", 'Nee'])
+			expect(isNo(no, settings.wake), no).toBe(true);
 		for (const other of ['okay', 'sure', 'yes and also the other thing', 'no way that is true']) {
-			expect(isYes(other) || isNo(other), other).toBe(false);
+			expect(isYes(other, settings.wake) || isNo(other, settings.wake), other).toBe(false);
 		}
 	});
 });
@@ -162,7 +164,7 @@ describe('tool servers in the config', () => {
 		expect(allowedTools(config.tools)).toEqual(['mcp__mail__search_emails']);
 	});
 
-	it('gives Claude the servers that are on, Lull first, and the approve tool as its prompt', () => {
+	it('gives Claude the servers that are on, Sail first, and the approve tool as its prompt', () => {
 		const { config } = parseConfig({
 			tools: {
 				servers: {
@@ -203,7 +205,7 @@ describe('tool servers in the config', () => {
 	});
 });
 
-describe("Lull's MCP server", () => {
+describe("Sail's MCP server", () => {
 	async function session(tools: Tool[], messages: object[]) {
 		const input = new PassThrough();
 		const output = new PassThrough();

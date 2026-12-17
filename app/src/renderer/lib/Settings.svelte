@@ -73,6 +73,7 @@
 		}
 	];
 	const language = $derived(config && hearsDutch(config.listen) ? 'nl' : 'en');
+	const sail = $derived(config?.wakeWords.some((name) => name.trim().toLowerCase() === 'sail'));
 	const downloads = $derived(status?.download ?? null);
 	const download = $derived(downloads?.model === VOICE_MODEL ? null : downloads);
 	const downloadFailed = $derived(status?.problems.some((p) => p.code === 'download') ?? false);
@@ -157,7 +158,7 @@
 				{/each}
 			</div>
 			<p class="dim small">
-				Lull starts the app you are signed in to. It never sees your password or a key.
+				Sail starts the app you are signed in to. It never sees your password or a key.
 			</p>
 		</section>
 
@@ -223,16 +224,16 @@
 						{download.total && download.done >= download.total
 							? 'Unpacking the speech model for Dutch.'
 							: `Downloading the speech model for Dutch, ${mb(download.done)}${download.total ? ` of ${mb(download.total)}` : ''} MB.`}
-						Until it is done, Lull listens in English.
+						Until it is done, Sail listens in English.
 					</p>
 				</div>
 			{:else if downloadFailed}
 				<p class="small" role="status">
-					Lull could not set up the speech model for Dutch, so it listens in English. Choose English
+					Sail could not set up the speech model for Dutch, so it listens in English. Choose English
 					and Dutch again to try once more.
 				</p>
 			{:else}
-				<p class="dim small">Lull answers in the language you speak.</p>
+				<p class="dim small">Sail answers in the language you speak.</p>
 			{/if}
 		</section>
 
@@ -339,18 +340,18 @@
 					<span class="device">
 						{output.description}
 						{#if !output.connected}
-							<span class="dim small block">Not connected. Lull skips it until it is back.</span>
+							<span class="dim small block">Not connected. Sail skips it until it is back.</span>
 						{/if}
 					</span>
 				</label>
 			{/each}
 			{#if lull.speakersError}
 				<p class="small" role="status">
-					Lull could not list the speakers, so it uses the system default. {lull.speakersError}
+					Sail could not list the speakers, so it uses the system default. {lull.speakersError}
 				</p>
 			{:else}
 				<p class="dim small">
-					Lull talks and chimes on every device you pick, all at once. When none of them is
+					Sail talks and chimes on every device you pick, all at once. When none of them is
 					connected, it uses the system default.
 				</p>
 			{/if}
@@ -377,10 +378,8 @@
 					spellcheck="false"
 				/>
 				<span id="wake-help" class="dim small">
-					Separate names with commas. A name can be more than one word, like "mister AI".{config.wakeWords.includes(
-						'lull'
-					)
-						? ` "Lull" also counts when the speech model writes "lol" or "lul"${language === 'nl' ? ' after a greeting' : ''}.`
+					Separate names with commas. A name can be more than one word, like "mister AI".{sail
+						? ' "Sail" also counts when the speech model writes "sale".'
 						: ''}
 				</span>
 			</label>
@@ -398,7 +397,7 @@
 				<span>
 					Go on without the name after an answer
 					<span class="dim small block"
-						>For a few seconds, "and what about..." needs no "Hey {status?.name || 'Lull'}".</span
+						>For a few seconds, "and what about..." needs no "Hey {status?.name || 'Sail'}".</span
 					>
 				</span>
 			</label>
@@ -420,7 +419,7 @@
 					checked={config.sounds}
 					onchange={(e) => lull.configure({ sounds: e.currentTarget.checked })}
 				/>
-				<span>Chimes when Lull listens and answers</span>
+				<span>Chimes when Sail listens and answers</span>
 			</label>
 			<label class="check">
 				<input
@@ -497,7 +496,7 @@
 					<dd>{status.stats.rssMb} MB</dd>
 					<dt>Heard</dt>
 					<dd>
-						{status.stats.utterances} times someone spoke, {status.stats.gated} for Lull
+						{status.stats.utterances} times someone spoke, {status.stats.gated} for Sail
 					</dd>
 				</dl>
 			</section>

@@ -1,6 +1,6 @@
 import type { MachineSettings } from './machine.ts';
 import { PROVIDERS, type ProviderId } from './types.ts';
-import { normalize } from './phrases.ts';
+import { normalize, wakeWords } from './phrases.ts';
 
 /** A speech model that runs inside the daemon (sherpa-onnx), or whisper.cpp's server on the GPU. */
 export type SpeechConfig =
@@ -38,7 +38,7 @@ export interface McpServer {
 }
 
 export interface Config {
-	/** Names the assistant answers to. "Lull" also matches lol, lul, ... */
+	/** Names the assistant answers to. After a greeting, "Sail" also matches sale, sell, ... */
 	wakeWords: string[];
 	provider: ProviderId;
 	providers: {
@@ -63,7 +63,7 @@ export interface Config {
 	ideasDir: string;
 	/** Finished requests kept in the history file. 0 keeps none. */
 	historySize: number;
-	timing: Omit<MachineSettings, 'provider' | 'speak'>;
+	timing: Omit<MachineSettings, 'wake' | 'provider' | 'speak'>;
 	sounds: boolean;
 	notifications: boolean;
 	speak: {
@@ -76,7 +76,7 @@ export interface Config {
 	};
 	/** A PipeWire source name, or null for the default microphone. */
 	microphone: string | null;
-	/** PipeWire sink names Lull talks and chimes on, all at once. Empty plays on the default output. */
+	/** PipeWire sink names Sail talks and chimes on, all at once. Empty plays on the default output. */
 	speakers: string[];
 	startMuted: boolean;
 	tools: {
@@ -87,7 +87,7 @@ export interface Config {
 }
 
 export const DEFAULT_CONFIG: Config = {
-	wakeWords: ['lull'],
+	wakeWords: ['sail'],
 	provider: 'claude',
 	providers: {
 		claude: { command: 'claude', model: 'sonnet', tools: ['WebSearch', 'WebFetch'] },
@@ -121,7 +121,12 @@ export const DEFAULT_CONFIG: Config = {
 };
 
 export function machineSettings(config: Config, canSpeak: boolean): MachineSettings {
-	return { provider: config.provider, speak: config.speak.enabled && canSpeak, ...config.timing };
+	return {
+		wake: wakeWords(config.wakeWords),
+		provider: config.provider,
+		speak: config.speak.enabled && canSpeak,
+		...config.timing
+	};
 }
 
 type Json = Record<string, unknown>;
@@ -193,7 +198,7 @@ function parseSpeech(v: unknown, where: string, problems: string[]): SpeechConfi
 	return null;
 }
 
-/** Claude Code names tools mcp__<server>__<tool>, and "lull" is Lull's own server. */
+/** Claude Code names tools mcp__<server>__<tool>, and "lull" is Sail's own server. */
 const SERVER_NAME = /^[a-z][a-z0-9_-]{0,47}$/;
 
 function parseServers(v: unknown, problems: string[]): Record<string, McpServer> {

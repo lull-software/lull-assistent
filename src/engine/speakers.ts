@@ -42,7 +42,7 @@ export function parseSinks(dump: unknown): Speaker[] {
 
 /** The output devices connected now. Fails without PipeWire. */
 export function listSpeakers(): Promise<Speaker[]> {
-	if (!onPath('pw-dump')) return Promise.reject(new Error('Lull needs PipeWire (pw-dump).'));
+	if (!onPath('pw-dump')) return Promise.reject(new Error('Sail needs PipeWire (pw-dump).'));
 	return new Promise((resolve, reject) => {
 		execFile(
 			'pw-dump',
