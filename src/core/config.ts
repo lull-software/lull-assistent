@@ -42,7 +42,13 @@ export interface Config {
 	wakeWords: string[];
 	provider: ProviderId;
 	providers: {
-		claude: { command: string; model: string; tools: string[] };
+		claude: {
+			command: string;
+			model: string;
+			tools: string[];
+			/** Keep a Claude Code started for the next question. */
+			ready: boolean;
+		};
 		codex: { command: string; model: string | null };
 		antigravity: { command: string; model: string | null };
 	};
@@ -90,7 +96,7 @@ export const DEFAULT_CONFIG: Config = {
 	wakeWords: ['sail'],
 	provider: 'claude',
 	providers: {
-		claude: { command: 'claude', model: 'sonnet', tools: ['WebSearch', 'WebFetch'] },
+		claude: { command: 'claude', model: 'sonnet', tools: ['WebSearch', 'WebFetch'], ready: true },
 		codex: { command: 'codex', model: null },
 		antigravity: { command: 'agy', model: null }
 	},

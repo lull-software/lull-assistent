@@ -169,6 +169,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			});
 	};
 	warmGate();
+	const askInstructions = () => instructionsFor('ask', spokenNames(config.wakeWords));
+	const readyProvider = () =>
+		providers[config.provider].ready?.(askInstructions(), paths.workspace);
+	readyProvider();
 	if (request && config.request && !isInstalled(speechModelId(config.request))) {
 		setProblem('request', 'The request model is not installed. Run: lull-sail setup');
 	}
@@ -415,6 +419,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		hearing++;
 		if (!stop.signal.aborted) apply({ type: 'spoken', id });
 	}
+
+	const closeProviders = () => {
+		for (const p of new Set(Object.values(providers))) p.close?.();
+	};
 
 	const thinkingAbout = (turnId: string) =>
 		state.phase.kind === 'thinking' && state.phase.turn.id === turnId;
@@ -693,7 +701,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			setProblem('gate', null);
 			warmGate();
 		}
-		if (!options.provider) providers = createProviders(next);
+		if (!options.provider && changed((c) => [c.provider, c.providers, c.tools])) {
+			closeProviders();
+			providers = createProviders(next);
+		}
+		readyProvider();
 		if (changed((c) => c.ideasDir)) notes.reset();
 		setProblem('config', nextProblems.length ? nextProblems.join('; ') : null);
 		apply({ type: 'settings', settings: machineSettings(next, canSpeak()) });
@@ -799,6 +811,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			for (const resolve of questions.values()) resolve({ allow: false, reason: 'Sail stopped.' });
 			questions.clear();
 			await Promise.allSettled([...running]);
+			closeProviders();
 			listen.close();
 			request?.close();
 			voice?.close();

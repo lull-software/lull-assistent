@@ -11,13 +11,14 @@ import {
 	hasTools
 } from '../../core/tools.ts';
 import { paths } from '../paths.ts';
-import type { Exit } from '../proc.ts';
+import { onPath, type Exit } from '../proc.ts';
+import { startClaude, type ClaudeProcess } from './claude-process.ts';
 import {
 	ProviderError,
 	classify,
 	lastError,
+	notInstalled,
 	obj,
-	runCli,
 	str,
 	type Provider,
 	type ProviderReply,
@@ -30,6 +31,7 @@ export interface ClaudeOptions {
 	model: string;
 	/** Built-in tools Claude may use without asking. Web search by default; nothing that edits or runs code. */
 	tools: string[];
+	ready: boolean;
 }
 
 /** MCP servers for Claude, written to a file only the user can read: their env may hold keys. */
@@ -75,12 +77,14 @@ const LOST = /no conversation found/i;
  * approve tool, which asks the user.
  */
 export function claudeArgs(
-	options: ClaudeOptions,
-	request: ProviderRequest,
+	options: Omit<ClaudeOptions, 'ready'>,
+	request: Pick<ProviderRequest, 'instructions' | 'resume'>,
 	mcp: ClaudeMcp | null = null
 ): string[] {
 	const args = [
 		'-p',
+		'--input-format',
+		'stream-json',
 		'--output-format',
 		'stream-json',
 		'--verbose',
@@ -142,20 +146,90 @@ export function claudeParser(resume: string | null): StreamParser {
 	};
 }
 
+const IDLE_MS = 5 * 60_000;
+const SPARE_CHECK_MS = 10 * 60_000;
+
+/**
+ * Keeps up to one Claude Code per conversation, and a spare that has started but was asked
+ * nothing, so a new question finds one waiting.
+ */
 export function claudeProvider(options: ClaudeOptions, mcp: ClaudeMcp | null = null): Provider {
+	interface Kept {
+		key: string;
+		/** Claude Code tells the model the date when it starts. */
+		day: string;
+		claude: ClaudeProcess;
+		idle?: NodeJS.Timeout;
+	}
+	let spare: Kept | null = null;
+	let kept: Kept[] = [];
+	let wanted: { instructions: string; cwd: string } | null = null;
+	let closed = false;
+
+	const start = (instructions: string, cwd: string, resume: string | null): Kept | null => {
+		const binary = onPath(options.command);
+		if (!binary) return null;
+		const args = claudeArgs(options, { instructions, resume }, mcp);
+		return {
+			key: instructions,
+			day: new Date().toDateString(),
+			claude: startClaude(binary, args, cwd, resume)
+		};
+	};
+	const usable = (k: Kept | null, instructions: string) =>
+		!!k && k.key === instructions && k.claude.alive && k.day === new Date().toDateString();
+
+	const prepare = () => {
+		if (closed || !wanted || !options.ready || usable(spare, wanted.instructions)) return;
+		spare?.claude.close();
+		spare = start(wanted.instructions, wanted.cwd, null);
+	};
+	const check = setInterval(prepare, SPARE_CHECK_MS).unref();
+
+	const take = ({ instructions, cwd, resume }: ProviderRequest): Kept | null => {
+		if (resume) {
+			const same = kept.find(
+				(k) => k.key === instructions && k.claude.sessionId === resume && k.claude.alive
+			);
+			if (same && !same.claude.busy) return same;
+			same?.claude.close();
+		} else if (usable(spare, instructions)) {
+			const ready = spare!;
+			spare = null;
+			return ready;
+		}
+		return start(instructions, cwd, resume);
+	};
+
 	return {
 		id: 'claude',
 		label: 'Claude',
 		command: options.command,
+		ready(instructions, cwd) {
+			wanted = { instructions, cwd };
+			prepare();
+		},
 		run(request, onText) {
-			return runCli(
-				this,
-				claudeArgs(options, request, mcp),
-				request.prompt,
-				request.cwd,
-				claudeParser(request.resume),
-				onText
-			);
+			const mine = take(request);
+			if (!mine) return notInstalled(this);
+			clearTimeout(mine.idle);
+			for (const k of kept) if (k !== mine && k.key === mine.key) k.claude.close();
+			kept = [...kept.filter((k) => k !== mine && k.claude.alive), mine];
+			const run = mine.claude.ask(request.prompt, claudeParser(request.resume), onText);
+			void run.exited.then(() => {
+				mine.idle = setTimeout(() => mine.claude.close(), IDLE_MS).unref();
+				prepare();
+			});
+			return run;
+		},
+		close() {
+			closed = true;
+			clearInterval(check);
+			spare?.claude.close();
+			for (const k of kept) {
+				clearTimeout(k.idle);
+				k.claude.close();
+			}
 		}
 	};
 }
