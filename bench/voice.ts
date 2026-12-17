@@ -3,7 +3,7 @@
 // words back. Usage:
 //   node bench/voice.ts [--threads 2] [--runs 3] [--voice F1] [--speed 1] [--as-written] [--verbose]
 // It reads the answers in bench/corpus-spoken.json the way the daemon does, with the installed
-// supertonic-3 and parakeet-v3 models (lull-assistent setup, with Dutch on). It plays nothing.
+// supertonic-3 and parakeet-v3 models (lull-sail setup, with Dutch on). It plays nothing.
 // --as-written leaves numbers as the answer wrote them, to compare.
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';

@@ -115,18 +115,18 @@ setTimeout(() => process.exit(0), Math.max(0, exit - (Date.now() - start)));
 
 const realModels = path.join(
 	process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'),
-	'lull-assistent',
+	'lull-sail',
 	'models'
 );
 for (const xdg of ['config', 'data', 'state', 'cache']) {
 	process.env[`XDG_${xdg.toUpperCase()}_HOME`] = path.join(dir, xdg);
-	fs.mkdirSync(path.join(dir, xdg, 'lull-assistent'), { recursive: true });
+	fs.mkdirSync(path.join(dir, xdg, 'lull-sail'), { recursive: true });
 }
-fs.symlinkSync(realModels, path.join(dir, 'data', 'lull-assistent', 'models'));
+fs.symlinkSync(realModels, path.join(dir, 'data', 'lull-sail', 'models'));
 process.env.PATH = `${bin}:${process.env.PATH}`;
-process.env.LULL_ASSISTENT_SOCKET = path.join(dir, 'daemon.sock');
+process.env.LULL_SAIL_SOCKET = path.join(dir, 'daemon.sock');
 fs.writeFileSync(
-	path.join(dir, 'config', 'lull-assistent', 'config.json'),
+	path.join(dir, 'config', 'lull-sail', 'config.json'),
 	JSON.stringify({
 		sounds: false,
 		notifications: false,

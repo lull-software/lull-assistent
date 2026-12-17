@@ -171,10 +171,10 @@ describe('tool servers in the config', () => {
 				}
 			}
 		});
-		const mcp = mcpConfig(config.tools, '/run/user/1000/lull-assistent/daemon.sock');
+		const mcp = mcpConfig(config.tools, '/run/user/1000/lull-sail/daemon.sock');
 		expect(Object.keys(mcp.mcpServers)).toEqual(['lull', 'mail']);
 		expect(mcp.mcpServers.lull?.args.at(-1)).toBe('mcp');
-		expect(mcp.mcpServers.lull?.env.LULL_ASSISTENT_SOCKET).toContain('daemon.sock');
+		expect(mcp.mcpServers.lull?.env.LULL_SAIL_SOCKET).toContain('daemon.sock');
 
 		const options = { command: 'claude', model: 'sonnet', tools: ['WebSearch'] };
 		const request = { prompt: 'p', instructions: 'i', cwd: '/tmp', resume: null };

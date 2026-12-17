@@ -17,9 +17,9 @@ import {
 
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.resolve(process.argv[2] ?? path.join(appDir, 'out/screenshots'));
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-assistent-shots-'));
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-sail-shots-'));
 const runtime = process.env.XDG_RUNTIME_DIR || scratch;
-const socket = path.join(runtime, `lull-assistent-shots-${process.pid}`, 'daemon.sock');
+const socket = path.join(runtime, `lull-sail-shots-${process.pid}`, 'daemon.sock');
 const SIZES = { desktop: [1100, 760], phone: [390, 844] };
 
 fs.mkdirSync(outDir, { recursive: true });
@@ -29,7 +29,7 @@ const app = await _electron.launch({
 	args: [appDir, '--ozone-platform=headless', '--force-device-scale-factor=2'],
 	env: {
 		...process.env,
-		LULL_ASSISTENT_SOCKET: socket,
+		LULL_SAIL_SOCKET: socket,
 		// Electron keeps its own profile here, away from a real copy of the app.
 		XDG_CONFIG_HOME: path.join(scratch, 'config')
 	}
@@ -87,7 +87,7 @@ try {
 	await shot('starting');
 	await connection({
 		state: 'offline',
-		reason: 'It did not start. Run lull-assistent doctor in a terminal to see why.',
+		reason: 'It did not start. Run lull-sail doctor in a terminal to see why.',
 		canStart: true
 	});
 	await text('did not start');

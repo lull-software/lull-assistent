@@ -179,7 +179,7 @@ if [[ -n ${2:-} ]]; then
 fi
 
 # A socket path where nothing listens, so a running daemon cannot change what is drawn.
-env "${language[@]}" LULL_ASSISTENT_SOCKET="$work/none.sock" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_SCALE_FACTOR=2 \
+env "${language[@]}" LULL_SAIL_SOCKET="$work/none.sock" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_SCALE_FACTOR=2 \
   QT_QPA_PLATFORMTHEME= QT_STYLE_OVERRIDE= \
   timeout 60 quickshell -p "$work/config" --no-color >"$work/log" 2>&1 </dev/null || true
 

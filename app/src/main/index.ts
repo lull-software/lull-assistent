@@ -42,7 +42,7 @@ function offline(reason: string) {
 
 /** How to start the daemon: the installed command, or this checkout's source with Node. */
 function daemonCommand(): [string, string[]] | null {
-	const installed = onPath('lull-assistent');
+	const installed = onPath('lull-sail');
 	if (installed) return [installed, ['daemon']];
 	const node = onPath('node');
 	const cli = path.join(repo, 'src/cli.ts');
@@ -96,8 +96,7 @@ async function attempt() {
 
 async function startDaemon() {
 	const command = daemonCommand();
-	if (!command)
-		throw new Error('lull-assistent was not found. The README has the steps to install it.');
+	if (!command) throw new Error('lull-sail was not found. The README has the steps to install it.');
 	setConnection({ state: 'starting' });
 	const child = spawn(command[0], command[1], { detached: true, stdio: 'ignore', env: childEnv() });
 	let exited = false;
@@ -111,7 +110,7 @@ async function startDaemon() {
 	}
 	// It may have exited because another copy was already running.
 	if (!client) await connectToDaemon();
-	if (!client) offline('It did not start. Run lull-assistent doctor in a terminal to see why.');
+	if (!client) offline('It did not start. Run lull-sail doctor in a terminal to see why.');
 }
 
 function showWindow() {
@@ -125,15 +124,11 @@ function updateTray() {
 	const connected = connection.state === 'connected' && lastStatus;
 	const muted = lastStatus?.muted ?? false;
 	tray.setToolTip(
-		!connected
-			? 'Lull assistent is not running'
-			: muted
-				? 'Lull assistent: muted'
-				: 'Lull assistent: listening'
+		!connected ? 'Lull Sail is not running' : muted ? 'Lull Sail: muted' : 'Lull Sail: listening'
 	);
 	tray.setContextMenu(
 		Menu.buildFromTemplate([
-			{ label: 'Open Lull assistent', click: showWindow },
+			{ label: 'Open Lull Sail', click: showWindow },
 			{
 				label: muted ? 'Unmute' : 'Mute',
 				enabled: Boolean(connected),
@@ -151,7 +146,7 @@ function createWindow() {
 		height: 720,
 		minWidth: 360,
 		minHeight: 520,
-		title: 'Lull assistent',
+		title: 'Lull Sail',
 		icon,
 		backgroundColor: '#0a0a0b',
 		autoHideMenuBar: true,
@@ -174,7 +169,7 @@ const allowed = new Set<string>(WINDOW_METHODS);
 
 ipcMain.handle('lull:call', async (_event, method: string, params: unknown) => {
 	if (!allowed.has(method)) throw new Error(`Unknown method ${method}`);
-	if (!client) throw new Error('Lull assistent is not running.');
+	if (!client) throw new Error('Lull Sail is not running.');
 	const call = client.call.bind(client) as (
 		method: string,
 		...params: unknown[]

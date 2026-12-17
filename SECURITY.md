@@ -1,6 +1,6 @@
 # Security
 
-Lull assistent listens to a microphone all day, so mistakes here matter. Please report a vulnerability privately through GitHub's "Report a vulnerability" on this repository, not in a public issue.
+Lull Sail listens to a microphone all day, so mistakes here matter. Please report a vulnerability privately through GitHub's "Report a vulnerability" on this repository, not in a public issue.
 
 ## What it promises
 

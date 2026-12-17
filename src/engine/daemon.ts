@@ -110,9 +110,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	if (loaded.problems.length) setProblem('config', loaded.problems.join('; '));
 
 	if (!isInstalled('silero-vad')) {
-		throw new MissingModelError(
-			'The voice detection model is not installed. Run: lull-assistent setup'
-		);
+		throw new MissingModelError('The voice detection model is not installed. Run: lull-sail setup');
 	}
 	// The listening model in use: the configured one, or Moonshine tiny while that one downloads.
 	let listening: SpeechConfig =
@@ -173,7 +171,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	};
 	warmGate();
 	if (request && config.request && !isInstalled(speechModelId(config.request))) {
-		setProblem('request', 'The request model is not installed. Run: lull-assistent setup');
+		setProblem('request', 'The request model is not installed. Run: lull-sail setup');
 	}
 
 	const input = options.input;
@@ -688,7 +686,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			setProblem(
 				'request',
 				next.request && !isInstalled(speechModelId(next.request))
-					? 'The request model is not installed. Run: lull-assistent setup'
+					? 'The request model is not installed. Run: lull-sail setup'
 					: null
 			);
 		}

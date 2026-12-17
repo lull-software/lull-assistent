@@ -99,7 +99,7 @@ export function findPlayer(): Player | null {
 				'--format',
 				'f32',
 				'-P',
-				'{ "application.name": "Lull assistent", "node.description": "Lull assistent" }',
+				'{ "application.name": "Lull Sail", "node.description": "Lull Sail" }',
 				...(speaker ? ['--target', speaker] : []),
 				'-'
 			]

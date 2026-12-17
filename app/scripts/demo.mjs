@@ -12,7 +12,7 @@ import { sampleHistory, sampleStatus, sampleTurn, startFakeDaemon } from './fake
 
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = process.env.XDG_RUNTIME_DIR || fs.mkdtempSync(path.join(os.tmpdir(), 'lull-demo-'));
-const socket = path.join(runtime, 'lull-assistent-demo', 'daemon.sock');
+const socket = path.join(runtime, 'lull-sail-demo', 'daemon.sock');
 
 const history = sampleHistory();
 const fake = await startFakeDaemon(socket, {
@@ -70,7 +70,7 @@ async function act({ route = 'ask', heard, request, reply }) {
 let stopped = false;
 const child = spawn(electron, [appDir, ...process.argv.slice(2)], {
 	stdio: 'inherit',
-	env: { ...process.env, LULL_ASSISTENT_SOCKET: socket }
+	env: { ...process.env, LULL_SAIL_SOCKET: socket }
 });
 const stop = async () => {
 	stopped = true;

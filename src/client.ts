@@ -41,7 +41,7 @@ export function connect(socketPath = paths.socket): Promise<Client> {
 				missing
 					? new DaemonError(
 							'not_running',
-							'Lull assistent is not running. Start it with: lull-assistent daemon'
+							'Lull Sail is not running. Start it with: lull-sail daemon'
 						)
 					: e
 			);

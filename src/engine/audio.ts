@@ -65,10 +65,7 @@ function recorderCommand(source: string | null): [string, string[]] | null {
 			'--latency',
 			'64ms'
 		];
-		args.push(
-			'-P',
-			'{ "application.name": "Lull assistent", "node.description": "Lull assistent" }'
-		);
+		args.push('-P', '{ "application.name": "Lull Sail", "node.description": "Lull Sail" }');
 		if (source) args.push('--target', source);
 		return ['pw-record', [...args, '-']];
 	}

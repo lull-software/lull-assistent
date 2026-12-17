@@ -251,7 +251,7 @@ describe('the QML', () => {
 
 	it('is the plugin the manifest names', () => {
 		const manifest = JSON.parse(fs.readFileSync(path.resolve(dir, '../manifest.json'), 'utf8'));
-		expect(manifest.id).toBe('software.lull.assistent');
+		expect(manifest.id).toBe('software.lull.sail');
 		expect(fs.existsSync(path.resolve(dir, '..', manifest.entryPoints.barWidget))).toBe(true);
 	});
 });

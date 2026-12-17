@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "id": "software.lull.assistent",
-  "name": "Lull assistent",
+  "id": "software.lull.sail",
+  "name": "Lull Sail",
   "version": "0.1.0",
   "author": "Lull Software",
   "license": "MIT",
-  "description": "Shows whether Lull assistent is listening, mutes it with a click, and shows the last answer.",
+  "description": "Shows whether Lull Sail is listening, mutes it with a click, and shows the last answer.",
   "kinds": ["bar-widget"],
   "entryPoints": {
     "barWidget": "omarchy/BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "Lull assistent",
+    "displayName": "Lull Sail",
     "description": "Whether Lull is listening. Click to mute, right-click for the last answer.",
     "category": "Productivity",
     "allowMultiple": false,

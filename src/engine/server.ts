@@ -47,7 +47,7 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 	if (created || path.basename(dir).startsWith(APP)) fs.chmodSync(dir, 0o700);
 	if (fs.existsSync(socketPath)) {
 		if (await socketAlive(socketPath)) {
-			throw new Error(`Lull assistent is already running (${socketPath}).`);
+			throw new Error(`Lull Sail is already running (${socketPath}).`);
 		}
 		fs.rmSync(socketPath, { force: true });
 	}

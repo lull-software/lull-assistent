@@ -243,7 +243,7 @@ export async function startFakeDaemon(
 		turns = [...turns.filter((t) => t.id !== turn.id), structuredClone(turn)];
 		broadcast({ event: 'turn', data: turn });
 	};
-	const configInfo = () => ({ path: '~/.config/lull-assistent/config.json', config, problems: [] });
+	const configInfo = () => ({ path: '~/.config/lull-sail/config.json', config, problems: [] });
 
 	function handle(method, params = {}) {
 		const failure = failures.get(method);

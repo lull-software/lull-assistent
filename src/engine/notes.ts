@@ -37,7 +37,7 @@ export function createNotes(dirOf: () => string) {
 				'---',
 				`created: ${localIso(note.created)}`,
 				`updated: ${localIso(turn.endedAt ?? turn.startedAt)}`,
-				'source: lull-assistent',
+				'source: lull-sail',
 				`provider: ${turn.provider}`,
 				...(turn.status === 'failed'
 					? [`error: ${JSON.stringify(turn.error?.code ?? 'failed')}`]

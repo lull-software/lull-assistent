@@ -99,7 +99,7 @@ export async function createSpeechEngine(
 ): Promise<SpeechEngine> {
 	const id = speechModelId(cfg);
 	if (!isInstalled(id)) {
-		throw new MissingModelError(`The ${id} model is not installed. Run: lull-assistent setup`);
+		throw new MissingModelError(`The ${id} model is not installed. Run: lull-sail setup`);
 	}
 	return cfg.engine === 'whisper.cpp' ? whisperCpp(cfg, wakeWords) : sherpaEngine(cfg);
 }
