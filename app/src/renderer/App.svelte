@@ -76,7 +76,7 @@
 				const hour = new Date().getHours();
 				return {
 					title: hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening',
-					sub: `Lull is listening. Say "Hey ${status.name || 'Lull'}" to ask something, or "I got an idea" to keep one.`
+					sub: `Sail is listening. Say "Hey ${status.name || 'Sail'}" to ask something, or "I got an idea" to keep one.`
 				};
 			}
 			case 'capturing':
@@ -89,7 +89,7 @@
 			case 'followup':
 				return {
 					title: 'Anything else?',
-					sub: `Go on without "Hey ${status.name || 'Lull'}", or say thanks.`
+					sub: `Go on without "Hey ${status.name || 'Sail'}", or say thanks.`
 				};
 			case 'talking':
 				return {
@@ -206,7 +206,7 @@
 							<button class="primary" type="button" onclick={() => lull.answer(true)}>Allow</button>
 							<button class="ghost" type="button" onclick={() => lull.answer(false)}>Don't</button>
 						</div>
-						<p class="small dim">With no answer, Lull says no after a minute.</p>
+						<p class="small dim">With no answer, Sail says no after a minute.</p>
 					</section>
 				{/if}
 

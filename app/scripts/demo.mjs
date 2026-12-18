@@ -23,7 +23,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const SCRIPT = [
 	{
-		heard: 'hey lull how far away is the moon',
+		heard: 'hey sail how far away is the moon',
 		request: 'How far away is the moon?',
 		reply:
 			'On average about 384,400 kilometres. Light covers that in a little over a second, and the Apollo crews took about three days.'

@@ -8,7 +8,7 @@ import { encodeWav } from './audio.ts';
 import { onPath } from './proc.ts';
 import { playOn } from './speakers.ts';
 
-// Short tones instead of speech: a chime when Lull starts listening, another when the answer
+// Short tones instead of speech: a chime when Sail starts listening, another when the answer
 // is in. They are generated once into the cache, so nothing ships as a binary asset.
 
 const RATE = 24_000;
@@ -97,7 +97,7 @@ export function createFeedback(
 			const message = notification(turn);
 			if (!message) return;
 			run(notifier, [
-				'--app-name=Lull',
+				'--app-name=Lull Sail',
 				`--urgency=${turn.status === 'failed' ? 'normal' : 'low'}`,
 				escape(message.title),
 				escape(message.body)
@@ -107,7 +107,7 @@ export function createFeedback(
 			if (!enabled().notifications || !notifier) return;
 			const body = [question.detail, 'Say yes or no, or answer in the app.'].filter(Boolean);
 			run(notifier, [
-				'--app-name=Lull',
+				'--app-name=Lull Sail',
 				'--urgency=normal',
 				escape(question.title),
 				escape(body.join('\n\n'))

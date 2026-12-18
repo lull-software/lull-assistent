@@ -17,7 +17,7 @@ export function words(text: string): string[] {
 	return n ? n.split(' ') : [];
 }
 
-/** Words that may come before the wake word: "hey Lull", "okay Lull", "hé Lull". */
+/** Words that may come before the wake word: "hey Sail", "okay Sail", "hé Sail". */
 const GREETINGS = new Set([
 	'hey',
 	'hi',
@@ -34,6 +34,7 @@ const GREETINGS = new Set([
 	'he',
 	'hee',
 	'hoi',
+	'hoy',
 	'ay',
 	'eh',
 	'hay',
@@ -41,37 +42,40 @@ const GREETINGS = new Set([
 ]);
 
 /**
- * Spellings the speech models produce for "Lull". Measured on 168 synthetic clips: the models
- * wrote lull, lol and lul most of the time (docs/benchmarks.md).
+ * What speech models write for "Sail": sale, sell, cell, syle, sales, sailed (docs/benchmarks.md).
+ * Most are everyday words, "sail" included, so one counts as the name only after a greeting or
+ * in front of a request.
  */
-const LULL_ALIASES = ['lull', 'lul', 'lol', 'loll', 'lulu', 'lall', 'lulls', 'lo'];
-/**
- * Spellings of "Lull" that are everyday Dutch words. With Dutch on, "lol" and "lul" count only
- * after a greeting, and "hallo" is only a greeting.
- */
-const DUTCH_WORDS = new Set(['lul', 'lol', 'lo', 'hallo']);
-/** Spellings that are also common words, so only the local model may treat them as the name. */
-const LULL_WEAK = [
-	'hel',
-	'heel',
-	'helo',
-	'halolo',
-	'low',
-	'law',
-	'log',
-	'well',
-	'whoa',
-	'halo',
-	'hallo',
-	'halal',
+const SAIL = /^(?:s|c(?=[eiy])|z(?=[ae]i|ee))[aeiouy]{1,4}l(?:l|e|le)?(?:s|ed)?$/;
+
+/** Greetings nobody puts before the everyday words. "So, sale prices ..." and "he sailed" are talk. */
+const CALLS = new Set([
+	'hey',
+	'hay',
+	'hi',
+	'hoi',
+	'hoy',
 	'hello',
-	'little',
-	'lil',
-	'lou',
-	'loo',
-	'louth',
-	'long'
-];
+	'hallo',
+	'okay',
+	'ok',
+	'oke',
+	'zeg'
+]);
+
+/** Words a request starts with. "Is" is not one: "sale is until Friday". */
+const REQUESTS = new Set(
+	(
+		'what whats how hows who whos where wheres when why which can could would will do does did should ' +
+		'tell give show find search look check read open close start stop play pause resume skip next ' +
+		'turn set put make add create write translate summarize summarise explain remind remember note ' +
+		'call send mail email text book list help calculate convert mute unmute launch go run please lets ' +
+		'i im id ive ' +
+		'wat hoe hoeveel wie waar wanneer waarom welke welk kan kun kunt zou wil doe vertel geef toon ' +
+		'zoek kijk lees open sluit start stop speel pauzeer zet maak voeg schrijf vertaal leg herinner ' +
+		'onthoud noteer bel stuur laat help reken stel ik'
+	).split(' ')
+);
 
 /** Short forms that speech models write for spoken words, so "Mr. AI" is mister AI. */
 const SHORT_FORMS: Record<string, string> = {
@@ -96,48 +100,31 @@ export function nameWords(text: string): string[] {
 }
 
 export interface WakeWords {
-	/** Names, and spellings that count as a name on their own, as words joined by spaces. */
-	strong: Set<string>;
-	/**
-	 * Spellings that count as the name only after a greeting ("hé lul"). Alone at the start they
-	 * are everyday Dutch words ("Lol, dat was grappig", "lul niet zo"), so there only the local
-	 * model may take them. Empty unless the listening model hears Dutch.
-	 */
-	greeted: Set<string>;
-	/** Spellings that only make the local model look closer. */
-	weak: Set<string>;
+	/** Names, as words joined by spaces. They count at the start of a sentence. */
+	names: Set<string>;
 	/** Names of five letters or more, without spaces. A spelling close to one makes the model look. */
 	near: string[];
-	/** The shape of a misheard "Lull" right after a greeting ("hey Lowe"). Only makes the model look. */
-	fuzzy: RegExp | null;
+	/** "Sail" is one of the names. */
+	sail: boolean;
 	longest: number;
 }
 
-export function wakeWords(configured: string[], { dutch = false } = {}): WakeWords {
-	const strong = new Set<string>();
-	const greeted = new Set<string>();
-	const weak = new Set<string>();
+export function wakeWords(configured: string[]): WakeWords {
+	const names = new Set<string>();
 	const near: string[] = [];
-	let fuzzy: RegExp | null = null;
+	let sail = false;
 	for (const raw of configured) {
 		const w = nameWords(raw);
 		while (w.length > 1 && GREETINGS.has(w[0]!)) w.shift();
 		const name = w.join(' ');
-		if (!name) continue;
-		strong.add(name);
-		if (name === 'lull') {
-			for (const a of LULL_ALIASES) (dutch && DUTCH_WORDS.has(a) ? greeted : strong).add(a);
-			for (const a of LULL_WEAK) if (!(dutch && DUTCH_WORDS.has(a))) weak.add(a);
-			fuzzy = /^l[aeiouy][a-z]{0,2}$/;
-		} else if (w.join('').length >= 5) near.push(w.join(''));
+		if (name === 'sail') sail = true;
+		else if (name) {
+			names.add(name);
+			if (w.join('').length >= 5) near.push(w.join(''));
+		}
 	}
-	for (const s of strong) {
-		greeted.delete(s);
-		weak.delete(s);
-	}
-	const all = [...strong, ...greeted, ...weak];
-	const longest = Math.max(1, ...all.map((s) => s.split(' ').length));
-	return { strong, greeted, weak, near, fuzzy, longest };
+	const longest = Math.max(1, ...[...names].map((s) => s.split(' ').length));
+	return { names, near, sail, longest };
 }
 
 export function spokenNames(configured: string[]): string[] {
@@ -149,13 +136,13 @@ export function spokenNames(configured: string[]): string[] {
 		const key = nameWords(typed.join(' ')).join(' ');
 		if (!key || seen.has(key)) continue;
 		seen.add(key);
-		out.push(key === 'lull' ? 'Lull' : typed.join(' '));
+		out.push(key === 'sail' ? 'Sail' : typed.join(' '));
 	}
 	return out;
 }
 
 export function displayName(configured: string[]): string {
-	return spokenNames(configured).find((n) => n !== 'Lull') ?? 'Lull';
+	return spokenNames(configured)[0] ?? 'Sail';
 }
 
 export interface WakeHit {
@@ -164,15 +151,33 @@ export interface WakeHit {
 }
 
 export function findWake(text: string, wake: WakeWords): WakeHit | null {
-	const w = nameWords(text);
+	const w = unglue(nameWords(text), wake);
 	for (let i = 0; i < Math.min(w.length, 3); i++) {
 		for (let n = wake.longest; n >= 1; n--) {
-			const run = w.slice(i, i + n).join(' ');
-			if (wake.strong.has(run) || (i > 0 && wake.greeted.has(run))) return { rest: w.slice(i + n) };
+			if (wake.names.has(w.slice(i, i + n).join(' '))) return { rest: w.slice(i + n) };
 		}
+		const rest = w.slice(i + 1);
+		if (wake.sail && meansSail(w[i]!, w[i - 1], rest)) return { rest };
 		if (!GREETINGS.has(w[i]!)) return null;
 	}
 	return null;
+}
+
+function meansSail(word: string, before: string | undefined, rest: string[]): boolean {
+	if (!SAIL.test(word)) return false;
+	if (REQUESTS.has(rest[0]!) || findIdeaOpener(rest)) return true;
+	const sure = word === 'sail' || word === 'sale';
+	// "Okay, sell it" is talk, and "hey cell" with nothing after it is a call.
+	return before ? CALLS.has(before) && (sure || !rest.length) : sure && !rest.length;
+}
+
+/** "HeySale, what is ...": speech models write a greeting and the name as one word. */
+function unglue(w: string[], wake: WakeWords): string[] {
+	const name = /^(?:hey|hay|hee|hoi|hooi|hoy|hi|hallo|hello|okay)([a-z]{3,})$/.exec(
+		w[0] ?? ''
+	)?.[1];
+	const glued = name && (wake.names.has(name) || (wake.sail && SAIL.test(name)));
+	return glued ? ['hey', name, ...w.slice(1)] : w;
 }
 
 const VOWELS = new Set('aeiouy');
@@ -212,7 +217,8 @@ const IDEA_OPENERS: RegExp[] = [
 	/^(?:just )?got (?:an|a|another) idea\b/,
 	/^(?:quick|new|random|small|crazy|wild|another) idea\b/,
 	/^idea\b/,
-	/^note to self\b/,
+	// Speech models write "note to self" as "not to self" or "up to self".
+	/^[a-z]+ to self\b/,
 	/^(?:make|take) a note\b/,
 	/^(?:write|jot|note) (?:this |that |it )?down\b/,
 	/^ik heb (?:een |net een )?(?:goed |nieuw )?idee(?:tje)?\b/,
@@ -259,24 +265,32 @@ const HINTS = new Set([
 ]);
 
 export function hasHint(text: string, wake: WakeWords): boolean {
-	const w = words(text);
-	if (w.some((x) => HINTS.has(x))) return true;
+	if (words(text).some((x) => HINTS.has(x))) return true;
 	const n = nameWords(text);
 	for (let i = 0; i < Math.min(n.length, 3); i++) {
 		for (let k = 1; k <= wake.longest + 1 && i + k <= n.length; k++) {
 			const run = n.slice(i, i + k);
-			const spaced = run.join(' ');
-			if (wake.strong.has(spaced) || wake.greeted.has(spaced) || wake.weak.has(spaced)) return true;
+			if (wake.names.has(run.join(' '))) return true;
 			if (wake.near.some((name) => nearName(run.join(''), name))) return true;
 		}
 	}
-	// "Hey Lowe, what is ...": a short l-word right after a greeting may be the name, misheard.
-	const head = w.slice(0, 3);
-	const { fuzzy } = wake;
-	if (!fuzzy) return false;
-	if (head.some((x, i) => i > 0 && GREETINGS.has(head[i - 1]!) && fuzzy.test(x))) return true;
-	// "Heylul, what is ...": the speech model wrote the greeting and the name as one word.
-	return /^(?:hey|hay|he|hi|hoi|ho|hallo|hello)l[aeiouy]?l?$/.test(head[0] ?? '');
+	return false;
+}
+
+const isName = (run: string, wake: WakeWords) =>
+	wake.names.has(run) || (wake.sail && SAIL.test(run));
+
+/** The words of an utterance without the assistant's name, so "Sail, stop" reads as "stop". */
+function withoutName(text: string, wake: WakeWords): string[] {
+	const w = nameWords(text);
+	const out: string[] = [];
+	for (let i = 0; i < w.length;) {
+		let n = wake.longest;
+		while (n > 0 && !isName(w.slice(i, i + n).join(' '), wake)) n--;
+		if (!n) out.push(w[i]!);
+		i += n || 1;
+	}
+	return out;
 }
 
 const CANCEL = [
@@ -297,8 +311,8 @@ const CANCEL = [
 ];
 
 /** A short utterance that only says "never mind". */
-export function isCancel(text: string): boolean {
-	const w = words(text).filter((x) => !GREETINGS.has(x));
+export function isCancel(text: string, wake: WakeWords): boolean {
+	const w = withoutName(text, wake).filter((x) => !GREETINGS.has(x));
 	const n = w.join(' ');
 	return w.length <= 4 && CANCEL.some((c) => n === c || n.startsWith(c + ' '));
 }
@@ -334,15 +348,15 @@ const HUSH = new Set([
 ]);
 
 /**
- * "Stop" while Lull reads an answer aloud. The microphone hears Lull too, so the whole utterance
- * must say stop, or end with the name and stop ("... Lull, stop"): an answer that merely
+ * "Stop" while Sail reads an answer aloud. The microphone hears Sail too, so the whole utterance
+ * must say stop, or end with the name and stop ("... Sail, stop"): an answer that merely
  * contains the word must not cut itself off.
  */
-export function isHush(text: string): boolean {
-	const w = words(text);
-	const plain = w.filter((x) => !GREETINGS.has(x) && !LULL_ALIASES.includes(x)).join(' ');
-	if (HUSH.has(plain)) return true;
-	const name = w.findLastIndex((x) => LULL_ALIASES.includes(x));
+export function isHush(text: string, wake: WakeWords): boolean {
+	const plain = withoutName(text, wake).filter((x) => !GREETINGS.has(x));
+	if (HUSH.has(plain.join(' '))) return true;
+	const w = nameWords(text);
+	const name = w.findLastIndex((x) => isName(x, wake));
 	return name >= 0 && HUSH.has(w.slice(name + 1).join(' '));
 }
 
@@ -376,9 +390,8 @@ const CLOSERS = new Set([
 ]);
 
 /** "Thanks" after an answer: the conversation is over, nothing goes to the provider. */
-export function isCloser(text: string): boolean {
-	const w = words(text).filter((x) => !LULL_ALIASES.includes(x));
-	return CLOSERS.has(w.join(' '));
+export function isCloser(text: string, wake: WakeWords): boolean {
+	return CLOSERS.has(withoutName(text, wake).join(' '));
 }
 
 // The whole utterance must be the answer. A "yes" inside other talk does not approve anything,
@@ -437,17 +450,12 @@ const NO = new Set([
 	'liever niet'
 ]);
 
-const answer = (text: string) =>
-	words(text)
-		.filter((x) => !LULL_ALIASES.includes(x))
-		.join(' ');
-
-export function isYes(text: string): boolean {
-	return YES.has(answer(text));
+export function isYes(text: string, wake: WakeWords): boolean {
+	return YES.has(withoutName(text, wake).join(' '));
 }
 
-export function isNo(text: string): boolean {
-	return NO.has(answer(text));
+export function isNo(text: string, wake: WakeWords): boolean {
+	return NO.has(withoutName(text, wake).join(' '));
 }
 
 const SEND = [

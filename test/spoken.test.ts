@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isHush } from '../src/core/phrases.ts';
+import { isHush, wakeWords } from '../src/core/phrases.ts';
 import {
 	languageOf,
 	plainSpeech,
@@ -15,8 +15,8 @@ const turn = (reply: string, patch: Partial<Turn> = {}): Turn => ({
 	conversationId: 'c',
 	route: 'ask',
 	provider: 'claude',
-	heard: 'hey lull',
-	request: 'hey lull',
+	heard: 'hey sail',
+	request: 'hey sail',
 	reply,
 	status: 'done',
 	error: null,
@@ -26,7 +26,7 @@ const turn = (reply: string, patch: Partial<Turn> = {}): Turn => ({
 	...patch
 });
 
-describe('what Lull says aloud', () => {
+describe('what Sail says aloud', () => {
 	it('reads Markdown as plain sentences, without addresses, code or tags', () => {
 		const reply = [
 			'## Tokyo time',
@@ -138,15 +138,24 @@ describe('what Lull says aloud', () => {
 	});
 });
 
-describe('stopping Lull while it talks', () => {
+describe('stopping Sail while it talks', () => {
+	const wake = wakeWords(['sail', 'Jarvis']);
+
 	it('stops on a plain "stop", in English or Dutch, with or without the name', () => {
-		for (const said of ['Stop.', 'Lull, stop!', 'Hey Lull, be quiet.', 'hou op', 'Lol stop maar']) {
-			expect(isHush(said), said).toBe(true);
+		for (const said of [
+			'Stop.',
+			'Sail, stop!',
+			'Hey Sail, be quiet.',
+			'hou op',
+			'Sale stop maar',
+			'Jarvis, stop'
+		]) {
+			expect(isHush(said, wake), said).toBe(true);
 		}
 	});
 
 	it('stops when the name and "stop" end what the microphone heard over the answer', () => {
-		expect(isHush('it is twelve degrees with a light breeze Lull stop')).toBe(true);
+		expect(isHush('it is twelve degrees with a light breeze Sail stop', wake)).toBe(true);
 	});
 
 	it('does not stop for its own words that contain "stop"', () => {
@@ -155,7 +164,7 @@ describe('stopping Lull while it talks', () => {
 			'Stop the timer first, then start a new one.',
 			'It is time to stop.'
 		]) {
-			expect(isHush(said), said).toBe(false);
+			expect(isHush(said, wake), said).toBe(false);
 		}
 	});
 });

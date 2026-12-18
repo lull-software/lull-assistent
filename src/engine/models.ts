@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { paths } from './paths.ts';
 
-// Every model Lull can download, pinned by SHA-256 of each file it loads. A file whose hash
+// Every model Sail can download, pinned by SHA-256 of each file it loads. A file whose hash
 // does not match is deleted and never loaded.
 
 const SHERPA = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models';

@@ -12,8 +12,8 @@ Rules for the Omarchy bar widget. The root [`AGENTS.md`](../AGENTS.md) applies t
 ## UI rules (from Omarchy's plugin guide)
 
 - Every `Text` sets `textFormat: Text.PlainText`. Use the `PlainText` component in `LullCard.qml`; never `Label`, rich text or Markdown.
-- Every string comes from `strings.t()` and exists in `i18n/en.json` and `i18n/nl.json`. Keep `%1` whole. Words Lull must hear stay in English in every language ("thanks"), because its speech model is English.
-- Left click mutes, as Omarchy's microphone widget does, except while Lull asks a question: then it opens the card with Allow and Don't. Right click opens the card, as the media widget does.
+- Every string comes from `strings.t()` and exists in `i18n/en.json` and `i18n/nl.json`. Keep `%1` whole. Words Sail must hear stay in English in every language ("thanks"), because its speech model is English.
+- Left click mutes, as Omarchy's microphone widget does, except while Sail asks a question: then it opens the card with Allow and Don't. Right click opens the card, as the media widget does.
 - Every animation duration is `Style.duration(ms)`.
 
 ## Testing

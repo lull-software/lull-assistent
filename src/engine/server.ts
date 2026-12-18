@@ -120,7 +120,7 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 				if (!ROUTES.includes(route))
 					throw new BadRequest('bad_request', 'route must be ask or idea.');
 				const turnId = daemon.say(text, route);
-				if (!turnId) throw new BadRequest('busy', 'Lull is still answering. Cancel it first.');
+				if (!turnId) throw new BadRequest('busy', 'Sail is still answering. Cancel it first.');
 				return { turnId };
 			}
 			case 'history': {

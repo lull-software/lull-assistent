@@ -143,7 +143,7 @@ try {
 
 	const moon = sampleTurn('moon', 0, {
 		request: 'How far away is the moon?',
-		heard: 'hey lull how far away is the moon',
+		heard: 'hey sail how far away is the moon',
 		status: 'thinking',
 		reply: 'On average about 384,400 kilometres. Light covers that in'
 	});
@@ -153,7 +153,7 @@ try {
 
 	const invite = sampleTurn('invite', 0, {
 		request: 'Put the dentist on Friday at ten in my calendar',
-		heard: 'hey lull put the dentist on friday at ten in my calendar',
+		heard: 'hey sail put the dentist on friday at ten in my calendar',
 		status: 'thinking',
 		reply: ''
 	});
@@ -171,7 +171,7 @@ try {
 
 	const task = sampleTurn('task', 0, {
 		request: 'Have an agent add a dark mode to the app',
-		heard: 'hey lull have an agent add a dark mode to the app',
+		heard: 'hey sail have an agent add a dark mode to the app',
 		status: 'thinking',
 		reply: ''
 	});
@@ -192,7 +192,7 @@ try {
 	// A draft to send sits in its own box with a Copy button. A test never writes to a clipboard.
 	const email = sampleTurn('email', 0, {
 		request: 'Write a short email to Sam that I will be ten minutes late for the standup',
-		heard: 'hey lull write a short email to sam that i will be ten minutes late for the standup',
+		heard: 'hey sail write a short email to sam that i will be ten minutes late for the standup',
 		reply:
 			"Here's a short email for Sam.\n\n```\nHi Sam,\n\nI'll be about ten minutes late for the standup. Start without me, and I'll catch up on the notes.\n\nThanks,\nAlex\n```"
 	});
@@ -230,7 +230,7 @@ try {
 	await tab('Chat');
 	await page.getByLabel('Question').waitFor();
 	await shot('chat', { fullPage: true });
-	fake.failNext('say', 'busy', 'Lull is still answering. Cancel it first.');
+	fake.failNext('say', 'busy', 'Sail is still answering. Cancel it first.');
 	await page.getByLabel('Question').fill('What is the time in Tokyo?');
 	await page.getByRole('button', { name: 'Ask', exact: true }).last().click();
 	await text('still answering');
@@ -279,7 +279,7 @@ try {
 	await page.getByRole('button', { name: 'Keep it' }).click();
 
 	const name = page.getByLabel('Name to call it');
-	await name.fill('lull, mister AI');
+	await name.fill('mister AI, Sail');
 	await name.blur();
 	await text('needs no "Hey mister AI"');
 	await shot('settings-name', { fullPage: true });
@@ -293,13 +293,13 @@ try {
 	const downloadProblem = {
 		code: 'download',
 		message:
-			'The parakeet-v3 speech model did not download (fetch failed). Lull listens with moonshine-tiny-en and tries again when it restarts.'
+			'The parakeet-v3 speech model did not download (fetch failed). Sail listens with moonshine-tiny-en and tries again when it restarts.'
 	};
 	fake.set({ download: null, problems: [downloadProblem] });
 	await text('could not set up the speech model for Dutch');
 	await shot('settings-download-failed', { fullPage: true });
 	fake.set({ problems: [], engines: { ...sampleStatus().engines, listen: 'parakeet-v3' } });
-	await text('Lull answers in the language you speak');
+	await text('Sail answers in the language you speak');
 	await shot('settings-dutch', { fullPage: true });
 
 	await page.getByRole('radio', { name: 'Warm' }).click();
@@ -320,7 +320,7 @@ try {
 			{
 				code: 'voice',
 				message:
-					'The supertonic-3 voice did not download (fetch failed). Lull shows answers without reading them and tries again when it restarts.'
+					'The supertonic-3 voice did not download (fetch failed). Sail shows answers without reading them and tries again when it restarts.'
 			}
 		]
 	});

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Turn } from '../core/types.ts';
 
-// Ideas become Markdown notes with YAML frontmatter, readable by Lull, Obsidian or any editor.
+// Ideas become Markdown notes with YAML frontmatter, readable by Sail, Obsidian or any editor.
 // A conversation keeps one note: a follow-up ("and it should also ...") rewrites the same file.
 
 interface Open {

@@ -20,7 +20,7 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 `id` is any number or string, echoed in the response. An error looks like this:
 
 ```json
-{ "id": 2, "error": { "code": "busy", "message": "Lull is still answering. Cancel it first." } }
+{ "id": 2, "error": { "code": "busy", "message": "Sail is still answering. Cancel it first." } }
 ```
 
 | Method                     | Params                                      | Result                                                                   |
@@ -28,7 +28,7 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 | `status`                   |                                             | `Status`                                                                 |
 | `subscribe`                |                                             | `Status`, then events on the same connection                             |
 | `mute`, `unmute`, `toggle` |                                             | `Status`. Muting stops the recorder, so the microphone is closed         |
-| `cancel`                   |                                             | `Status`. Drops a capture, stops a running request or stops Lull talking |
+| `cancel`                   |                                             | `Status`. Drops a capture, stops a running request or stops Sail talking |
 | `say`                      | `{"text": "...", "route": "ask" \| "idea"}` | `{"turnId": "..."}`. A typed request, as if spoken                       |
 | `history`                  | `{"limit": 50}`                             | `TurnRecord[]`, oldest first                                             |
 | `clearHistory`             |                                             | `null`                                                                   |
@@ -43,9 +43,9 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 
 Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `failed`.
 
-`ask` is for Lull's own MCP server: Claude Code calls it before a tool that is not allowed outright. It is refused at once when no request is running or another question waits. A question also ends with no when the request is cancelled or ends.
+`ask` is for Sail's own MCP server: Claude Code calls it before a tool that is not allowed outright. It is refused at once when no request is running or another question waits. A question also ends with no when the request is cancelled or ends.
 
-Lull starts reading an answer aloud while it still streams in, and the phase is `talking` from then on. `cancel` then stops the voice and the answer still arrives. A second `cancel` stops the request.
+Sail starts reading an answer aloud while it still streams in, and the phase is `talking` from then on. `cancel` then stops the voice and the answer still arrives. A second `cancel` stops the request.
 
 A `Speaker` is `{"name", "description", "default", "connected"}`. `name` is what `speakers` in the config holds, `default` marks the system's default output now, and a picked device that is not there, such as a speaker that is switched off, comes with `"connected": false`. The list is sorted by `description`.
 
@@ -69,7 +69,7 @@ After `subscribe`, the daemon sends events without an `id`:
 | Field      | Meaning                                                                                                                                                                                                                                                                       |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `phase`    | `listening`, `capturing` (taking down a request), `thinking` (waiting for the provider), `talking` (reading the answer or a voice sample aloud, also while the answer still streams in) or `followup` (a few seconds after an answer, when speech continues the conversation) |
-| `name`     | The first name the user gave the assistant besides Lull, as typed, such as `mister AI`. Else `Lull`                                                                                                                                                                           |
+| `name`     | The first of the assistant's names, as typed, such as `mister AI`. `Sail` when there is none                                                                                                                                                                                  |
 | `muted`    | The microphone is closed                                                                                                                                                                                                                                                      |
 | `speaking` | Someone is talking right now. It never says what                                                                                                                                                                                                                              |
 | `route`    | `ask` or `idea` while capturing, thinking, talking about an answer or in a follow-up, else `null`                                                                                                                                                                             |
@@ -79,7 +79,7 @@ After `subscribe`, the daemon sends events without an `id`:
 | `question` | While thinking: `{"id", "title", "detail", "askedAt"}`, a tool call that waits for the user's yes or no. Else `null`                                                                                                                                                          |
 | `problems` | `[{"code", "message"}]`: things the user can fix, such as a missing model or a microphone that failed                                                                                                                                                                         |
 | `engines`  | `{"listen", "request", "gate", "voice"}`: the models in use. `voice` is `null` when answers are not read aloud                                                                                                                                                                |
-| `download` | `{"model", "done", "total"}` in bytes while the daemon downloads the listening model or the voice you chose, else `null`. Lull listens and shows answers meanwhile                                                                                                            |
+| `download` | `{"model", "done", "total"}` in bytes while the daemon downloads the listening model or the voice you chose, else `null`. Sail listens and shows answers meanwhile                                                                                                            |
 | `stats`    | Counts since the daemon started, and its CPU (`cpuPercent` over the last minute) and memory                                                                                                                                                                                   |
 
 Background speech never appears in a status or event. `draft` and `turn` only hold speech the gate sent on.

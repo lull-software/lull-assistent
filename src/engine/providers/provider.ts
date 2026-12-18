@@ -2,7 +2,7 @@ import type { ProviderId, TurnError } from '../../core/types.ts';
 import { childEnv, jsonLines, onPath, spawnTracked, type Exit } from '../proc.ts';
 
 // Each provider is the official CLI the user is already signed in to, started once per turn.
-// Lull never sees a password, token or API key. A follow-up resumes the CLI's own session, so
+// Sail never sees a password, token or API key. A follow-up resumes the CLI's own session, so
 // the provider keeps the context (T3 Code works the same way).
 
 export interface ProviderRequest {

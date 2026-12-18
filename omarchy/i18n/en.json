@@ -27,7 +27,7 @@
   "turn.saved": "Saved to your ideas",
   "turn.cancelled": "Cancelled",
   "question.label": "%1 wants to",
-  "question.hint": "Say \"yes\" or \"no\". With no answer, Lull says no after a minute.",
+  "question.hint": "Say \"yes\" or \"no\". With no answer, Sail says no after a minute.",
   "failure.limit": "%1 hit its usage limit.",
   "failure.not_signed_in": "Sign in to %1 first.",
   "failure.not_installed": "%1 is not installed.",

@@ -1,4 +1,4 @@
-# Builds a test recording: a room with background talk, and a user who asks Lull three things.
+# Builds a test recording: a room with background talk, and a user who asks Sail three things.
 # Speech comes from Piper voices, so no real person's voice is recorded.
 #
 #   uv run --with piper-tts --with numpy python -I bench/session.py <piper-voices-dir> <out.wav>
@@ -17,7 +17,7 @@ VOICES = {
     "tv": "en_GB-alan-medium",
 }
 
-# (who, text, what Lull should do) or (None, seconds of quiet).
+# (who, text, what Sail should do) or (None, seconds of quiet).
 SESSION = [
     ("tv", "The weather has been so weird this week", "ignore"),
     (None, 1.5),
@@ -29,7 +29,7 @@ SESSION = [
     (None, 0.9),
     ("user", "a lamp that dims the lights when the kids fall asleep", "idea content"),
     (None, 12),
-    ("user", "Hey Lull, what is the capital of Australia", "ask"),
+    ("user", "Hey Sail, what is the capital of Australia", "ask"),
     (None, 2.5),
     ("user", "And what about New Zealand", "follow-up"),
     (None, 12),

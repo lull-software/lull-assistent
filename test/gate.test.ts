@@ -12,38 +12,41 @@ import {
 } from '../src/core/phrases.ts';
 import { INSTRUCTIONS, instructionsFor } from '../src/core/prompts.ts';
 
-const lull = wakeWords(['lull']);
+const sail = wakeWords(['sail']);
 
 describe('the rules in front of the local model', () => {
 	it('hears the wake word, also as the speech model misspells it', () => {
-		expect(ruleGate('Hey Lull, what is the capital of Australia?', lull, true)).toEqual({
+		expect(ruleGate('Hey Sail, what is the capital of Australia?', sail, true)).toEqual({
 			route: 'ask',
 			complete: true,
 			by: 'wake'
 		});
-		expect(ruleGate('Lol, how long should I boil an egg', lull, true)).toMatchObject({
+		expect(ruleGate('Sale, how long should I boil an egg', sail, true)).toMatchObject({
 			route: 'ask'
 		});
-		expect(ruleGate('Hey Lull', lull, true)).toEqual({ route: 'ask', complete: false, by: 'wake' });
+		expect(ruleGate('Hey Sail', sail, true)).toEqual({ route: 'ask', complete: false, by: 'wake' });
 	});
 
 	it('hears idea openers with or without the name', () => {
-		expect(ruleGate('Hey, I got an idea', lull, true)).toEqual({
+		expect(ruleGate('Hey, I got an idea', sail, true)).toEqual({
 			route: 'idea',
 			complete: false,
 			by: 'phrase'
 		});
-		expect(ruleGate('Note to self, the spare key is under the blue pot', lull, true)).toEqual({
+		expect(ruleGate('Note to self, the spare key is under the blue pot', sail, true)).toEqual({
 			route: 'idea',
 			complete: true,
 			by: 'phrase'
 		});
-		expect(ruleGate('Okay Lull, write down that we need oat milk', lull, true)).toMatchObject({
+		expect(ruleGate('Not to self, the spare key is under the pot', sail, true)).toMatchObject({
+			route: 'idea'
+		});
+		expect(ruleGate('Okay Sail, write down that we need oat milk', sail, true)).toMatchObject({
 			route: 'idea',
 			by: 'wake'
 		});
 		expect(
-			ruleGate('Ik heb een idee, een app die je planten water geeft', lull, true)
+			ruleGate('Ik heb een idee, een app die je planten water geeft', sail, true)
 		).toMatchObject({ route: 'idea' });
 	});
 
@@ -53,23 +56,52 @@ describe('the rules in front of the local model', () => {
 			'We should get pizza tonight',
 			'Ik ga even koffie halen'
 		]) {
-			expect(ruleGate(text, lull, true)).toEqual(NONE);
+			expect(ruleGate(text, sail, true)).toEqual(NONE);
 		}
 	});
 
-	it('asks the model only when a word hints at Lull', () => {
-		expect(ruleGate('I have no idea what time the train leaves', lull, true)).toBe('model');
-		expect(ruleGate('I have no idea what time the train leaves', lull, false)).toEqual(NONE);
-		expect(ruleGate('He said he had a great idea for the party', lull, true)).toBe('model');
-		// The listening model wrote "Lull" as "Lowe" in the end-to-end test.
-		expect(ruleGate('Hey, Lowe. What is the capital of Australia?', lull, true)).toBe('model');
-		expect(ruleGate('Lowe said the capital is Canberra', lull, true)).toEqual(NONE);
+	it('asks the model only when a word hints at Sail', () => {
+		expect(ruleGate('I have no idea what time the train leaves', sail, true)).toBe('model');
+		expect(ruleGate('I have no idea what time the train leaves', sail, false)).toEqual(NONE);
+		expect(ruleGate('He said he had a great idea for the party', sail, true)).toBe('model');
+	});
+
+	it('tells "sale" the name from "sale" the word', () => {
+		for (const text of [
+			'Hey sale, the lamp in the kitchen is too bright',
+			'Sale. Remind me to call the dentist',
+			'HeySale, what is the capital of Australia?',
+			'He sailed, translate good morning into Japanese',
+			'Sales, what is 12% of 85?',
+			'Hé Syle, hoe laat is het in Tokio?',
+			'Heesel, laat een agent een donkere modus toevoegen',
+			'Hey cell, play something calm'
+		]) {
+			expect(ruleGate(text, sail, true), text).toMatchObject({ route: 'ask', by: 'wake' });
+		}
+		expect(ruleGate('Hey Sale', sail, true)).toMatchObject({ route: 'ask', complete: false });
+		expect(ruleGate('Hé sale, ik heb een idee voor een lamp die dimt', sail, true)).toMatchObject({
+			route: 'idea'
+		});
+		for (const text of [
+			'Sale ends on Friday, so we should go soon',
+			'Sail ends on Friday',
+			'Hey, sales called about the invoice again',
+			'So, sale prices only count in the store',
+			'Okay, sell it if you want to',
+			'Sell the old one first',
+			'Hé, zal ik je even helpen?',
+			'Hé, sale is pas volgende week hoor',
+			'He sailed across the lake'
+		]) {
+			expect(ruleGate(text, sail, true), text).toEqual(NONE);
+		}
 	});
 
 	it('answers to another name when configured', () => {
 		const jarvis = wakeWords(['jarvis']);
 		expect(ruleGate('Hey Jarvis, what time is it', jarvis, true)).toMatchObject({ route: 'ask' });
-		expect(ruleGate('Hey Lull, what time is it', jarvis, false)).toEqual(NONE);
+		expect(ruleGate('Hey Sail, what time is it', jarvis, false)).toEqual(NONE);
 	});
 
 	it('treats a broken model reply as no', () => {
@@ -83,7 +115,7 @@ describe('the rules in front of the local model', () => {
 });
 
 describe('names the user types', () => {
-	const mister = wakeWords(['lull', 'hey mister AI']);
+	const mister = wakeWords(['sail', 'hey mister AI']);
 	const jarvis = wakeWords(['Jarvis']);
 
 	it('hears a name of more than one word, as the speech models write it', () => {
@@ -91,7 +123,7 @@ describe('names the user types', () => {
 			'Heyyy mister AI, what time is it in Tokyo',
 			'Mr. A. I., what is the weather tomorrow',
 			'Okay Mr. Ai, set a timer for ten minutes',
-			'Hey Lull, what time is it in Tokyo'
+			'Hey Sail, what time is it in Tokyo'
 		]) {
 			expect(ruleGate(text, mister, true)).toMatchObject({
 				route: 'ask',
@@ -127,66 +159,40 @@ describe('names the user types', () => {
 	});
 
 	it('shows and passes on the names as typed', () => {
-		expect(spokenNames(['hey mister AI', 'lull', 'Mister  AI', ' '])).toEqual([
+		expect(spokenNames(['hey mister AI', 'sail', 'Mister  AI', ' '])).toEqual([
 			'mister AI',
-			'Lull'
+			'Sail'
 		]);
-		expect(displayName(['Jarvis', 'lull'])).toBe('Jarvis');
-		expect(displayName(['lull', 'hey mister AI', 'Jarvis'])).toBe('mister AI');
-		expect(displayName(['lull'])).toBe('Lull');
-		expect(displayName([])).toBe('Lull');
-		const prompt = modelMessages('Mr. Aye, set a timer', { names: ['Lull', 'mister AI'] })[0]!
+		expect(displayName(['Jarvis', 'sail'])).toBe('Jarvis');
+		expect(displayName(['sail', 'hey mister AI'])).toBe('Sail');
+		expect(displayName([])).toBe('Sail');
+		const prompt = modelMessages('Mr. Aye, set a timer', { names: ['Sail', 'mister AI'] })[0]!
 			.content;
 		expect(prompt).toContain('"mister AI"');
 		expect(prompt.endsWith('Answer with JSON only.')).toBe(true);
 		// The default prompt stays the same, so the model server keeps its cache.
-		expect(modelMessages('x', { names: ['Lull'] })).toEqual(modelMessages('x'));
-		expect(instructionsFor('ask', ['Lull'])).toBe(INSTRUCTIONS.ask);
-		expect(instructionsFor('idea', ['Lull', 'mister AI'])).toBe(
+		expect(modelMessages('x', { names: ['Sail'] })).toEqual(modelMessages('x'));
+		expect(instructionsFor('ask', ['Sail'])).toBe(INSTRUCTIONS.ask);
+		expect(instructionsFor('idea', ['Sail', 'mister AI'])).toBe(
 			`${INSTRUCTIONS.idea} The user also calls you "mister AI".`
 		);
 	});
 });
 
 describe('with Dutch on', () => {
-	const nl = wakeWords(['lull'], { dutch: true });
-
-	it('takes "lol" and "lul" as the name after a greeting, and lets the model judge them alone', () => {
-		for (const text of [
-			'Hé lul, hoe laat is het in Tokio?',
-			'Zeg lol, wat voor weer wordt het morgen?',
-			'Oké lul, wat staat er morgen in mijn agenda?',
-			'Hallo Lull, hoe lang moet een ei koken?'
-		]) {
-			expect(ruleGate(text, nl, true)).toMatchObject({ route: 'ask', by: 'wake' });
-		}
-		expect(ruleGate('Lol, dat filmpje was echt grappig.', nl, true)).toBe('model');
-		expect(ruleGate('Lul niet zo, dat weet je best.', nl, true)).toBe('model');
-		// Without Dutch, a bare "lol" stays the name: English speakers rarely say it aloud.
-		expect(ruleGate('Lol, how long should I boil an egg', lull, true)).toMatchObject({
-			route: 'ask'
-		});
-	});
-
 	it('hears "hallo" as a greeting only', () => {
-		expect(ruleGate('Hallo, hoe gaat het met je vandaag?', nl, true)).toEqual(NONE);
-		expect(ruleGate('Hallo, how long should I boil an egg', lull, true)).toBe('model');
-	});
-
-	it('lets the model judge a greeting written together with the name', () => {
-		expect(ruleGate('Heylul, wat is de hoofdstad van Australië?', nl, true)).toBe('model');
-		expect(ruleGate('Heyl. What is the capital of Australia?', lull, true)).toBe('model');
+		expect(ruleGate('Hallo, hoe gaat het met je vandaag?', sail, true)).toEqual(NONE);
 	});
 
 	it('knows Dutch replies', () => {
-		expect(isYes('Ja, doe maar.')).toBe(true);
-		expect(isYes('Prima.')).toBe(false);
-		expect(isNo('Nee, niet doen.')).toBe(true);
-		expect(isNo('Nein.')).toBe(true);
-		expect(isCloser('Dank je wel!')).toBe(true);
-		expect(isCancel('Laat maar zitten.')).toBe(true);
+		expect(isYes('Ja, doe maar.', sail)).toBe(true);
+		expect(isYes('Prima.', sail)).toBe(false);
+		expect(isNo('Nee, niet doen.', sail)).toBe(true);
+		expect(isNo('Nein.', sail)).toBe(true);
+		expect(isCloser('Dank je wel!', sail)).toBe(true);
+		expect(isCancel('Laat maar zitten.', sail)).toBe(true);
 		expect(endsWithSendPhrase('en voeg melk toe, dat was het')).toBe(true);
-		expect(ruleGate('Ik heb een ideetje, een lamp die dimt', nl, true)).toMatchObject({
+		expect(ruleGate('Ik heb een ideetje, een lamp die dimt', sail, true)).toMatchObject({
 			route: 'idea'
 		});
 	});
@@ -203,9 +209,10 @@ describe('with Dutch on', () => {
 
 describe('phrases during a request', () => {
 	it('knows never mind, thanks and that is it', () => {
-		expect(isCancel('Never mind.')).toBe(true);
-		expect(isCancel('never mind the weather, what about tomorrow')).toBe(false);
-		expect(isCloser('Thanks!')).toBe(true);
+		expect(isCancel('Never mind.', sail)).toBe(true);
+		expect(isCancel('never mind the weather, what about tomorrow', sail)).toBe(false);
+		expect(isCloser('Thanks!', sail)).toBe(true);
+		expect(isCloser('Thanks, Jarvis', wakeWords(['Jarvis']))).toBe(true);
 		expect(endsWithSendPhrase('and add milk, that is it')).toBe(true);
 	});
 });

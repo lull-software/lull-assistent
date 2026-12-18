@@ -142,7 +142,7 @@ describe('output devices', () => {
 	});
 });
 
-describe('where Lull plays', () => {
+describe('where Sail plays', () => {
 	it('plays on every picked device that is connected, or the default output when none is picked', async () => {
 		pipewire();
 		expect(await playOn([])).toEqual([null]);
@@ -157,7 +157,7 @@ describe('where Lull plays', () => {
 
 	it('plays on the default output when PipeWire cannot list the devices', async () => {
 		process.env.PATH = dir;
-		await expect(listSpeakers()).rejects.toThrow('Lull needs PipeWire (pw-dump).');
+		await expect(listSpeakers()).rejects.toThrow('Sail needs PipeWire (pw-dump).');
 		expect(await playOn([SCARLETT])).toEqual([null]);
 		pipewire(null);
 		await expect(listSpeakers()).rejects.toThrow(/pw-dump failed/);

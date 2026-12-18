@@ -31,14 +31,14 @@ export function notification(turn: TurnRecord): { title: string; body: string } 
 	if (turn.status === 'done') {
 		if (turn.route === 'idea')
 			return { title: 'Idea saved', body: noteTitle(turn.reply) ?? 'Idea' };
-		return { title: 'Lull', body: clip(turn.reply, 600) };
+		return { title: 'Sail', body: clip(turn.reply, 600) };
 	}
 	if (turn.status !== 'failed' || !turn.error) return null;
 	const why = failureReason(turn);
 	if (turn.route === 'idea' && turn.note) {
 		return { title: 'Idea saved without an answer', body: `${why} Your words are in the note.` };
 	}
-	return { title: 'Lull could not answer', body: why };
+	return { title: 'Sail could not answer', body: why };
 }
 
 export function clip(text: string, max: number): string {

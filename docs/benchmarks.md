@@ -32,23 +32,22 @@ What decided it:
 
 ## The gate
 
-`bench/gate.ts` runs the gate over what each speech model wrote for the 168 English clips (172 with Dutch for Parakeet). A false trigger is a background sentence the gate sent on. A miss is a request it dropped.
+`bench/gate.ts` runs the gate over what each speech model wrote for the 256 English clips: 64 sentences in four voices, 38 of them background talk. A false trigger is a background sentence the gate sent on. A miss is a request it dropped.
 
-| Transcripts from     | False triggers | Missed requests | Local model calls | Model time per call (median) |
-| -------------------- | -------------- | --------------- | ----------------- | ---------------------------- |
-| Moonshine tiny       | 0 of 88        | 12 of 80        | 41                | 234 ms                       |
-| Whisper base.en, GPU | 0 of 88        | 15 of 80        | 38                | 235 ms                       |
-| Parakeet v3          | 0 of 90        | 13 of 82        | 32                | 232 ms                       |
+| Transcripts from | False triggers | Missed requests | Missed with the rules alone | Local model calls | Model time per call (median) |
+| ---------------- | -------------- | --------------- | --------------------------- | ----------------- | ---------------------------- |
+| Moonshine tiny   | 0 of 152       | 11 of 104       | 13 of 104                   | 21                | 242 ms                       |
+| Parakeet v3      | 0 of 152       | 8 of 104        | 8 of 104                    | 19                | 243 ms                       |
 
-The local model is llama3.2:1b in Ollama on the GPU. For comparison, on the Moonshine transcripts:
+One run each, with llama3.2:1b in Ollama on the GPU at temperature 0.
 
-- The rules alone missed 27 of 80 requests, with no false triggers.
-- The model alone, on every utterance, missed 42 of 80 with 168 calls.
-- qwen2.5:0.5b in the same cascade missed fewer requests but sent 8 to 9 background sentences on.
+The name "Sail" sounds like "sale", and the speech models mostly write "Sale", or "sell", "cell", "syle" and "sailed". So none of these counts by itself. "Sail" and "sale" count after a greeting ("Hey sale, ..."), and all of them count in front of a word that starts a request ("Sale, how far is ..."). "Sale ends on Friday" and "So, sale prices ..." are dropped. The local model is not asked about these words: it took "Sale ends on Friday" and "Sales were up a lot" for requests in every voice.
+
+8 background sentences with such words were there while the rule was written. 14 sentences came after it, 6 requests and 8 background ones. On those, the rule as it was first let 3 of 32 background clips through, all "Okay, sell it if you want to", and missed 3 of 24 requests on Moonshine and 1 of 24 on Parakeet. 14 Dutch ones gave 3 of 32, all "Oké, sell out noemen ze dat", and 3 of 24. The rule was then changed for "sell", so the table has no false triggers.
 
 About 137 ms of each model call is Ollama's fixed overhead, whatever the prompt.
 
-What this does not show: the corpus is small and was written by the same person who tuned the prompt, and one extra example in the prompt cut recall by about 8 points. Most misses are requests where the speech model wrote "Lull" as an everyday word. The numbers are optimistic for a real room.
+What this does not show: the corpus is small and was written by the same person who tuned the rules and the prompt, and one extra example in the prompt once cut recall by about 8 points. The numbers are optimistic for a real room.
 
 ## Names
 
@@ -59,7 +58,7 @@ What this does not show: the corpus is small and was written by the same person 
 | Moonshine tiny, English clips | 0 of 16            | 18 of 24               | 1 of 24             | 8                 |
 | Parakeet v3, 2 threads        | 0 of 16            | 21 of 32               | 1 of 32             | 4                 |
 
-"Before" is the same transcripts judged by the previous version, which only matched a name of one word. One run each, with the local model at temperature 0. Moonshine wrote "mister A.I." as "Mr. AI", "Mr. Aye", "Mystery, I" or "Mr. Air", and "Jarvis" as "Javis" or "Jorvis". Parakeet wrote "Mr. AI" in most clips. The rules count "Mr." as "mister" and letters spoken one by one as one word, so "Mr. A. I." is "mister AI". A spelling close to a name, where one vowel may stand for another, goes to the local model instead of counting at once. The rules alone missed 8 of 24 on Moonshine and 5 of 32 on Parakeet.
+"Before" is the same transcripts judged by the version before that, which only matched a name of one word. One run each, with the local model at temperature 0. With the assistant renamed to Sail the prompt changed. On newly spoken clips of the same sentences, 0 of 16 background clips got through either way, Moonshine missed 4 of 24 requests where the prompt before missed 2, and Parakeet missed 2 of 32 both times. Moonshine wrote "mister A.I." as "Mr. AI", "Mr. Aye", "Mystery, I" or "Mr. Air", and "Jarvis" as "Javis" or "Jorvis". Parakeet wrote "Mr. AI" in most clips. The rules count "Mr." as "mister" and letters spoken one by one as one word, so "Mr. A. I." is "mister AI". A spelling close to a name, where one vowel may stand for another, goes to the local model instead of counting at once. The rules alone missed 8 of 24 on Moonshine and 5 of 32 on Parakeet.
 
 These are 12 sentences in synthetic voices, and the person who wrote the matching also picked the names. A short or common name fires on everyday talk. With the name "AI", the rules take "AI is changing everything" as a request.
 
@@ -74,18 +73,13 @@ With "English and Dutch" chosen, Parakeet v3 listens instead of Moonshine tiny, 
 | Parakeet v3, 1        | 204 Dutch             | 369 ms                 | 368 ms                | 1018 MB       | 9.9%        |
 | Parakeet v3, 2        | 204 Dutch             | 215 ms                 | 486 ms                | 986 MB        | 9.9%        |
 
-One run each. Lull uses one thread. A second one saves about 150 ms per sentence for a third more CPU, and both write the same words. The gate then judged what Parakeet wrote (`node bench/gate.ts llama3.2:1b <stt-results.json> --corpus bench/corpus-nl.json --dutch`).
+One run each. Sail uses one thread. A second one saves about 150 ms per sentence for a third more CPU, and both write the same words. The gate then judged what Parakeet wrote (`node bench/gate.ts llama3.2:1b <stt-results.json> --corpus bench/corpus-nl.json --dutch`), with 14 sentences more than in the table above, 232 clips.
 
-| Version                | Background sent on | Requests missed | Short replies read right | Local model calls |
-| ---------------------- | ------------------ | --------------- | ------------------------ | ----------------- |
-| Before Dutch was added | 35 of 96           | 15 of 80        | 19 of 28                 | 57                |
-| With Dutch on          | 1 of 96            | 2 of 80         | 28 of 28                 | 61                |
+| Background sent on | Requests missed | Missed with the rules alone | Short replies read right | Local model calls |
+| ------------------ | --------------- | --------------------------- | ------------------------ | ----------------- |
+| 0 of 128           | 5 of 104        | 9 of 104                    | 28 of 28                 | 24                |
 
-One run each. Before, "Lol, dat filmpje was echt grappig" and "Lul niet zo" counted as the name, "Hallo, hoe gaat het" looked like a misheard "Hallo Lull", and the local model took "ik heb geen idee" for an idea. With Dutch on, "lol" and "lul" count only after a greeting, "hallo" is only a greeting, and the local model gets Dutch rules and five Dutch examples. Parakeet often writes "Hé Lull" as "Hey lul" or as one word, "Heylul". The one background sentence sent on was "Ten zei dat ze een idee had", where Parakeet misheard "Zij".
-
-The Dutch rules were written after looking at the failures on the first 30 sentences, so those numbers are optimistic. 14 sentences were written after the tuning and then added. On them the gate sent 0 of 32 background clips on and missed 1 of 24 requests, where the version before Dutch sent 18 on and missed 4.
-
-English with Dutch on was measured on the 172 clips of the speech-to-text corpus. Parakeet's transcripts gave 0 of 90 false triggers and 9 of 82 misses with the Dutch prompt, against 14 of 82 with the English one. With Dutch off nothing changes. The prompt is the same as before, and Moonshine's numbers above stay at 0 of 88 and 12 of 80.
+One run. Dutch voices read "Sail" by Dutch spelling rules, so `clips.py` gives them "Seel", which is how a Dutch speaker says it. Parakeet wrote most of those as "Hey sale", and glued some to the greeting, as "Heesel". "Sale" is a Dutch word too, and "Sale begint morgen" and "Hé, sale is pas volgende week hoor" are dropped, like "Hé, zal ik je even helpen?". The local model gets Dutch rules and five Dutch examples only with Dutch on.
 
 ## The voice
 
@@ -101,9 +95,9 @@ node bench/voice.ts --threads 2 --runs 3
 | 2       | 636 ms              | 1074 ms              | 0.17                     | 0.36 s                   | 2.8%                 | 1.1%               |
 | 4       | 544 ms              | 873 ms               | 0.15                     | 0.61 s                   | 3.9%                 | 2.8%               |
 
-3 runs of the 13 answers per row, 357 English and 282 Dutch words. "First words" is the time to make the first sentence once the answer is in. Loading the model took 430 to 470 ms and added 188 MB of memory. Lull loads it when a spoken request starts, while the provider thinks, and drops it after ten idle minutes.
+3 runs of the 13 answers per row, 357 English and 282 Dutch words. "First words" is the time to make the first sentence once the answer is in. Loading the model took 430 to 470 ms and added 188 MB of memory. Sail loads it when a spoken request starts, while the provider thinks, and drops it after ten idle minutes.
 
-Lull uses two threads. They bring the first words 450 ms sooner than one thread, for a quarter more CPU. Four threads save another 90 ms for 70% more.
+Sail uses two threads. They bring the first words 450 ms sooner than one thread, for a quarter more CPU. Four threads save another 90 ms for 70% more.
 
 The thread count does not change the voice, but every take is new, so the word errors move from row to row. A second set of 3 runs on two threads gave 606 ms to the first words, 0.35 s of CPU per second, and 2.5% and 2.1% word errors. Most of what is left is "crews" heard as "cruise", "3 PM" written as "3 p.m." and "9:20" as "920".
 
@@ -123,11 +117,11 @@ With `--as-written`, numbers stay as the answer wrote them. Two threads, 3 runs:
 | 1.5   | 56.2 and 55.3 s            | 419 and 418 ms      | 20.4% and 21.0%      | 12.8% and 12.1%    |
 | 1.7   | 44.4 and 43.0 s            | 386 and 378 ms      | 51.5% and 62.5%      | 42.6% and 55.3%    |
 
-The time to say the answers includes the 0.6 s between sentences, which stays the same at every speed. From 0.85 to 1.15 the words come back as well as at 1. At 1.3 a few short words go missing, such as "you", "het" and once the one-word sentence "Canberra". At 1.5 two sentences a run came out without sound, and Parakeet missed a fifth of the English words. Slower is not clearer: at 0.7 Dutch had 11% word errors. So Lull takes 0.85 to 1.3, and Settings offers 0.85, 1, 1.15 and 1.3.
+The time to say the answers includes the 0.6 s between sentences, which stays the same at every speed. From 0.85 to 1.15 the words come back as well as at 1. At 1.3 a few short words go missing, such as "you", "het" and once the one-word sentence "Canberra". At 1.5 two sentences a run came out without sound, and Parakeet missed a fifth of the English words. Slower is not clearer: at 0.7 Dutch had 11% word errors. So Sail takes 0.85 to 1.3, and Settings offers 0.85, 1, 1.15 and 1.3.
 
 A faster voice makes its first sentence sooner, because there is less sound to make. CPU per second of speech stays between 0.30 and 0.36 s from 0.7 to 1.3, so a faster answer also costs less CPU.
 
-What this does not show: the answers are short and were written for the bench, and Parakeet is not a person listening. Nothing here rates how the voice sounds, only whether its words come back. Lull hearing itself through speakers is not measured either.
+What this does not show: the answers are short and were written for the bench, and Parakeet is not a person listening. Nothing here rates how the voice sounds, only whether its words come back. Sail hearing itself through speakers is not measured either.
 
 ## End to end
 
@@ -144,7 +138,7 @@ Answer time through the Claude adapter, one run each: 2.1 s for a new question, 
 
 ## From question to first word
 
-`bench/answer.ts` asks Claude five short questions the way the daemon does, each with the MCP servers from the config and without, in alternating order, and saves each answer's events with their times. `bench/first-word.ts` runs the daemon live with three stand-ins: a microphone that plays "Hey Lull, what is the capital of Australia" from the end-to-end recording, a Claude that replays the saved answers with their timing, and a player that notes when the first sound arrives and plays nothing. Parakeet v3, Silero VAD, the local gate model and the voice are real.
+`bench/answer.ts` asks Claude five short questions the way the daemon does, each with the MCP servers from the config and without, in alternating order, and saves each answer's events with their times. `bench/first-word.ts` runs the daemon live with three stand-ins: a microphone that plays "Hey Sail, what is the capital of Australia" from the end-to-end recording, a Claude that replays the saved answers with their timing, and a player that notes when the first sound arrives and plays nothing. Parakeet v3, Silero VAD, the local gate model and the voice are real.
 
 ```sh
 node bench/answer.ts --runs 5 --record answers
@@ -161,7 +155,7 @@ Claude (Sonnet) through the adapter, in milliseconds after it started. Two sets 
 | The answer is in     | 2127                         | 1803 to 2481 | 1854            | 1521 to 2029 |
 | Claude Code exited   | 2916                         | 2566 to 3226 | 2442            | 2087 to 2660 |
 
-The MCP servers were Lull's own, which answers `initialize` in 104 ms, and a Thunderbird mail server started with `uv`, which takes 465 ms (5 runs each). Claude Code waits for both before it asks the model. After the answer it tidies up for another 787 ms, or 582 ms without the servers. Lull used to wait for that, and for the whole answer, before it said a word.
+The MCP servers were Sail's own, which answers `initialize` in 104 ms, and a Thunderbird mail server started with `uv`, which takes 465 ms (5 runs each). Claude Code waits for both before it asks the model. After the answer it tidies up for another 787 ms, or 582 ms without the servers. Sail used to wait for that, and for the whole answer, before it said a word.
 
 From the end of the question to the first sound, 6 rounds of 2 questions per side, in alternating order, with the same five recorded answers on both sides. Every question was answered and read:
 
@@ -170,7 +164,7 @@ From the end of the question to the first sound, 6 rounds of 2 questions per sid
 | Before: reading once Claude exited           | 6524 ms | 5890 to 6817 ms |
 | After: reading from the first whole sentence | 5103 ms | 4671 to 5278 ms |
 
-That is 1.4 s sooner. Of the 5.1 s left, 1.9 s is Lull making sure you are done: voice detection waits for 0.5 s of silence, and Lull waits 1.4 s more in case the request goes on (`timing.endSilenceMs`). Claude's first sentence takes about 1.6 s, as above. The rest is the transcript, the gate and the voice's first sentence. Each question starts a new daemon, so the voice makes its first sentence right after it loaded.
+That is 1.4 s sooner. Of the 5.1 s left, 1.9 s is Sail making sure you are done: voice detection waits for 0.5 s of silence, and Sail waits 1.4 s more in case the request goes on (`timing.endSilenceMs`). Claude's first sentence takes about 1.6 s, as above. The rest is the transcript, the gate and the voice's first sentence. Each question starts a new daemon, so the voice makes its first sentence right after it loaded.
 
 What this does not cover: Claude's own speed changes with the network and the load on Anthropic's side, and the replay plays five answers recorded in one evening. The stand-in player leaves out PipeWire starting a stream. It is one question, said by one voice, in a quiet recording.
 
@@ -189,7 +183,7 @@ The cost follows how much audio the loudness gate lets through to voice detectio
 ## Not measured yet
 
 - A real room, with other people, music and television at different distances from the microphone.
-- Lull's own voice through speakers into the microphone: whether "stop" is heard over it, and whether its last words stay out of the follow-up.
+- Sail's own voice through speakers into the microphone: whether "stop" is heard over it, and whether its last words stay out of the follow-up.
 - Codex and Antigravity answering a request. Both test accounts were out of quota, so only their error paths ran.
 - Power on a laptop battery.
 - Memory has not been tuned. Most of the 213 MB is ONNX Runtime and the two models.

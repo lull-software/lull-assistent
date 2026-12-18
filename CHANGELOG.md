@@ -3,10 +3,11 @@
 ## 0.1.0 (unreleased)
 
 - The project is called Lull Sail now: the repository, the command `lull-sail`, the service, the bar widget `software.lull.sail` and the folders. Settings, history and models stay when you stop the old daemon with `lull-assistent service uninstall` and rename `lull-assistent` to `lull-sail` in `~/.config`, `~/.local/share` and `~/.local/state`.
+- The assistant is called Sail: "Hey Sail, ...". Speech models write "sale", which counts after a greeting or in front of a request. The first name in `wakeWords` is the one the app and the bar show. "Stop", "yes", "no" and "thanks" now also work with a name of your own ("Jarvis, stop").
 - Tools: Claude can use MCP servers from `tools.servers`. Tools in `allow` run at once, and every other tool waits for a spoken "yes", the app, the bar card or `lull-sail allow`.
-- Dutch: pick "English and Dutch" in Settings, and the daemon downloads Parakeet and switches to it when it is ready. Dutch replies ("ja, doe maar", "nee", "dank je"), greetings ("hallo", "zeg", "oké") and gate examples. With Dutch on, "lol" and "lul" count as Lull only after a greeting.
+- Dutch: pick "English and Dutch" in Settings, and the daemon downloads Parakeet and switches to it when it is ready. Dutch replies ("ja, doe maar", "nee", "dank je"), greetings ("hallo", "zeg", "oké") and gate examples.
 - Names of your own, also of more than one word, such as "mister AI". "Mr." counts as "mister", letters spoken one by one as one word, and a name that comes out a little wrong goes to the local model. The app and the bar say "Hey" with your name.
-- Speakers: Lull talks and chimes on the system's default output or on the devices picked in Settings or with `lull-sail speakers`, all at once. A picked device that is switched off is skipped, and with none connected Lull uses the default output.
+- Speakers: Sail talks and chimes on the system's default output or on the devices picked in Settings or with `lull-sail speakers`, all at once. A picked device that is switched off is skipped, and with none connected Sail uses the default output.
 - T3 Code: with `tools.t3`, Claude can read T3 Code projects and threads, and start a thread or send it a message after you say yes.
 
 - The daemon: loudness gate, Silero VAD, Moonshine tiny, a three-tier gate with a local model in Ollama, and a state machine for requests, ideas, follow-ups and cancelling.

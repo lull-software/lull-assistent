@@ -221,7 +221,7 @@ async function whisperCpp(
 		if (i > 600) throw new Error('whisper-server did not start within 30 s');
 		await new Promise((r) => setTimeout(r, 50));
 	}
-	// Spelling the names out steers Whisper toward "Lull" instead of "lol" or "low".
+	// Spelling the names out steers Whisper toward "Sail" instead of "sale".
 	const prompt = wakeWords.map((w) => w[0]!.toUpperCase() + w.slice(1)).join(', ') + '.';
 	return {
 		label: speechLabel(cfg),

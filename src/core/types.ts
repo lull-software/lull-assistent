@@ -17,7 +17,7 @@ export type GateSource = 'wake' | 'phrase' | 'model' | 'none';
 
 export interface GateVerdict {
 	route: RouteId | 'none';
-	/** True when the utterance already holds the request, false when it only opens one ("hey Lull"). */
+	/** True when the utterance already holds the request, false when it only opens one ("hey Sail"). */
 	complete: boolean;
 	by: GateSource;
 }

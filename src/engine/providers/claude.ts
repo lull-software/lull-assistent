@@ -71,7 +71,7 @@ const LOST = /no conversation found/i;
 /**
  * Claude Code in print mode, on the user's own subscription. `--restricted` drops the tools that
  * run code or edit files and ignores settings files, so only the tools named here and the
- * servers in the MCP config exist. A call to a tool that is not allowed outright goes to Lull's
+ * servers in the MCP config exist. A call to a tool that is not allowed outright goes to Sail's
  * approve tool, which asks the user.
  */
 export function claudeArgs(

@@ -27,7 +27,7 @@
   "turn.saved": "Bewaard bij je ideeën",
   "turn.cancelled": "Geannuleerd",
   "question.label": "%1 wil",
-  "question.hint": "Zeg \"yes\" of \"no\". Zonder antwoord zegt Lull na een minuut nee.",
+  "question.hint": "Zeg \"yes\" of \"no\". Zonder antwoord zegt Sail na een minuut nee.",
   "failure.limit": "%1 heeft de gebruikslimiet bereikt.",
   "failure.not_signed_in": "Log eerst in bij %1.",
   "failure.not_installed": "%1 is niet geïnstalleerd.",

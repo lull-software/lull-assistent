@@ -1,7 +1,7 @@
 import type { Config, McpServer } from './config.ts';
 import { clip } from './messages.ts';
 
-// Tools Claude may use while it answers. Lull's own MCP server, "lull", is Claude Code's
+// Tools Claude may use while it answers. Sail's own MCP server, "lull", is Claude Code's
 // permission prompt: a call to a tool that is not allowed outright goes to the user first.
 
 export const LULL_SERVER = 'lull';
@@ -11,10 +11,10 @@ export function enabledServers(servers: Record<string, McpServer>): [string, Mcp
 	return Object.entries(servers).filter(([, s]) => s.enabled);
 }
 
-/** Lull's T3 Code tools that only read. The others ask first. */
+/** Sail's T3 Code tools that only read. The others ask first. */
 export const T3_READ_TOOLS = ['t3_projects', 't3_recent', 't3_threads', 't3_thread'];
 
-/** True when Claude gets any MCP tool, so Lull's own server has to start. */
+/** True when Claude gets any MCP tool, so Sail's own server has to start. */
 export function hasTools(tools: Config['tools']): boolean {
 	return tools.t3 || enabledServers(tools.servers).length > 0;
 }

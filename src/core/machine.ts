@@ -1,4 +1,12 @@
-import { isCancel, isCloser, isHush, isNo, isYes, endsWithSendPhrase } from './phrases.ts';
+import {
+	isCancel,
+	isCloser,
+	isHush,
+	isNo,
+	isYes,
+	endsWithSendPhrase,
+	type WakeWords
+} from './phrases.ts';
 import { languageOf, readable, spokenAnswer, type Lang } from './spoken.ts';
 import type {
 	GateVerdict,
@@ -16,12 +24,14 @@ import type {
 // Nothing in here touches audio, processes, files or clocks.
 
 export interface MachineSettings {
+	/** The assistant's names, which may come before any reply ("Sail, stop"). */
+	wake: WakeWords;
 	provider: ProviderId;
 	/** Read the answer to a spoken request aloud. */
 	speak: boolean;
 	/** Silence after the last speech before a captured request is sent. */
 	endSilenceMs: number;
-	/** How long to wait for the request after an opener such as "hey Lull". */
+	/** How long to wait for the request after an opener such as "hey Sail". */
 	openerWaitMs: number;
 	/** The longest one capture may run. */
 	maxCaptureMs: number;
@@ -56,7 +66,7 @@ export interface Draft {
 }
 
 export interface Reading {
-	/** The sentences of the provider's current message that Lull has said. */
+	/** The sentences of the provider's current message that Sail has said. */
 	said: string[];
 	talk: string | null;
 	/** The user stopped the voice: the rest of the answer is only shown. */
@@ -68,7 +78,7 @@ export type Phase =
 	| { kind: 'capturing'; draft: Draft }
 	| { kind: 'thinking'; turn: Turn; question: Question | null; reading: Reading | null }
 	| { kind: 'followup'; conversationId: string; route: RouteId; until: number }
-	/** After an answer, the follow-up opens once Lull is done. `conversation` is null for a sample. */
+	/** After an answer, the follow-up opens once Sail is done. `conversation` is null for a sample. */
 	| { kind: 'talking'; id: string; conversation: { id: string; route: RouteId } | null };
 
 export interface State {
@@ -99,7 +109,7 @@ export type Event =
 	| { type: 'ask'; id: string; title: string; detail: string }
 	| { type: 'answer'; allow: boolean }
 	| { type: 'cancel' }
-	/** Lull finished saying something, or could not say it. */
+	/** Sail finished saying something, or could not say it. */
 	| { type: 'spoken'; id: string }
 	| { type: 'preview'; text: string };
 
@@ -245,6 +255,7 @@ function speechStart(state: State, ctx: Ctx): Step {
 
 function heard(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx): Step {
 	const { phase } = state;
+	const { wake } = state.settings;
 	const text = u.text.trim();
 	if (state.muted) return { state, effects: release([u.id]) };
 
@@ -256,7 +267,7 @@ function heard(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx
 	if (phase.kind === 'capturing') {
 		const { draft } = phase;
 		if (!text) return { state, effects: [captureTimer(state, draft, ctx), ...release([u.id])] };
-		if (isCancel(text)) {
+		if (isCancel(text, wake)) {
 			return {
 				state: { ...state, phase: { kind: 'listening' } },
 				effects: [
@@ -275,8 +286,8 @@ function heard(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx
 	}
 
 	if (phase.kind === 'talking') {
-		// Lull hears itself while it talks. Only "stop" counts.
-		if (!isHush(text)) return { state, effects: release([u.id]) };
+		// Sail hears itself while it talks. Only "stop" counts.
+		if (!isHush(text, wake)) return { state, effects: release([u.id]) };
 		return {
 			state: { ...state, phase: { kind: 'listening' } },
 			effects: [{ type: 'hush', id: phase.id }, ...release([u.id])]
@@ -285,12 +296,12 @@ function heard(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx
 
 	if (phase.kind === 'thinking') {
 		if (phase.reading?.talk) {
-			if (!isHush(text)) return { state, effects: release([u.id]) };
+			if (!isHush(text, wake)) return { state, effects: release([u.id]) };
 			return hushReading(state, phase, [u.id]);
 		}
-		if (text && isCancel(text)) return cancel(state, ctx, [u.id]);
-		if (phase.question && (isYes(text) || isNo(text))) {
-			const allow = isYes(text);
+		if (text && isCancel(text, wake)) return cancel(state, ctx, [u.id]);
+		if (phase.question && (isYes(text, wake) || isNo(text, wake))) {
+			const allow = isYes(text, wake);
 			const answered = answer(state, allow, allow ? '' : 'The user said no.');
 			return { state: answered.state, effects: [...answered.effects, ...release([u.id])] };
 		}
@@ -300,7 +311,7 @@ function heard(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx
 	// Follow-up window: speech continues the conversation without the wake word, unless the gate
 	// heard a trigger for the other route, or the user just says thanks.
 	if (!text) return { state, effects: release([u.id]) };
-	if (isCloser(text) || isCancel(text)) {
+	if (isCloser(text, wake) || isCancel(text, wake)) {
 		return {
 			state: { ...state, phase: { kind: 'listening' } },
 			effects: [{ type: 'clearTimer', timer: 'followup' }, ...release([u.id])]
@@ -478,7 +489,7 @@ function ask(state: State, event: Extract<Event, { type: 'ask' }>, ctx: Ctx): St
 		state,
 		effects: [{ type: 'answered', id: event.id, allow: false, reason }]
 	});
-	if (phase.kind !== 'thinking') return refuse('Lull is not working on a request.');
+	if (phase.kind !== 'thinking') return refuse('Sail is not working on a request.');
 	if (phase.question) {
 		return refuse('Another question is waiting for the user. Ask again once it is answered.');
 	}
@@ -488,7 +499,7 @@ function ask(state: State, event: Extract<Event, { type: 'ask' }>, ctx: Ctx): St
 		detail: event.detail,
 		askedAt: ctx.now
 	};
-	// Lull stops talking to ask, so it hears the answer.
+	// Sail stops talking to ask, so it hears the answer.
 	const talk = phase.reading?.talk;
 	const reading = talk ? { ...phase.reading!, talk: null } : phase.reading;
 	return {
@@ -645,7 +656,7 @@ function cancel(state: State, ctx: Ctx, alsoRelease: number[] = []): Step {
 		};
 	}
 	if (phase.kind === 'thinking') {
-		// While Lull reads the answer, cancel stops the voice, like Stop in the app.
+		// While Sail reads the answer, cancel stops the voice, like Stop in the app.
 		if (phase.reading?.talk) return hushReading(state, phase, alsoRelease);
 		const turn = finish(phase.turn, 'cancelled', ctx, {});
 		return {
