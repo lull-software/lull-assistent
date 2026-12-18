@@ -2,6 +2,7 @@ import {
 	ProviderError,
 	str,
 	TURN_TIMEOUT_MS,
+	type OnText,
 	type ProviderReply,
 	type ProviderRun,
 	type StreamParser
@@ -20,14 +21,14 @@ export interface ClaudeProcess {
 	/** True from a question until its stream has ended, also after an abort. */
 	readonly busy: boolean;
 	readonly sessionId: string | null;
-	ask(prompt: string, parser: StreamParser, onText: (text: string) => void): ProviderRun;
+	ask(prompt: string, parser: StreamParser, onText: OnText): ProviderRun;
 	/** Ends it now, or once the answer it is giving is in. */
 	close(): void;
 }
 
 interface Asked {
 	parser: StreamParser;
-	onText: (text: string) => void;
+	onText: OnText;
 	shown: string;
 	settle(result: ProviderReply | ProviderError): void;
 	aborted: boolean;
@@ -70,7 +71,7 @@ export function startClaude(
 		const text = asked.parser.text();
 		if (text !== asked.shown && !asked.aborted) {
 			asked.shown = text;
-			asked.onText(text);
+			asked.onText(text, asked.parser.sessionId());
 		}
 		if (o.type === 'result') end(asked.parser.finish({ code: 0, signal: null, stderr: '' }));
 	});

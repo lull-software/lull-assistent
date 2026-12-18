@@ -2,7 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createSpeakerList, listSpeakers, parseSinks, playOn } from '../src/engine/speakers.ts';
+import {
+	createSpeakerList,
+	findOutputs,
+	listSpeakers,
+	parseSinks,
+	playOn
+} from '../src/engine/speakers.ts';
 
 // From pw-dump on PipeWire 1.6.12, trimmed to the fields the parser reads, with the serial
 // number and the Bluetooth address replaced. The configured default is a Bluetooth speaker
@@ -162,5 +168,54 @@ describe('where Sail plays', () => {
 		pipewire(null);
 		await expect(listSpeakers()).rejects.toThrow(/pw-dump failed/);
 		expect(await playOn([SCARLETT])).toEqual([null]);
+	});
+});
+
+describe('whether the microphone hears Sail', () => {
+	// The Bluetooth headphones and their device, from the same pw-dump, address replaced.
+	const PHONES = 'bluez_output.00_00_00_00_00_00.1';
+	const WORN = [
+		...DUMP,
+		{
+			id: 108,
+			type: 'PipeWire:Interface:Device',
+			info: {
+				props: {
+					'device.api': 'bluez5',
+					'device.description': 'Nothing Headphone (1)',
+					'device.form-factor': 'headset',
+					'device.icon-name': 'audio-headset-bluetooth',
+					'media.class': 'Audio/Device'
+				}
+			}
+		},
+		node(101, {
+			'media.class': 'Audio/Sink',
+			'node.name': PHONES,
+			'node.description': 'Nothing Headphone (1)',
+			'device.id': 108 as unknown as string
+		})
+	];
+
+	it('knows headphones from their device, and the default output as well as picked ones', async () => {
+		pipewire(WORN);
+		expect(await findOutputs([PHONES])).toEqual({ targets: [PHONES], headphones: true });
+		expect(await findOutputs([PHONES, SCARLETT])).toEqual({
+			targets: [PHONES, SCARLETT],
+			headphones: false
+		});
+		expect(await findOutputs([])).toEqual({ targets: [null], headphones: false });
+		const phonesDefault = WORN.map((o) =>
+			o.type === 'PipeWire:Interface:Metadata'
+				? { ...o, metadata: [{ key: 'default.audio.sink', value: { name: PHONES } }] }
+				: o
+		);
+		pipewire(phonesDefault);
+		expect(await findOutputs([])).toEqual({ targets: [null], headphones: true });
+	});
+
+	it('assumes it can when PipeWire does not answer', async () => {
+		pipewire(null);
+		expect(await findOutputs([PHONES])).toEqual({ targets: [null], headphones: false });
 	});
 });

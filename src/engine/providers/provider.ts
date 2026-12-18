@@ -35,13 +35,15 @@ export interface Provider {
 	id: ProviderId;
 	label: string;
 	command: string;
-	/** onText gets the whole reply so far, each time it grows. */
-	run(request: ProviderRequest, onText: (text: string) => void): ProviderRun;
+	/** onText gets the whole reply so far, each time it grows, and the session once it is known. */
+	run(request: ProviderRequest, onText: OnText): ProviderRun;
 	/** Starts what a new question with these instructions needs, so it does not wait for it. */
 	ready?(instructions: string, cwd: string): void;
 	/** Ends what it keeps running. An answer in progress still comes in. */
 	close?(): void;
 }
+
+export type OnText = (text: string, sessionId: string | null) => void;
 
 export type ProviderErrorCode =
 	'not_installed' | 'not_signed_in' | 'limit' | 'session_lost' | 'aborted' | 'timeout' | 'failed';
@@ -89,6 +91,7 @@ export interface StreamParser {
 	event(o: Record<string, unknown>): void;
 	/** The reply so far, for the live view. */
 	text(): string;
+	sessionId(): string | null;
 	/** The answer as soon as the CLI reported it, before the CLI exits. */
 	answer(): ProviderReply | null;
 	/** The answer once the CLI exited, or the error it reported. */
@@ -110,7 +113,7 @@ export function runCli(
 	stdin: string | null,
 	cwd: string,
 	parser: StreamParser,
-	onText: (text: string) => void
+	onText: OnText
 ): ProviderRun {
 	const binary = onPath(provider.command);
 	if (!binary) return notInstalled(provider);
@@ -136,7 +139,7 @@ export function runCli(
 		const text = parser.text();
 		if (text !== shown) {
 			shown = text;
-			onText(text);
+			onText(text, parser.sessionId());
 		}
 		const reply = answered ? parser.answer() : null;
 		if (reply) {

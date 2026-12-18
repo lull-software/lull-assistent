@@ -56,6 +56,7 @@ export function antigravityParser(): StreamParser {
 		},
 		// The stream shows steps, not the text as it grows, so the answer appears when it is done.
 		text: () => '',
+		sessionId: () => sessionId,
 		answer,
 		finish(exit: Exit): ProviderReply | ProviderError {
 			const reply = answer();

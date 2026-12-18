@@ -69,7 +69,7 @@ export interface Config {
 	ideasDir: string;
 	/** Finished requests kept in the history file. 0 keeps none. */
 	historySize: number;
-	timing: Omit<MachineSettings, 'wake' | 'provider' | 'speak'>;
+	timing: Omit<MachineSettings, 'wake' | 'provider' | 'speak' | 'talkOver'>;
 	sounds: boolean;
 	notifications: boolean;
 	speak: {
@@ -79,6 +79,8 @@ export interface Config {
 		/** 1 is the voice's own pace, 1.25 a quarter faster. */
 		speed: number;
 		threads: number;
+		/** Talking over the voice pauses it. Only on headphones, or with the echo cancelled. */
+		talkOver: boolean;
 	};
 	/** A PipeWire source name, or null for the default microphone. */
 	microphone: string | null;
@@ -119,18 +121,24 @@ export const DEFAULT_CONFIG: Config = {
 	},
 	sounds: true,
 	notifications: true,
-	speak: { enabled: true, voice: 'F1', speed: 1, threads: 2 },
+	speak: { enabled: true, voice: 'F1', speed: 1, threads: 2, talkOver: true },
 	microphone: null,
 	speakers: [],
 	startMuted: false,
 	tools: { servers: {}, t3: false }
 };
 
-export function machineSettings(config: Config, canSpeak: boolean): MachineSettings {
+/** `noEcho`: the voice plays where the microphone does not hear it. */
+export function machineSettings(
+	config: Config,
+	canSpeak: boolean,
+	noEcho = false
+): MachineSettings {
 	return {
 		wake: wakeWords(config.wakeWords),
 		provider: config.provider,
 		speak: config.speak.enabled && canSpeak,
+		talkOver: config.speak.talkOver && noEcho,
 		...config.timing
 	};
 }

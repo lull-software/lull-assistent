@@ -1,6 +1,8 @@
 import {
+	isBackchannel,
 	isCancel,
 	isCloser,
+	isEcho,
 	isHush,
 	isNo,
 	isYes,
@@ -29,6 +31,11 @@ export interface MachineSettings {
 	provider: ProviderId;
 	/** Read the answer to a spoken request aloud. */
 	speak: boolean;
+	/**
+	 * Speech pauses the voice, and a request said over it is the next one. Only where the voice
+	 * does not reach the microphone.
+	 */
+	talkOver: boolean;
 	/** Silence after the last speech before a captured request is sent. */
 	endSilenceMs: number;
 	/** How long to wait for the request after an opener such as "hey Sail". */
@@ -71,15 +78,31 @@ export interface Reading {
 	talk: string | null;
 	/** The user stopped the voice: the rest of the answer is only shown. */
 	hushed: boolean;
+	/** The user started talking over the voice. */
+	paused: boolean;
 }
 
 export type Phase =
 	| { kind: 'listening' }
 	| { kind: 'capturing'; draft: Draft }
-	| { kind: 'thinking'; turn: Turn; question: Question | null; reading: Reading | null }
+	| {
+			kind: 'thinking';
+			turn: Turn;
+			question: Question | null;
+			reading: Reading | null;
+			/** The provider's session as soon as it tells, so a turn cut short can be resumed. */
+			sessionId: string | null;
+	  }
 	| { kind: 'followup'; conversationId: string; route: RouteId; until: number }
 	/** After an answer, the follow-up opens once Sail is done. `conversation` is null for a sample. */
-	| { kind: 'talking'; id: string; conversation: { id: string; route: RouteId } | null };
+	| {
+			kind: 'talking';
+			id: string;
+			conversation: { id: string; route: RouteId } | null;
+			/** What Sail says, to tell its own voice in the microphone from the user. */
+			said: string;
+			paused: boolean;
+	  };
 
 export interface State {
 	muted: boolean;
@@ -90,7 +113,7 @@ export interface State {
 	settings: MachineSettings;
 }
 
-export type TimerName = 'capture' | 'followup' | 'question';
+export type TimerName = 'capture' | 'followup' | 'question' | 'resume';
 export type Sound = 'wake' | 'done' | 'error' | 'cancel';
 
 export type Event =
@@ -103,7 +126,7 @@ export type Event =
 	| { type: 'typed'; text: string; route: RouteId }
 	| { type: 'timeout'; timer: TimerName }
 	| { type: 'transcribed'; turnId: string; text: string }
-	| { type: 'replyDelta'; turnId: string; text: string }
+	| { type: 'replyDelta'; turnId: string; text: string; sessionId?: string | null }
 	| { type: 'replyDone'; turnId: string; text: string; sessionId: string | null }
 	| { type: 'replyFailed'; turnId: string; error: TurnError }
 	| { type: 'ask'; id: string; title: string; detail: string }
@@ -132,7 +155,11 @@ export type Effect =
 	 * said, send `spoken` with the id. `lang` is for sentences that do not show their language.
 	 */
 	| { type: 'speak'; id: string; text: string; more: boolean; lang: Lang }
-	| { type: 'hush'; id: string };
+	/** `over`: the user talked over it, so what the microphone hears now is the user. */
+	| { type: 'hush'; id: string; over?: boolean }
+	/** Go quiet now. On resume, say again the sentence that was cut off. */
+	| { type: 'pause'; id: string }
+	| { type: 'resume'; id: string };
 
 export interface Ctx {
 	now: number;
@@ -180,7 +207,7 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 				status: 'thinking'
 			}));
 		case 'replyDelta':
-			return replyDelta(state, event.turnId, event.text, ctx);
+			return replyDelta(state, event.turnId, event.text, event.sessionId ?? null, ctx);
 		case 'replyDone':
 			return replyDone(state, event.turnId, event.text, event.sessionId, ctx);
 		case 'replyFailed':
@@ -235,6 +262,16 @@ function mute(state: State): Step {
 
 function speechStart(state: State, ctx: Ctx): Step {
 	const { phase } = state;
+	const over = overable(state);
+	if (over && !over.paused) {
+		return {
+			state: paused(state, true),
+			effects: [
+				{ type: 'pause', id: over.id },
+				{ type: 'timer', timer: 'resume', at: ctx.now + HEARD_WAIT_MS }
+			]
+		};
+	}
 	if (phase.kind === 'capturing') {
 		// Hold off sending while the user is still talking, but never past the capture limit.
 		const at = Math.min(
@@ -286,18 +323,22 @@ function heard(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx
 	}
 
 	if (phase.kind === 'talking') {
-		// Sail hears itself while it talks. Only "stop" counts.
-		if (!isHush(text, wake)) return { state, effects: release([u.id]) };
-		return {
-			state: { ...state, phase: { kind: 'listening' } },
-			effects: [{ type: 'hush', id: phase.id }, ...release([u.id])]
-		};
+		if (isHush(text, wake)) {
+			return {
+				state: { ...state, phase: { kind: 'listening' } },
+				effects: [{ type: 'hush', id: phase.id }, ...release([u.id])]
+			};
+		}
+		// Without talking over, Sail hears itself while it talks, and only "stop" counts.
+		if (overable(state)) return talkedOver(state, u, verdict, ctx);
+		return { state, effects: release([u.id]) };
 	}
 
 	if (phase.kind === 'thinking') {
 		if (phase.reading?.talk) {
-			if (!isHush(text, wake)) return { state, effects: release([u.id]) };
-			return hushReading(state, phase, [u.id]);
+			if (isHush(text, wake)) return hushReading(state, phase, [u.id]);
+			if (overable(state)) return talkedOver(state, u, verdict, ctx);
+			return { state, effects: release([u.id]) };
 		}
 		if (text && isCancel(text, wake)) return cancel(state, ctx, [u.id]);
 		if (phase.question && (isYes(text, wake) || isNo(text, wake))) {
@@ -399,7 +440,13 @@ function dispatch(state: State, draft: Draft, ctx: Ctx): Step {
 	return {
 		state: {
 			...state,
-			phase: { kind: 'thinking', turn, question: null, reading: readingFor(state, turn) },
+			phase: {
+				kind: 'thinking',
+				turn,
+				question: null,
+				reading: readingFor(state, turn),
+				sessionId: null
+			},
 			lastTurn: turn
 		},
 		effects: [
@@ -449,7 +496,7 @@ function typed(state: State, text: string, route: RouteId, ctx: Ctx): Step {
 	return {
 		state: {
 			...state,
-			phase: { kind: 'thinking', turn, question: null, reading: null },
+			phase: { kind: 'thinking', turn, question: null, reading: null, sessionId: null },
 			lastTurn: turn
 		},
 		effects
@@ -473,6 +520,11 @@ function timeout(state: State, timer: TimerName, ctx: Ctx): Step {
 		return same({ ...state, phase: { kind: 'listening' } });
 	}
 	if (timer === 'question') return answer(state, false, 'The user did not answer in time.');
+	if (timer === 'resume') {
+		const over = overable(state);
+		if (over?.paused)
+			return { state: paused(state, false), effects: [{ type: 'resume', id: over.id }] };
+	}
 	return same(state);
 }
 
@@ -544,17 +596,7 @@ function replyDone(
 	const { phase } = state;
 	if (phase.kind !== 'thinking' || phase.turn.id !== turnId) return same(state);
 	const turn = finish(phase.turn, 'done', ctx, { reply: text });
-	const previous = state.conversations[turn.route];
-	const continuing = previous?.id === turn.conversationId ? previous : null;
-	const conversation: Conversation = {
-		id: turn.conversationId,
-		route: turn.route,
-		provider: turn.provider,
-		sessionId: sessionId ?? continuing?.sessionId ?? null,
-		lastAt: ctx.now,
-		turns: (continuing?.turns ?? 0) + 1
-	};
-	const conversations = { ...state.conversations, [turn.route]: conversation };
+	const conversations = remember(state, turn, sessionId ?? phase.sessionId, ctx);
 	const effects: Effect[] = [
 		...dropQuestion(phase, false, 'The request ended.'),
 		{ type: 'finished', turn }
@@ -568,7 +610,16 @@ function replyDone(
 		const talk = read.reading?.talk;
 		if (talk) {
 			return {
-				state: { ...next, phase: { kind: 'talking', id: talk, conversation: talked } },
+				state: {
+					...next,
+					phase: {
+						kind: 'talking',
+						id: talk,
+						conversation: talked,
+						said: read.reading!.said.join(' '),
+						paused: read.reading!.paused
+					}
+				},
 				effects: [...effects, ...read.effects]
 			};
 		}
@@ -579,7 +630,10 @@ function replyDone(
 			const id = ctx.newId();
 			const lang = languageOf(words, languageOf(turn.request ?? turn.heard));
 			return {
-				state: { ...next, phase: { kind: 'talking', id, conversation: talked } },
+				state: {
+					...next,
+					phase: { kind: 'talking', id, conversation: talked, said: words, paused: false }
+				},
 				effects: [...effects, { type: 'speak', id, text: words, more: false, lang }]
 			};
 		}
@@ -589,6 +643,21 @@ function replyDone(
 		state: opened.state,
 		effects: [...effects, { type: 'sound', sound: 'done' }, ...opened.effects]
 	};
+}
+
+/** The conversation goes on from this turn: the next request resumes its session. */
+function remember(state: State, turn: Turn, sessionId: string | null, ctx: Ctx) {
+	const previous = state.conversations[turn.route];
+	const continuing = previous?.id === turn.conversationId ? previous : null;
+	const conversation: Conversation = {
+		id: turn.conversationId,
+		route: turn.route,
+		provider: turn.provider,
+		sessionId: sessionId ?? continuing?.sessionId ?? null,
+		lastAt: ctx.now,
+		turns: (continuing?.turns ?? 0) + 1
+	};
+	return { ...state.conversations, [turn.route]: conversation };
 }
 
 function openFollowUp(state: State, conversation: { id: string; route: RouteId }, ctx: Ctx): Step {
@@ -620,7 +689,13 @@ function preview(state: State, text: string, ctx: Ctx): Step {
 	if (phase.kind === 'talking') effects.push({ type: 'hush', id: phase.id });
 	const id = ctx.newId();
 	effects.push({ type: 'speak', id, text, more: false, lang: languageOf(text) });
-	return { state: { ...state, phase: { kind: 'talking', id, conversation: null } }, effects };
+	return {
+		state: {
+			...state,
+			phase: { kind: 'talking', id, conversation: null, said: text, paused: false }
+		},
+		effects
+	};
 }
 
 function replyFailed(state: State, turnId: string, error: TurnError, ctx: Ctx): Step {
@@ -690,17 +765,28 @@ type Thinking = Extract<Phase, { kind: 'thinking' }>;
 /** A spoken question has its answer read aloud as it streams in. An idea is read once saved. */
 function readingFor(state: State, turn: Turn): Reading | null {
 	return state.settings.speak && !turn.typed && !state.muted && turn.route === 'ask'
-		? { said: [], talk: null, hushed: false }
+		? { said: [], talk: null, hushed: false, paused: false }
 		: null;
 }
 
-function replyDelta(state: State, turnId: string, text: string, ctx: Ctx): Step {
+function replyDelta(
+	state: State,
+	turnId: string,
+	text: string,
+	sessionId: string | null,
+	ctx: Ctx
+): Step {
 	const { phase } = state;
 	if (phase.kind !== 'thinking' || phase.turn.id !== turnId) return same(state);
 	const turn = { ...phase.turn, reply: text };
 	const read = readOn(state, phase, text, false, ctx);
+	const session = sessionId ?? phase.sessionId;
 	return {
-		state: { ...state, phase: { ...phase, turn, reading: read.reading }, lastTurn: turn },
+		state: {
+			...state,
+			phase: { ...phase, turn, reading: read.reading, sessionId: session },
+			lastTurn: turn
+		},
 		effects: read.effects
 	};
 }
@@ -754,7 +840,7 @@ function hushReading(state: State, phase: Thinking, released: number[]): Step {
 	return {
 		state: {
 			...state,
-			phase: { ...phase, reading: { ...phase.reading!, talk: null, hushed: true } }
+			phase: { ...phase, reading: { ...phase.reading!, talk: null, hushed: true, paused: false } }
 		},
 		effects: [...hushTalk(phase), ...release(released)]
 	};
@@ -764,7 +850,78 @@ function spoken(state: State, id: string, ctx: Ctx): Step {
 	const { phase } = state;
 	if (phase.kind === 'talking' && phase.id === id) return afterTalk(state, ctx);
 	if (phase.kind === 'thinking' && phase.reading?.talk === id) {
-		return same({ ...state, phase: { ...phase, reading: { ...phase.reading, talk: null } } });
+		return same({
+			...state,
+			phase: { ...phase, reading: { ...phase.reading, talk: null, paused: false } }
+		});
 	}
 	return same(state);
+}
+
+function overable(state: State): { id: string; paused: boolean; said: string } | null {
+	const { phase } = state;
+	if (!state.settings.talkOver || state.muted) return null;
+	if (phase.kind === 'talking') return { id: phase.id, paused: phase.paused, said: phase.said };
+	if (phase.kind === 'thinking' && phase.reading?.talk && !phase.question) {
+		const { talk, paused, said } = phase.reading;
+		return { id: talk, paused, said: said.join(' ') };
+	}
+	return null;
+}
+
+function paused(state: State, value: boolean): State {
+	const { phase } = state;
+	if (phase.kind === 'talking') return { ...state, phase: { ...phase, paused: value } };
+	if (phase.kind === 'thinking' && phase.reading) {
+		return { ...state, phase: { ...phase, reading: { ...phase.reading, paused: value } } };
+	}
+	return state;
+}
+
+/** With follow-ups off, talking over Sail takes the name. */
+function talkedOver(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx): Step {
+	const over = overable(state)!;
+	const { wake, followUpMs } = state.settings;
+	const text = u.text.trim();
+	const named = verdict !== null && verdict.route !== 'none';
+	const ignore =
+		!text || isBackchannel(text, wake) || isEcho(text, over.said) || (!named && followUpMs <= 0);
+	const unpause: Effect[] = over.paused
+		? [
+				{ type: 'clearTimer', timer: 'resume' },
+				{ type: 'resume', id: over.id }
+			]
+		: [];
+	if (ignore) return { state: paused(state, false), effects: [...unpause, ...release([u.id])] };
+
+	const { phase } = state;
+	const stopped: Effect[] = [
+		{ type: 'clearTimer', timer: 'resume' },
+		{ type: 'hush', id: over.id, over: true }
+	];
+	let next = state;
+	let from: { id: string; route: RouteId } | null = null;
+	if (phase.kind === 'talking') {
+		from = phase.conversation;
+	} else if (phase.kind === 'thinking') {
+		// The answer is cut short: the turn ends with what came, and its session goes on.
+		const turn = finish(phase.turn, 'cancelled', ctx, {});
+		next = {
+			...state,
+			conversations: remember(state, turn, phase.sessionId, ctx),
+			lastTurn: turn
+		};
+		from = { id: turn.conversationId, route: turn.route };
+		stopped.push({ type: 'abort', turnId: turn.id }, { type: 'finished', turn });
+	}
+	const route = named ? (verdict.route as RouteId) : (from?.route ?? 'ask');
+	const started = startCapture(
+		next,
+		route,
+		u,
+		named ? verdict.complete : true,
+		from?.route === route ? from.id : null,
+		ctx
+	);
+	return { state: started.state, effects: [...stopped, ...started.effects] };
 }

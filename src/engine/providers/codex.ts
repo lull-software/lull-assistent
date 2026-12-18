@@ -77,6 +77,7 @@ export function codexParser(): StreamParser {
 			else if (o.type === 'turn.completed') completed = true;
 		},
 		text: () => messages.at(-1) ?? '',
+		sessionId: () => sessionId,
 		answer,
 		finish(exit: Exit): ProviderReply | ProviderError {
 			const reply = answer();

@@ -51,7 +51,14 @@ import {
 	speechModelId,
 	type SpeechEngine
 } from './speech.ts';
-import { createVoice, findPlayer, TAIL_MS, type Script, type VoiceOutput } from './voice.ts';
+import {
+	createVoice,
+	findPlayer,
+	TAIL_MS,
+	type Script,
+	type Talk,
+	type VoiceOutput
+} from './voice.ts';
 
 // The daemon wires the parts together:
 //   microphone → loudness gate → voice detection → listening model → gate → state machine
@@ -182,7 +189,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	let source: AudioSource =
 		input.kind === 'file' ? wavFile(input.file, input.realtime) : microphone(config.microphone);
 	const clock: Clock = source.audioClock ? audioClock() : wallClock();
-	let state = initialState(machineSettings(config, canSpeak()), config.startMuted);
+	/** The last talk played only where the microphone does not hear it. */
+	let noEcho = false;
+	let state = initialState(machineSettings(config, canSpeak(), noEcho), config.startMuted);
 
 	const stats: Stats = {
 		startedAt: Date.now(),
@@ -316,10 +325,16 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		apply({ type: 'heard', utterance: { id, text, at }, verdict });
 	}
 
-	/** The gate runs while idle, and after a reply to catch a switch to the other route. */
+	/**
+	 * The gate runs while idle, after a reply to catch a switch to the other route, and while
+	 * Sail talks with talking over on, to hear its name.
+	 */
 	async function gate(text: string): Promise<GateVerdict | null> {
 		const phase = state.phase.kind;
-		if (phase !== 'listening' && phase !== 'followup') return null;
+		const talking = phase === 'talking' || (phase === 'thinking' && talk !== null);
+		if (phase !== 'listening' && phase !== 'followup' && !(talking && state.settings.talkOver)) {
+			return null;
+		}
 		const model = phase === 'listening' ? gateModel : null;
 		const rule = ruleGate(text, state.settings.wake, model !== null);
 		if (rule !== 'model') return rule;
@@ -390,33 +405,63 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				return;
 			}
 			case 'hush':
-				if (talk?.id === effect.id) talk.stop.abort();
+				if (talk?.id !== effect.id) return;
+				talk.over = effect.over === true;
+				talk.stop.abort();
+				return;
+			case 'pause':
+				if (talk?.id === effect.id) talk.voice?.pause();
+				return;
+			case 'resume':
+				if (talk?.id === effect.id) talk.voice?.resume();
 				return;
 		}
 	}
 
 	// ---- reading aloud ----
 
-	let talk: { id: string; stop: AbortController; script: Script } | null = null;
+	let talk: {
+		id: string;
+		stop: AbortController;
+		script: Script;
+		voice: Talk | null;
+		over: boolean;
+	} | null = null;
 
 	async function speak(effect: Extract<Effect, { type: 'speak' }>) {
 		const { id } = effect;
 		const stop = new AbortController();
+		const mine = {
+			id,
+			stop,
+			script: { add() {}, end() {} } as Script,
+			voice: null as Talk | null,
+			over: false
+		};
+		talk = mine;
 		try {
 			if (!voice) throw new Error('Sail has nowhere to play the voice.');
-			const { script, done } = voice.talk(stop.signal);
-			talk = { id, stop, script };
-			script.add(effect.text, effect.lang);
-			if (!effect.more) script.end();
-			await done;
+			mine.voice = voice.talk(stop.signal);
+			mine.script = mine.voice.script;
+			void mine.voice.echo.then((echo) => {
+				if (noEcho === !echo) return;
+				noEcho = !echo;
+				apply({ type: 'settings', settings: machineSettings(config, canSpeak(), noEcho) });
+			});
+			mine.script.add(effect.text, effect.lang);
+			if (!effect.more) mine.script.end();
+			await mine.voice.done;
 			setProblem('voice', null);
 		} catch (e) {
 			setProblem('voice', `Sail could not read the answer aloud (${(e as Error).message}).`);
 		}
 		if (!stop.signal.aborted && !fileMode) await new Promise((r) => setTimeout(r, TAIL_MS));
-		if (talk?.id === id) talk = null;
-		listener.reset();
-		hearing++;
+		if (talk === mine) talk = null;
+		// What the microphone hears after a talk was mostly the talk, unless the user talked over it.
+		if (!mine.over) {
+			listener.reset();
+			hearing++;
+		}
 		if (!stop.signal.aborted) apply({ type: 'spoken', id });
 	}
 
@@ -462,7 +507,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				resume,
 				cwd: paths.workspace
 			},
-			(reply) => apply({ type: 'replyDelta', turnId: turn.id, text: reply })
+			(reply, sessionId) => apply({ type: 'replyDelta', turnId: turn.id, text: reply, sessionId })
 		);
 		active.set(turn.id, run);
 		lastCli = run.exited;
@@ -648,7 +693,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	async function installed(id: ModelId) {
 		if (id === VOICE_MODEL) {
 			log(`Answers are read aloud with ${voice?.label}.`);
-			apply({ type: 'settings', settings: machineSettings(config, canSpeak()) });
+			apply({ type: 'settings', settings: machineSettings(config, canSpeak(), noEcho) });
 		} else if (speechModelId(config.listen) === id) {
 			await useListen(config.listen);
 		}
@@ -708,7 +753,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		readyProvider();
 		if (changed((c) => c.ideasDir)) notes.reset();
 		setProblem('config', nextProblems.length ? nextProblems.join('; ') : null);
-		apply({ type: 'settings', settings: machineSettings(next, canSpeak()) });
+		apply({ type: 'settings', settings: machineSettings(next, canSpeak(), noEcho) });
 		if (!fileMode && changed((c) => c.microphone)) {
 			const wasOn = micRunning;
 			micOff();
