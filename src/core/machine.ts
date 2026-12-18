@@ -10,7 +10,7 @@ import {
 	words,
 	type WakeWords
 } from './phrases.ts';
-import { languageOf, readable, spokenAnswer, type Lang } from './spoken.ts';
+import { languageOf, quietReply, readable, spokenAnswer, type Lang } from './spoken.ts';
 import type {
 	GateVerdict,
 	ProviderId,
@@ -604,7 +604,8 @@ function replyDone(
 ): Step {
 	const { phase } = state;
 	if (phase.kind !== 'thinking' || phase.turn.id !== turnId) return same(state);
-	const turn = finish(phase.turn, 'done', ctx, { reply: text });
+	const quiet = quietReply(text);
+	const turn = finish(phase.turn, 'done', ctx, { reply: quiet ?? text });
 	const conversations = remember(state, turn, sessionId ?? phase.sessionId, ctx);
 	const effects: Effect[] = [
 		...dropQuestion(phase, false, 'The request ended.'),
@@ -614,7 +615,9 @@ function replyDone(
 	const talked = { id: turn.conversationId, route: turn.route };
 	const { reading } = phase;
 	if (reading?.hushed) return { state: { ...next, phase: { kind: 'listening' } }, effects };
-	if (reading) {
+	if (quiet !== null) {
+		if (reading?.talk) effects.push(...readOn(state, phase, phase.turn.reply, true, ctx).effects);
+	} else if (reading) {
 		const read = readOn(state, phase, text, true, ctx);
 		const talk = read.reading?.talk;
 		if (talk) {
@@ -779,7 +782,7 @@ function cancel(state: State, ctx: Ctx, alsoRelease: number[] = []): Step {
 
 type Thinking = Extract<Phase, { kind: 'thinking' }>;
 
-/** A spoken question has its answer read aloud as it streams in. An idea is read once saved. */
+/** A spoken question has its answer read aloud as it streams in. */
 function readingFor(state: State, turn: Turn): Reading | null {
 	return state.settings.speak && !turn.typed && !state.muted && turn.route === 'ask'
 		? { said: [], talk: null, hushed: false, paused: false, misses: 0 }
@@ -795,8 +798,18 @@ function replyDelta(
 ): Step {
 	const { phase } = state;
 	if (phase.kind !== 'thinking' || phase.turn.id !== turnId) return same(state);
-	const turn = { ...phase.turn, reply: text };
-	const read = readOn(state, phase, text, false, ctx);
+	const quiet = quietReply(text);
+	const turn = { ...phase.turn, reply: quiet ?? text };
+	// A message before the quiet one may be read still: it ends with its own sentences.
+	const read =
+		quiet === null
+			? readOn(state, phase, text, false, ctx)
+			: {
+					reading: null,
+					effects: phase.reading?.talk
+						? readOn(state, phase, phase.turn.reply, true, ctx).effects
+						: []
+				};
 	const session = sessionId ?? phase.sessionId;
 	return {
 		state: {

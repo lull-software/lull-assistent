@@ -351,7 +351,50 @@ describe('reading answers aloud', () => {
 		}
 	});
 
-	it('says an idea was saved by its title, not the whole note', () => {
+	it('chimes for an order it carried out, shows what it did, and does not read it', () => {
+		const orders: [number, Event][] = [
+			[0, heard('hey sail start a thread in lull to fix the login', ask)],
+			[1200, { type: 'timeout', timer: 'capture' }]
+		];
+		const reply = 'Started a thread in Lull to fix the login. It runs on Sonnet.';
+		for (const marked of [`✓ ${reply}`, `✅ ${reply}`, `\n✓${reply}`]) {
+			const { state, effects } = run(
+				[
+					...orders,
+					[2000, { type: 'replyDelta', turnId: 'id1', text: '✓' }],
+					[2100, { type: 'replyDelta', turnId: 'id1', text: marked.slice(0, 30) }],
+					[3000, { type: 'replyDone', turnId: 'id1', text: marked, sessionId: 's1' }]
+				],
+				talking
+			);
+			expect(effects.some((e) => e.type === 'speak')).toBe(false);
+			expect(effects).toContainEqual({ type: 'sound', sound: 'done' });
+			expect(effects).toContainEqual({
+				type: 'finished',
+				turn: expect.objectContaining({ status: 'done', reply })
+			});
+			expect(state.phase.kind).toBe('followup');
+		}
+	});
+
+	it('finishes the sentences it was reading when the last message is an order carried out', () => {
+		const { effects } = run(
+			[
+				[0, heard('hey sail start a thread in lull to fix the login', ask)],
+				[1200, { type: 'timeout', timer: 'capture' }],
+				[2000, { type: 'replyDelta', turnId: 'id1', text: 'Let me look. One moment. I' }],
+				[2500, { type: 'replyDelta', turnId: 'id1', text: '✓ Started a thread.' }],
+				[3000, { type: 'replyDone', turnId: 'id1', text: '✓ Started a thread.', sessionId: null }]
+			],
+			talking
+		);
+		expect(effects.filter((e) => e.type === 'speak')).toEqual([
+			say('id3', 'Let me look. One moment.', true),
+			say('id3', 'I', false)
+		]);
+	});
+
+	it('says nothing when an idea is saved, and chimes instead', () => {
 		const { effects } = run(
 			[
 				[0, heard('I got an idea a lamp that dims when I talk', ideaOpener)],
@@ -373,9 +416,9 @@ describe('reading answers aloud', () => {
 			],
 			talking
 		);
-		expect(idea.effects.filter((e) => e.type === 'speak')).toEqual([
-			say('id3', 'Idea saved: A dimming lamp.')
-		]);
+		expect(idea.effects.some((e) => e.type === 'speak')).toBe(false);
+		expect(idea.effects).toContainEqual({ type: 'sound', sound: 'done' });
+		expect(idea.state.phase.kind).toBe('followup');
 	});
 
 	it('plays a voice sample, and listens again afterwards without a follow-up', () => {
