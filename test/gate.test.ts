@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { modelMessages, NONE, parseModelReply, ruleGate } from '../src/core/gate.ts';
 import {
+	isBackchannel,
+	isEcho,
 	displayName,
 	endsWithSendPhrase,
 	isCancel,
@@ -214,5 +216,32 @@ describe('phrases during a request', () => {
 		expect(isCloser('Thanks!', sail)).toBe(true);
 		expect(isCloser('Thanks, Jarvis', wakeWords(['Jarvis']))).toBe(true);
 		expect(endsWithSendPhrase('and add milk, that is it')).toBe(true);
+	});
+});
+
+describe('talking over Sail', () => {
+	const wake = wakeWords(['sail']);
+	it('takes a hum or "okay" for listening, however the speech model spells it', () => {
+		for (const t of [
+			'Mhm.',
+			'M Hm.',
+			'Uh-huh.',
+			'Hmm, hmm.',
+			'Okay, okay.',
+			'Ja ja.',
+			'Ah, I see.',
+			''
+		]) {
+			expect(isBackchannel(t, wake), t).toBe(true);
+		}
+		for (const t of ['Yes.', 'Oh no.', 'Uh, what about Sydney?', 'Okay, and in Paris?']) {
+			expect(isBackchannel(t, wake), t).toBe(false);
+		}
+	});
+
+	it('knows its own words coming back', () => {
+		const said = 'Canberra is the capital of Australia.';
+		expect(isEcho('the capital of Australia', said)).toBe(true);
+		expect(isEcho('what about Sydney', said)).toBe(false);
 	});
 });

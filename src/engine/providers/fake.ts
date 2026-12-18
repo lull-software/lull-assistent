@@ -24,8 +24,9 @@ export function fakeProvider(delayMs = 30): Provider {
 					if (lower.includes('limit')) fail(new ProviderError('limit', 'Fake usage limit.'));
 					else if (lower.includes('fail')) fail(new ProviderError('failed', 'Fake failure.'));
 					else {
-						onText(text);
-						resolve({ text, sessionId: request.resume ?? `fake-${++sessions}` });
+						const sessionId = request.resume ?? `fake-${++sessions}`;
+						onText(text, sessionId);
+						resolve({ text, sessionId });
 					}
 				}, delayMs);
 			});

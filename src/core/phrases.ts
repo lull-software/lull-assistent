@@ -360,6 +360,52 @@ export function isHush(text: string, wake: WakeWords): boolean {
 	return name >= 0 && HUSH.has(w.slice(name + 1).join(' '));
 }
 
+/** Sounds a listener makes without asking anything. "Yes" and "no" are left out: they may answer. */
+const BACKCHANNEL = new Set([
+	'uh huh',
+	'aha',
+	'yeah',
+	'yep',
+	'ok',
+	'okay',
+	'right',
+	'sure',
+	'i see',
+	'got it',
+	'ja',
+	'jaja',
+	'oke',
+	'okee',
+	'nou',
+	'goed'
+]);
+
+/** A hum, however the speech model spells it: "Mhm" comes back as "M Hm." too. */
+const HUM = /^(?:[mh]+|h?u+h*|u+m+|a+h+|o+h+|e+r*m*)$/;
+
+export function isBackchannel(text: string, wake: WakeWords): boolean {
+	let rest = withoutName(text, wake)
+		.filter((w) => !HUM.test(w))
+		.join(' ');
+	for (let more = true; more && rest;) {
+		more = false;
+		for (const b of BACKCHANNEL) {
+			if (rest === b || rest.startsWith(b + ' ')) {
+				rest = rest.slice(b.length).trim();
+				more = true;
+				break;
+			}
+		}
+	}
+	return !rest;
+}
+
+export function isEcho(text: string, said: string): boolean {
+	const heard = words(text);
+	const own = new Set(words(said));
+	return heard.filter((w) => own.has(w)).length >= 0.7 * heard.length;
+}
+
 const CLOSERS = new Set([
 	'thanks',
 	'thank you',

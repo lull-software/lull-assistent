@@ -131,6 +131,7 @@ export function claudeParser(resume: string | null): StreamParser {
 			}
 		},
 		text: () => current,
+		sessionId: () => sessionId,
 		answer,
 		finish(exit: Exit): ProviderReply | ProviderError {
 			const reply = answer();

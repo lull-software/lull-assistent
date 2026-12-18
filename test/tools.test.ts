@@ -19,6 +19,7 @@ const settings: MachineSettings = {
 	wake: wakeWords(['sail', 'mister AI']),
 	provider: 'claude',
 	speak: false,
+	talkOver: false,
 	endSilenceMs: 1200,
 	openerWaitMs: 6000,
 	maxCaptureMs: 60_000,

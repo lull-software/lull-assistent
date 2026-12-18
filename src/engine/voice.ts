@@ -6,7 +6,7 @@ import { languageOf, sentences, speakable, type Lang } from '../core/spoken.ts';
 import { concat, encodeWav } from './audio.ts';
 import { isInstalled, modelFile } from './models.ts';
 import { onPath } from './proc.ts';
-import { playOn } from './speakers.ts';
+import { findOutputs, type Outputs } from './speakers.ts';
 
 // Each sentence is made while the one before it plays, so the first words come within a second
 // however long the answer is. An answer that is still streaming in is said as its sentences come.
@@ -42,8 +42,19 @@ export interface Voice {
 	 * Starts a talk. `done` resolves once the last sound has played after the script ended, or
 	 * soon after the signal aborts.
 	 */
-	talk(signal: AbortSignal): { script: Script; done: Promise<void> };
+	talk(signal: AbortSignal): Talk;
 	close(): void;
+}
+
+export interface Talk {
+	script: Script;
+	done: Promise<void>;
+	/** Quiet at once. The talk goes on making sentences, and does not end while paused. */
+	pause(): void;
+	/** Plays again from the start of the sentence the pause cut off. */
+	resume(): void;
+	/** Whether the microphone may hear this talk: false when it plays only on headphones. */
+	echo: Promise<boolean>;
 }
 
 /** How far ahead of the player Sail keeps silence while it waits for the next sentence. */
@@ -54,6 +65,9 @@ function queue() {
 	let ended = false;
 	let wake: () => void = () => {};
 	return {
+		nudge() {
+			wake();
+		},
 		add(text: string, lang: Lang) {
 			if (text.trim()) items.push({ text, lang });
 			wake();
@@ -155,13 +169,27 @@ export function loadVoice(threads: number): Promise<OfflineTts> {
 	});
 }
 
+interface Control {
+	paused: boolean;
+	onPause: () => void;
+	onResume: () => void;
+	echo: (heard: Promise<boolean>) => void;
+}
+
+export type Engine = Pick<OfflineTts, 'sampleRate' | 'generateAsync'>;
+
+/** How far behind what was written the player is: PipeWire starting the stream and its buffer. */
+const LAG_S = 0.15;
+
 /** settings is read on every use: a new voice takes effect at once, new threads on the next load. */
 export function createVoice(
 	settings: () => Config['speak'],
 	output: VoiceOutput,
-	idleMs = 10 * 60_000
+	idleMs = 10 * 60_000,
+	/** For tests: another model, player and device list. */
+	stand?: { engine: Engine; player: Player; outputs: (picked: string[]) => Promise<Outputs> }
 ): Voice {
-	let tts: Promise<OfflineTts> | null = null;
+	let tts: Promise<Engine> | null = null;
 	let threads = 0;
 	let idle: NodeJS.Timeout | undefined;
 	const written: Float32Array[] = [];
@@ -170,7 +198,7 @@ export function createVoice(
 		clearTimeout(idle);
 		if (threads !== settings().threads) tts = null;
 		threads = settings().threads;
-		tts ??= loadVoice(threads);
+		tts ??= stand ? Promise.resolve(stand.engine) : loadVoice(threads);
 		tts.catch(() => (tts = null));
 		return tts;
 	};
@@ -184,18 +212,26 @@ export function createVoice(
 	/** One take at a time on the one model. A stopped take still ends the sentence it is making. */
 	let last: Promise<void> = Promise.resolve();
 
-	async function sayNow(script: ReturnType<typeof queue>, signal: AbortSignal) {
-		if (!isInstalled(VOICE_MODEL)) throw new Error(`The ${VOICE_MODEL} voice is not installed.`);
+	async function sayNow(script: ReturnType<typeof queue>, signal: AbortSignal, control: Control) {
+		if (!stand && !isInstalled(VOICE_MODEL)) {
+			throw new Error(`The ${VOICE_MODEL} voice is not installed.`);
+		}
 		const engine = await load();
 		const { voice, speed } = settings();
 		const sid = VOICES.indexOf(voice);
 		const rate = engine.sampleRate;
 		const pause = new Float32Array(Math.round(PAUSE_S * rate));
 		// PipeWire answers while the first sentence is made, so asking it adds no wait.
-		const where = output.kind === 'speakers' ? playOn(output.speakers()) : null;
+		const where =
+			output.kind === 'speakers'
+				? (stand?.outputs ?? findOutputs)(output.speakers())
+				: Promise.resolve(null);
+		control.echo(where.then((w) => !w?.headphones));
+		const made: Float32Array[] = [];
 		let players: ChildProcess[] = [];
 		let exited: Promise<unknown> = Promise.resolve();
-		// Seconds of sound written to the players, and when they began to play them.
+		let sent = 0;
+		let starts: number[] = [];
 		let queued = 0;
 		let since = 0;
 		const play = (samples: Float32Array) => {
@@ -204,14 +240,72 @@ export function createVoice(
 			const bytes = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength);
 			for (const p of players) p.stdin!.write(bytes);
 		};
-		const stop = () => players.forEach((p) => p.kill('SIGTERM'));
+		const stop = () => {
+			for (const p of players) p.kill('SIGTERM');
+			players = [];
+		};
 		signal.addEventListener('abort', stop);
+		control.onPause = () => {
+			if (!players.length) return;
+			const heard = (performance.now() - since) / 1000 - LAG_S;
+			const cut = starts.findLastIndex((t) => t <= heard);
+			sent -= starts.length - Math.max(cut, 0);
+			stop();
+		};
+		control.onResume = () => script.nudge();
+		const startPlayers = async () => {
+			const command = stand?.player ?? findPlayer();
+			if (!command) throw new Error('No audio player found: install pipewire (pw-play).');
+			const targets = (await where)?.targets ?? [null];
+			players = targets.map((speaker) => {
+				const [cmd, args] = command(rate, speaker);
+				return spawn(cmd, args, { stdio: ['pipe', 'ignore', 'ignore'] });
+			});
+			queued = 0;
+			starts = [];
+			exited = Promise.all(
+				players.map(
+					(child) =>
+						new Promise<void>((resolve, reject) => {
+							child.on('error', reject);
+							child.on('close', () => resolve());
+							child.stdin!.on('error', () => {});
+						})
+				)
+			);
+			// A stop returns before awaiting it, and an unhandled rejection ends the daemon.
+			exited.catch(() => {});
+		};
+		const flush = async () => {
+			if (control.paused || sent === made.length || output.kind === 'file') return;
+			if (!players.length) await startPlayers();
+			if (signal.aborted || control.paused) return;
+			while (sent < made.length) {
+				if (starts.length) play(pause);
+				starts.push(queued);
+				play(made[sent++]!);
+			}
+		};
 		try {
-			let first = true;
 			for (;;) {
 				const next = script.take();
-				if (next === null || signal.aborted) break;
+				if (signal.aborted) return;
+				if (next === null) {
+					await flush();
+					if (signal.aborted) return;
+					if (control.paused) {
+						await script.wait(1000, signal);
+						continue;
+					}
+					if (output.kind === 'file') break;
+					for (const p of players) p.stdin!.end();
+					await exited;
+					// A pause while the last sentences played waits for the resume.
+					if (!control.paused) break;
+					continue;
+				}
 				if (next === undefined) {
+					await flush();
 					// The player's stream must not run dry while the next sentence is made, so it gets silence.
 					const ahead = queued - (performance.now() - since) / 1000;
 					if (players.length && ahead < AHEAD_S) play(new Float32Array(Math.round(AHEAD_S * rate)));
@@ -228,46 +322,17 @@ export function createVoice(
 						generationConfig: { sid, speed, numSteps: STEPS, extra: { lang } }
 					});
 					if (signal.aborted) return;
-					const parts = first ? [trim(audio.samples)] : [pause, trim(audio.samples)];
-					first = false;
+					made.push(trim(audio.samples));
 					if (output.kind === 'file') {
-						written.push(...parts);
-						continue;
+						written.push(...(written.length ? [pause] : []), made.at(-1)!);
 					}
-					if (!players.length) {
-						const command = findPlayer();
-						if (!command) throw new Error('No audio player found: install pipewire (pw-play).');
-						const speakers = await where!;
-						if (signal.aborted) return;
-						players = speakers.map((speaker) => {
-							const [cmd, args] = command(rate, speaker);
-							return spawn(cmd, args, { stdio: ['pipe', 'ignore', 'ignore'] });
-						});
-						exited = Promise.all(
-							players.map(
-								(child) =>
-									new Promise<void>((resolve, reject) => {
-										child.on('error', reject);
-										child.on('close', () => resolve());
-										child.stdin!.on('error', () => {});
-									})
-							)
-						);
-						// A stop returns before awaiting it, and an unhandled rejection ends the daemon.
-						exited.catch(() => {});
-					}
-					for (const p of parts) play(p);
+					await flush();
 				}
 			}
-			if (signal.aborted) return;
-			if (output.kind === 'file') {
-				fs.writeFileSync(output.file, encodeWav(concat(written), rate));
-				return;
-			}
-			for (const p of players) p.stdin!.end();
-			await exited;
+			if (output.kind === 'file') fs.writeFileSync(output.file, encodeWav(concat(written), rate));
 		} finally {
 			signal.removeEventListener('abort', stop);
+			control.onPause = control.onResume = () => {};
 			if (signal.aborted) stop();
 			idle = setTimeout(close, idleMs).unref();
 		}
@@ -282,9 +347,31 @@ export function createVoice(
 		},
 		talk(signal) {
 			const script = queue();
-			const done = last.then(() => sayNow(script, signal));
+			let echo: (heard: Promise<boolean>) => void = () => {};
+			const control: Control = {
+				paused: false,
+				onPause: () => {},
+				onResume: () => {},
+				echo: (heard) => echo(heard)
+			};
+			const done = last.then(() => sayNow(script, signal, control));
 			last = done.catch(() => {});
-			return { script, done };
+			return {
+				script,
+				done,
+				echo: new Promise<boolean>((resolve) => {
+					echo = (heard) => heard.then(resolve, () => resolve(true));
+					done.catch(() => resolve(true));
+				}),
+				pause() {
+					control.paused = true;
+					control.onPause();
+				},
+				resume() {
+					control.paused = false;
+					control.onResume();
+				}
+			};
 		},
 		close
 	};
