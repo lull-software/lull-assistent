@@ -73,7 +73,7 @@ With "English and Dutch" chosen, Parakeet v3 listens instead of Moonshine tiny, 
 | Parakeet v3, 1        | 204 Dutch             | 369 ms                 | 368 ms                | 1018 MB       | 9.9%        |
 | Parakeet v3, 2        | 204 Dutch             | 215 ms                 | 486 ms                | 986 MB        | 9.9%        |
 
-One run each. Sail uses one thread. A second one saves about 150 ms per sentence for a third more CPU, and both write the same words. The gate then judged what Parakeet wrote (`node bench/gate.ts llama3.2:1b <stt-results.json> --corpus bench/corpus-nl.json --dutch`), with 14 sentences more than in the table above, 232 clips.
+One run each. A second thread saves about 150 ms per sentence for a third more CPU, and both write the same words, so Sail gives Parakeet two threads. The model only runs on what the voice detector passes, so the extra CPU comes only while someone talks. In `bench/first-word.ts` (below, `--threads 1` and `--threads 2`, 4 alternating rounds of 3 questions per side) Sail heard the question a median of 0.80 s after it ended instead of 0.92 s, and the first sound of each of the three answers came 117 to 137 ms sooner. The medians over all 12 questions are close, 2607 and 2615 ms, because 2 of the 12 questions on one thread got their first sound about 280 ms earlier than the same answer did the other times. The gate then judged what Parakeet wrote (`node bench/gate.ts llama3.2:1b <stt-results.json> --corpus bench/corpus-nl.json --dutch`), with 14 sentences more than in the table above, 232 clips.
 
 | Background sent on | Requests missed | Missed with the rules alone | Short replies read right | Local model calls |
 | ------------------ | --------------- | --------------------------- | ------------------------ | ----------------- |
@@ -138,7 +138,7 @@ Answer time through the Claude adapter, one run each: 2.1 s for a new question, 
 
 ## From question to first word
 
-`bench/answer.ts` asks Claude five short questions the way the daemon does, with the MCP servers from the config: of a Claude Code started for the question, of one that started four seconds earlier, and then a follow-up of that one. It saves each answer's events with their times. `bench/first-word.ts` runs the daemon live with three stand-ins: a microphone that plays "Hey Sail, what is the capital of Australia" from the end-to-end recording, a Claude that replays the saved answers with their timing, and a player that notes when the first sound arrives and plays nothing. Parakeet v3, Silero VAD, the local gate model and the voice are real.
+`bench/answer.ts` asks Claude five short questions the way the daemon does, with the MCP servers from the config: of a Claude Code started for the question, of one that started four seconds earlier, and then a follow-up of that one. It saves each answer's events with their times. `bench/first-word.ts` runs the daemon live with three stand-ins: a microphone that plays "Hey Sail, what is the capital of Australia" from the end-to-end recording, a Claude that replays the saved answers with their timing, and a player that notes when the first sound arrives and plays nothing. Parakeet v3 (two threads, or `--threads`), Silero VAD, the local gate model and the voice are real. The tables below were measured with one thread.
 
 ```sh
 node bench/answer.ts --rounds 5 --record answers

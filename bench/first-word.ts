@@ -2,7 +2,7 @@
 // runs live: microphone, voice detection, listening model, gate, state machine, the Claude
 // adapter and the voice. Usage:
 //   node bench/first-word.ts --session <session.wav> --recordings <dir> [--questions 5]
-//     [--offset 0] [--cold] [--json <file>]
+//     [--offset 0] [--cold] [--threads 2] [--json <file>]
 // Each question starts a daemon whose microphone is a stand-in that plays the question from
 // bench/session.py's recording in real time. Claude is a stand-in that replays an answer
 // recorded with `bench/answer.ts --record`, with its timing: from a Claude Code that was already
@@ -23,6 +23,7 @@ const { values } = parseArgs({
 		questions: { type: 'string', default: '3' },
 		offset: { type: 'string', default: '0' },
 		cold: { type: 'boolean', default: false },
+		threads: { type: 'string', default: '2' },
 		json: { type: 'string' }
 	}
 });
@@ -45,6 +46,7 @@ if (questions > 1) {
 				import.meta.filename,
 				...['--session', values.session, '--recordings', values.recordings],
 				...['--questions', '1', '--offset', String(Number(values.offset) + q), '--json', json],
+				...['--threads', values.threads!],
 				...(values.cold ? ['--cold'] : [])
 			],
 			{ stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' }
@@ -164,7 +166,7 @@ fs.writeFileSync(
 		sounds: false,
 		notifications: false,
 		ideasDir: path.join(dir, 'ideas'),
-		listen: { engine: 'parakeet-v3', threads: 1 },
+		listen: { engine: 'parakeet-v3', threads: Number(values.threads) },
 		providers: { claude: { command: path.join(bin, 'claude'), ready: !values.cold } },
 		speak: { enabled: true, voice: 'F1', threads: 2 }
 	})

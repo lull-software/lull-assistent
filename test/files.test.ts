@@ -102,6 +102,14 @@ describe('config', () => {
 		expect(hearsDutch(DEFAULT_CONFIG.listen)).toBe(false);
 		expect(hearsDutch({ engine: 'parakeet-v3', threads: 1 })).toBe(true);
 		expect(hearsDutch(parseConfig({ listen: { engine: 'whisper.cpp' } }).config.listen)).toBe(true);
+		expect(parseConfig({ listen: { engine: 'parakeet-v3' } }).config.listen).toEqual({
+			engine: 'parakeet-v3',
+			threads: 2
+		});
+		expect(parseConfig({ listen: { engine: 'parakeet-v3', threads: 1 } }).config.listen).toEqual({
+			engine: 'parakeet-v3',
+			threads: 1
+		});
 	});
 
 	it('takes names of up to 40 characters', () => {
