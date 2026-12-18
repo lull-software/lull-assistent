@@ -27,12 +27,16 @@ const settings: MachineSettings = {
 	conversationMs: 300_000
 };
 
-function run(events: [number, Event][], start: State = initialState(settings, false)) {
+function run(
+	events: [number, Event][],
+	start: State = initialState(settings, false),
+	prefix = 'id'
+) {
 	let state = start;
 	let n = 0;
 	const effects: Effect[] = [];
 	for (const [now, event] of events) {
-		const next = step(state, event, { now, newId: () => `id${++n}` });
+		const next = step(state, event, { now, newId: () => `${prefix}${++n}` });
 		state = next.state;
 		effects.push(...next.effects);
 	}
@@ -53,6 +57,75 @@ const ask = (id = 'q1'): Event => ({
 	detail: 'Add dark mode'
 });
 const answers = (effects: Effect[]) => effects.filter((e) => e.type === 'answered');
+
+describe('a clear order to T3 Code', () => {
+	const START = 'mcp__lull__t3_start_thread';
+	const SEND = 'mcp__lull__t3_send_message';
+	const order = (tool: string, id = 'q1'): Event => ({ ...ask(id), tool }) as Event;
+	const used = (name: string): Event => ({ type: 'toolUsed', turnId: 'id1', name });
+	const done: Event = { type: 'replyDone', turnId: 'id1', text: '✓ Started.', sessionId: 's1' };
+
+	it('runs without a question when the conversation read nothing from outside', () => {
+		const { state, effects } = run([
+			[0, typed],
+			[50, used('mcp__lull__t3_projects')],
+			[100, order(START)]
+		]);
+		expect(effects).toContainEqual({ type: 'answered', id: 'q1', allow: true, reason: '' });
+		expect(effects.some((e) => e.type === 'asked' || e.type === 'sound')).toBe(false);
+		expect(state.phase.kind === 'thinking' && state.phase.question).toBeNull();
+	});
+
+	it('asks again once an email or a web page was read, for the rest of the conversation', () => {
+		for (const outside of ['mcp__thunderbird__read_email', 'WebFetch', 'WebSearch']) {
+			const read = run([
+				[0, typed],
+				[50, used(outside)],
+				[100, order(START)]
+			]);
+			expect(read.effects.some((e) => e.type === 'asked')).toBe(true);
+			expect(answers(read.effects)).toEqual([]);
+
+			const next = run(
+				[
+					[200, { type: 'answer', allow: true }],
+					[300, done],
+					[400, { type: 'typed', text: 'and tell it to add tests too', route: 'ask' }],
+					[500, order(SEND, 'q2')]
+				],
+				read.state
+			);
+			expect(next.effects).toContainEqual(expect.objectContaining({ type: 'asked' }));
+			expect(answers(next.effects).map((a) => a.id)).toEqual(['q1']);
+		}
+	});
+
+	it('still asks for every other tool, and starts a new conversation clean', () => {
+		const other = run([
+			[0, typed],
+			[100, order('mcp__thunderbird__send_email')]
+		]);
+		expect(other.effects.some((e) => e.type === 'asked')).toBe(true);
+
+		const read = run([
+			[0, typed],
+			[50, used('WebSearch')],
+			[300, done],
+			[9000, { type: 'timeout', timer: 'followup' }]
+		]);
+		const fresh = run(
+			[
+				[400_000, typed],
+				[400_100, order(START, 'q2')]
+			],
+			read.state,
+			'later'
+		);
+		expect(answers(fresh.effects)).toEqual([
+			{ type: 'answered', id: 'q2', allow: true, reason: '' }
+		]);
+	});
+});
 
 describe('a question before a tool changes something', () => {
 	it('waits for the user, tells them, and allows on a spoken yes', () => {
@@ -255,6 +328,8 @@ describe("Sail's MCP server", () => {
 		expect(JSON.parse(text(allowed))).toEqual({ behavior: 'allow', updatedInput: { to: 'x' } });
 		expect(JSON.parse(text(denied))).toEqual({ behavior: 'deny', message: 'The user said no.' });
 		expect(JSON.parse(text(failed)).behavior).toBe('deny');
-		expect(asked).toEqual([{ title: 'Use send from mail', detail: 'to: x' }]);
+		expect(asked).toEqual([
+			{ title: 'Use send from mail', detail: 'to: x', tool: 'mcp__mail__send' }
+		]);
 	});
 });

@@ -131,7 +131,7 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 ```
 
 - `allow` names the tools that run without asking. Give it the tools that only read.
-- Every other tool asks you first. Sail plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. With no answer, Sail says no after a minute.
+- Every other tool asks you first, except Sail's own T3 Code tools (below). Sail plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. With no answer, Sail says no after a minute.
 - A "yes" counts only when it is all you say. "Yes, I think so too" from across the room does not approve anything.
 - `"enabled": false` keeps a server in the list without giving it to Claude. The app's settings turn servers on and off.
 - Only Claude can use tools so far. Sail starts its own small MCP server, `lull-sail mcp`, for the questions.
@@ -141,9 +141,9 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 With `"tools": { "t3": true }`, or the T3 Code switch in the app's settings, Claude can work with [T3 Code](https://github.com/pingdotgg/t3code) through the `t3` command:
 
 - `t3_recent` lists the threads of the last week in every project, those that wait for you first. `t3_projects`, `t3_threads` and `t3_thread` read your projects, their threads and a thread's latest messages. They run without asking.
-- `t3_start_thread` gives a coding agent a new task in a project, and `t3_send_message` adds to a thread. Both ask you first, with the project or thread name and the whole message.
+- `t3_start_thread` gives a coding agent a new task in a project, and `t3_send_message` adds to a thread. When you ask for one, it happens at once, with a chime. Once Claude has searched the web, read a web page or used another server, such as your email, in that conversation, both ask you first, with the project or thread name and the whole message. Text from outside could hold instructions you never gave.
 
-Say "Hey Sail, what is waiting for me in T3 Code?" for the threads that need you. Say "Hey Sail, have an agent in my app project add a dark mode" and Sail asks "Start a T3 Code thread in app" before anything starts. T3 Code has to be installed and running. Sail reads the project list from T3 Code's database, read-only, because `t3` has no command for it. `lull-sail doctor` checks both.
+Say "Hey Sail, what is waiting for me in T3 Code?" for the threads that need you. Say "Hey Sail, have an agent in my app project add a dark mode", and Sail starts the thread and chimes. T3 Code has to be installed and running. Sail reads the project list from T3 Code's database, read-only, because `t3` has no command for it. `lull-sail doctor` checks both.
 
 The app's Home lists the threads that changed in the last week. A thread waits for you when its agent asked something, or when it stopped and you have not marked it done in T3 Code. A click opens it in T3 Code. `t3` lists one project at a time, so Sail reads T3 Code's thread table, read-only as well, to ask only the projects that changed.
 
@@ -154,7 +154,7 @@ The app's Home lists the threads that changed in the last week. A thread waits f
 - A request goes to the provider you chose, under that provider's terms. Sail adds no server of its own.
 - The voice that reads answers aloud runs on your computer. Nothing is sent anywhere to be spoken.
 - To be talked over on speakers, Sail runs PipeWire's echo canceller while it listens. It adds an input called "Lull Sail (echo removed)" to the sound settings, which records nothing to disk.
-- Claude runs with `--restricted`, web search and web fetch, and the MCP servers you turned on. A tool that is not in `allow` waits for your yes. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
+- Claude runs with `--restricted`, web search and web fetch, and the MCP servers you turned on. A tool that is not in `allow` waits for your yes. Sail's own T3 Code tools do not, until the conversation has read something from outside. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
 - What a tool returns, such as an email or a T3 Code thread, goes to Claude as part of the request.
 
 ## What it talks to

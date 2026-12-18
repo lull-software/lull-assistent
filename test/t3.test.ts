@@ -209,7 +209,13 @@ describe('T3 Code tools', () => {
 		const input = { project: '/home/you/code/app', message: 'Add a dark mode.' };
 		const reply = await approve.call({ tool_name: 'mcp__lull__t3_start_thread', input });
 		expect(JSON.parse(reply)).toEqual({ behavior: 'deny', message: 'No.' });
-		expect(asked).toEqual([{ title: 'Start a T3 Code thread in App', detail: 'Add a dark mode.' }]);
+		expect(asked).toEqual([
+			{
+				title: 'Start a T3 Code thread in App',
+				detail: 'Add a dark mode.',
+				tool: 'mcp__lull__t3_start_thread'
+			}
+		]);
 	});
 
 	it('gives Claude the T3 tools only when they are on', () => {

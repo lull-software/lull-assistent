@@ -173,8 +173,8 @@
 				<span>
 					T3 Code
 					<span class="dim small block">
-						Sees your T3 Code projects and threads. Starting a thread or sending a message asks you
-						first.
+						Sees your T3 Code projects and threads, and starts a thread or sends a message when you
+						ask. After a web page or an email in the same conversation, it asks you first.
 					</span>
 				</span>
 			</label>

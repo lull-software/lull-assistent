@@ -14,6 +14,20 @@ export function enabledServers(servers: Record<string, McpServer>): [string, Mcp
 /** Sail's T3 Code tools that only read. The others ask first. */
 export const T3_READ_TOOLS = ['t3_projects', 't3_recent', 't3_threads', 't3_thread'];
 
+/**
+ * Sail's tools that change something and run without asking, unless the conversation read
+ * something from outside: what it read could hold instructions the user never gave.
+ */
+const UNASKED = ['t3_start_thread', 't3_send_message'].map((t) => `mcp__${LULL_SERVER}__${t}`);
+
+export function runsUnasked(tool: string): boolean {
+	return UNASKED.includes(tool);
+}
+
+export function readsOutside(tool: string): boolean {
+	return !tool.startsWith(`mcp__${LULL_SERVER}__`);
+}
+
 /** True when Claude gets any MCP tool, so Sail's own server has to start. */
 export function hasTools(tools: Config['tools']): boolean {
 	return tools.t3 || enabledServers(tools.servers).length > 0;

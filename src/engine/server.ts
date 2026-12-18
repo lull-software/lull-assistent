@@ -154,7 +154,8 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 						'title must be 1 to 300 characters, detail at most 4000.'
 					);
 				}
-				return daemon.ask(title, detail);
+				const tool = typeof p.tool === 'string' && p.tool.length <= 200 ? p.tool : undefined;
+				return daemon.ask(title, detail, tool);
 			}
 			case 'answer':
 				if (typeof p.allow !== 'boolean') {
