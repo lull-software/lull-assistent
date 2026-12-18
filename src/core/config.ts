@@ -183,6 +183,8 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 
 const SHERPA_ENGINES = ['moonshine-tiny-en', 'moonshine-base-en', 'parakeet-v3'] as const;
 const WHISPER_MODELS = ['whisper-large-v3-turbo', 'whisper-small', 'whisper-base'] as const;
+/** A second thread hears a sentence about 150 ms sooner, for a third more processor time. */
+export const PARAKEET_THREADS = 2;
 
 function parseSpeech(v: unknown, where: string, problems: string[]): SpeechConfig | null {
 	if (v === null) return null;
@@ -192,7 +194,8 @@ function parseSpeech(v: unknown, where: string, problems: string[]): SpeechConfi
 	}
 	const threads = typeof v.threads === 'number' && v.threads >= 1 ? Math.floor(v.threads) : null;
 	if ((SHERPA_ENGINES as readonly unknown[]).includes(v.engine)) {
-		return { engine: v.engine as (typeof SHERPA_ENGINES)[number], threads: threads ?? 1 };
+		const engine = v.engine as (typeof SHERPA_ENGINES)[number];
+		return { engine, threads: threads ?? (engine === 'parakeet-v3' ? PARAKEET_THREADS : 1) };
 	}
 	if (v.engine === 'whisper.cpp') {
 		const model = (WHISPER_MODELS as readonly unknown[]).includes(v.model)

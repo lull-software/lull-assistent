@@ -97,7 +97,7 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `provider`                | `claude`                           | `claude`, `codex` or `antigravity`                                                                                                           |
 | `providers.claude`        | `sonnet`, web search and fetch     | The model and the only tools Claude may use. `ready: false` starts Claude for each question                                                  |
 | `wakeWords`               | `["sail"]`                         | Names it answers to. A name can be more than one word, like `"mister AI"`                                                                    |
-| `listen`                  | Moonshine tiny, 1 thread           | The model that transcribes everything. `parakeet-v3` also hears Dutch                                                                        |
+| `listen`                  | Moonshine tiny, 1 thread           | The model that transcribes everything. `parakeet-v3` also hears Dutch, on 2 threads                                                          |
 | `request`                 | `null`                             | A second, better model for requests only. `null` reuses the listening transcript                                                             |
 | `gate`                    | Ollama, `llama3.2:1b`              | The local model. `"model": null` turns it off                                                                                                |
 | `ideasDir`                | `~/Documents/Lull/Ideas`           | Where idea notes go                                                                                                                          |

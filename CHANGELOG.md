@@ -3,6 +3,7 @@
 ## 0.1.0 (unreleased)
 
 - The project is called Lull Sail now: the repository, the command `lull-sail`, the service, the bar widget `software.lull.sail` and the folders. Settings, history and models stay when you stop the old daemon with `lull-assistent service uninstall` and rename `lull-assistent` to `lull-sail` in `~/.config`, `~/.local/share` and `~/.local/state`.
+- Parakeet runs on two threads, so Sail hears a request about 0.13 s sooner, for a third more processor time per sentence. A config without `threads` gets two, and "English and Dutch" in Settings picks two.
 - Faster answers: Sail asks Claude as soon as it hears a question and keeps the answer until you are done, so the first word comes about 1.3 s sooner, 2.7 s after you stop instead of 4.0 s (measured with replayed answers). If you go on talking, it asks again with all you said.
 - T3 Code orders run at once: "have an agent in app add a dark mode" starts the thread without a yes-or-no question. Once Claude has read a web page or used another tool, such as your email, in that conversation, it asks again.
 - Quiet when it just did what you asked: a clear order that Claude carried out with a tool gets a soft chime and its text on screen, and a saved idea gets the chime only. Questions, problems and unclear orders are still spoken.

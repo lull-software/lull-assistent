@@ -2,6 +2,7 @@
 	import {
 		DEFAULT_CONFIG,
 		hearsDutch,
+		PARAKEET_THREADS,
 		VOICE_MODEL,
 		type SpeechConfig,
 		type VoiceId
@@ -68,8 +69,8 @@
 			id: 'nl',
 			name: 'English and Dutch',
 			about:
-				'Parakeet, a 464 MB download. About 1 GB of memory and nine times the processor time per sentence.',
-			listen: { engine: 'parakeet-v3', threads: 1 }
+				'Parakeet, a 464 MB download. About 1 GB of memory and eleven times the processor time per sentence.',
+			listen: { engine: 'parakeet-v3', threads: PARAKEET_THREADS }
 		}
 	];
 	const language = $derived(config && hearsDutch(config.listen) ? 'nl' : 'en');
