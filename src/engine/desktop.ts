@@ -7,8 +7,8 @@ import { LULL_SERVER } from '../core/tools.ts';
 import type { Tool } from './mcp.ts';
 import { onPath } from './proc.ts';
 
-// Sail's desktop tools: open an app, play or pause what plays, set the volume. Each runs one
-// fixed program with arguments Sail checked, so Claude never runs a command of its own.
+// Each tool runs one fixed program with arguments Sail checked, so Claude never runs a
+// command of its own.
 
 export type Run = (command: string, args: string[]) => Promise<string>;
 
@@ -28,13 +28,11 @@ export const runCommand: Run = (command, args) =>
 	});
 
 export interface App {
-	/** The desktop file id, such as org.mozilla.firefox.desktop. */
 	id: string;
 	name: string;
 	file: string;
 }
 
-/** The name a launcher shows for a desktop entry, or null when it shows none. */
 export function entryName(text: string): string | null {
 	const group = /^\[Desktop Entry\][^\S\n]*\n([\s\S]*?)(?=^\[|$(?![\s\S]))/m.exec(text)?.[1] ?? '';
 	const get = (key: string) =>
@@ -45,7 +43,7 @@ export function entryName(text: string): string | null {
 	return get('Name') || null;
 }
 
-/** The apps a launcher lists. The user's own folder comes first, and its entries hide others. */
+/** The user's own folder comes first, and its entries hide the system's, as in a launcher. */
 export function listApps(env: NodeJS.ProcessEnv = process.env): App[] {
 	const home = env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
 	const dirs = [home, ...(env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':')];
@@ -66,7 +64,7 @@ export function listApps(env: NodeJS.ProcessEnv = process.env): App[] {
 			try {
 				name = entryName(fs.readFileSync(path.join(folder, file), 'utf8'));
 			} catch {
-				// An entry Sail cannot read is not listed.
+				name = null;
 			}
 			seen.set(id, name ? { id, name, file: path.join(folder, file) } : null);
 		}
@@ -81,7 +79,6 @@ const plain = (s: string) =>
 		.replace(/[^\p{L}\p{N}]+/gu, ' ')
 		.trim();
 
-/** The app with this name, or the apps it could be: the same name first, then a part of one. */
 export function findApp(apps: App[], name: string): App | App[] {
 	const want = plain(name);
 	if (!want) return [];
@@ -110,7 +107,6 @@ export interface Player {
 	bus: string;
 	name: string;
 	status: 'Playing' | 'Paused' | 'Stopped';
-	/** "Artist - Title", or the title alone. */
 	track: string | null;
 }
 
@@ -153,7 +149,6 @@ export async function listPlayers(run: Run): Promise<Player[]> {
 	return Promise.all(names.map((bus) => readPlayer(run, bus)));
 }
 
-/** The player a command is for: the one named, else the one that plays, else one that is paused. */
 export function pickPlayer(players: Player[], name?: string): Player | null {
 	if (name) {
 		const want = plain(name);
@@ -186,7 +181,6 @@ const OPEN_APP = `mcp__${LULL_SERVER}__open_app`;
 const MEDIA = `mcp__${LULL_SERVER}__media`;
 const SET_VOLUME = `mcp__${LULL_SERVER}__set_volume`;
 
-/** The question for a desktop tool, in the words the user would use. Null for any other tool. */
 export function describeDesktop(
 	name: string,
 	input: Record<string, unknown>

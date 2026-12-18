@@ -91,7 +91,6 @@ export interface Config {
 		/** MCP servers by name, in Claude Code's format plus `enabled` and `allow`. */
 		servers: Record<string, McpServer>;
 		t3: boolean;
-		/** Open apps, play and pause, and set the volume. */
 		desktop: boolean;
 	};
 }

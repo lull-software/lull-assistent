@@ -35,7 +35,6 @@ const APPS: App[] = [
 	{ id: 'org.kde.kcalc.desktop', name: 'KCalc', file: '/a/kcalc.desktop' }
 ];
 
-/** A stand-in for wpctl and busctl that answers like them and notes each call. */
 function fakeDesktop(
 	players: Record<string, { identity: string; status: string; title?: string }>
 ) {
