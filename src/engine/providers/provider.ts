@@ -1,9 +1,10 @@
 import type { ProviderId, TurnError } from '../../core/types.ts';
 import { childEnv, jsonLines, onPath, spawnTracked, type Exit } from '../proc.ts';
 
-// Each provider is the official CLI the user is already signed in to, started once per turn.
-// Sail never sees a password, token or API key. A follow-up resumes the CLI's own session, so
-// the provider keeps the context (T3 Code works the same way).
+// Each provider is the official CLI the user is already signed in to. Codex and Antigravity start
+// once per turn, Claude stays up for a conversation. Sail never sees a password, token or API
+// key. A follow-up resumes the CLI's own session, so the provider keeps the context (T3 Code
+// works the same way).
 
 export interface ProviderRequest {
 	/** What the user asked, as text. */
@@ -24,7 +25,7 @@ export interface ProviderReply {
 export interface ProviderRun {
 	/** Resolves with the answer, or rejects with a ProviderError. */
 	done: Promise<ProviderReply>;
-	/** Resolves once the CLI has exited, which can be most of a second after its answer. */
+	/** Resolves once the CLI can take the next turn: it exited, or its stream for this one ended. */
 	exited: Promise<void>;
 	/** Stops the CLI and everything it started. */
 	abort(): void;
@@ -36,6 +37,10 @@ export interface Provider {
 	command: string;
 	/** onText gets the whole reply so far, each time it grows. */
 	run(request: ProviderRequest, onText: (text: string) => void): ProviderRun;
+	/** Starts what a new question with these instructions needs, so it does not wait for it. */
+	ready?(instructions: string, cwd: string): void;
+	/** Ends what it keeps running. An answer in progress still comes in. */
+	close?(): void;
 }
 
 export type ProviderErrorCode =
@@ -90,6 +95,14 @@ export interface StreamParser {
 	finish(exit: Exit): ProviderReply | ProviderError;
 }
 
+export function notInstalled(provider: { label: string; command: string }): ProviderRun {
+	const error = new ProviderError(
+		'not_installed',
+		`${provider.label} is not installed: "${provider.command}" is not on PATH.`
+	);
+	return { done: Promise.reject(error), exited: Promise.resolve(), abort() {} };
+}
+
 /** Starts a CLI, feeds its JSON lines to a parser and settles the turn when it exits. */
 export function runCli(
 	provider: { label: string; command: string },
@@ -100,13 +113,7 @@ export function runCli(
 	onText: (text: string) => void
 ): ProviderRun {
 	const binary = onPath(provider.command);
-	if (!binary) {
-		const error = new ProviderError(
-			'not_installed',
-			`${provider.label} is not installed: "${provider.command}" is not on PATH.`
-		);
-		return { done: Promise.reject(error), exited: Promise.resolve(), abort() {} };
-	}
+	if (!binary) return notInstalled(provider);
 	const proc = spawnTracked(binary, args, {
 		cwd,
 		env: childEnv(),

@@ -95,10 +95,25 @@ describe('claude', () => {
 		expect((limit as ProviderError).code).toBe('limit');
 	});
 
+	it('reports a lost conversation from a resume in stream-json mode', () => {
+		// Claude Code 2.1.352 with --input-format stream-json, after the first message.
+		const lost = feed(claudeParser('s-gone'), [
+			{
+				type: 'result',
+				subtype: 'error_during_execution',
+				is_error: true,
+				session_id: 's-gone',
+				errors: ['No conversation found with session ID: s-gone']
+			}
+		]).finish(exit(0));
+		expect((lost as ProviderError).code).toBe('session_lost');
+	});
+
 	it('only offers the configured tools and resumes when asked', () => {
 		const options = { command: 'claude', model: 'sonnet', tools: ['WebSearch', 'WebFetch'] };
 		const fresh = claudeArgs(options, { ...request, resume: null });
 		expect(fresh).toContain('--restricted');
+		expect(fresh[fresh.indexOf('--input-format') + 1]).toBe('stream-json');
 		expect(fresh).toContain('--disable-slash-commands');
 		expect(fresh[fresh.indexOf('--tools') + 1]).toBe('WebSearch,WebFetch');
 		expect(fresh).not.toContain('--resume');

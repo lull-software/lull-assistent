@@ -17,7 +17,7 @@ Speech goes through four steps. Each step is cheaper than the next and lets less
 
 Only a request reaches Claude, Codex or Antigravity. Optionally, a request is first transcribed again with Whisper large-v3-turbo on the GPU, for a better transcript than the listening model's.
 
-The answer comes back as text, and Sail reads it aloud with Supertonic 3, a voice that runs on the CPU and speaks English and Dutch. It needs a median of 636 ms for the first sentence and about 0.36 s of CPU per second of speech (2 threads, 3 runs). It can talk faster: at 1.3 times its own pace the same answers take a fifth less time to say, and a few short words get lost. Sail starts at the answer's first whole sentence while the rest still streams in: the first word came a median of 5.1 s after a spoken question ended, down from 6.5 s (12 questions each, Claude answers replayed with their timing).
+The answer comes back as text, and Sail reads it aloud with Supertonic 3, a voice that runs on the CPU and speaks English and Dutch. It needs a median of 636 ms for the first sentence and about 0.36 s of CPU per second of speech (2 threads, 3 runs). It can talk faster: at 1.3 times its own pace the same answers take a fifth less time to say, and a few short words get lost. Sail starts at the answer's first whole sentence while the rest still streams in, and keeps a Claude Code started for the next question: the first word came a median of 4.3 s after a spoken question ended, down from 5.1 s with a Claude Code started for the question (10 questions each, Claude answers replayed with their timing).
 
 On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (median of five 60-second runs) and 213 MB of memory. Replaying a 75-second recording with background talk and four requests used about 1 s of CPU. On the synthetic test speech the gate sent none of 152 background sentences on and missed 11 of 104 requests. In Dutch it sent none of 128 on and missed 5 of 104. See [docs/benchmarks.md](docs/benchmarks.md) for how this was measured and where it falls short.
 
@@ -93,7 +93,7 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | Setting                   | Default                            | What it does                                                                                    |
 | ------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `provider`                | `claude`                           | `claude`, `codex` or `antigravity`                                                              |
-| `providers.claude`        | `sonnet`, web search and fetch     | The model and the only tools Claude may use                                                     |
+| `providers.claude`        | `sonnet`, web search and fetch     | The model and the only tools Claude may use. `ready: false` starts Claude for each question     |
 | `wakeWords`               | `["sail"]`                         | Names it answers to. A name can be more than one word, like `"mister AI"`                       |
 | `listen`                  | Moonshine tiny, 1 thread           | The model that transcribes everything. `parakeet-v3` also hears Dutch                           |
 | `request`                 | `null`                             | A second, better model for requests only. `null` reuses the listening transcript                |

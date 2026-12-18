@@ -138,33 +138,34 @@ Answer time through the Claude adapter, one run each: 2.1 s for a new question, 
 
 ## From question to first word
 
-`bench/answer.ts` asks Claude five short questions the way the daemon does, each with the MCP servers from the config and without, in alternating order, and saves each answer's events with their times. `bench/first-word.ts` runs the daemon live with three stand-ins: a microphone that plays "Hey Sail, what is the capital of Australia" from the end-to-end recording, a Claude that replays the saved answers with their timing, and a player that notes when the first sound arrives and plays nothing. Parakeet v3, Silero VAD, the local gate model and the voice are real.
+`bench/answer.ts` asks Claude five short questions the way the daemon does, with the MCP servers from the config: of a Claude Code started for the question, of one that started four seconds earlier, and then a follow-up of that one. It saves each answer's events with their times. `bench/first-word.ts` runs the daemon live with three stand-ins: a microphone that plays "Hey Sail, what is the capital of Australia" from the end-to-end recording, a Claude that replays the saved answers with their timing, and a player that notes when the first sound arrives and plays nothing. Parakeet v3, Silero VAD, the local gate model and the voice are real.
 
 ```sh
-node bench/answer.ts --runs 5 --record answers
-node bench/first-word.ts --session session.wav --recordings answers --questions 2
+node bench/answer.ts --rounds 5 --record answers
+node bench/first-word.ts --session session.wav --recordings answers --questions 2 [--cold]
 ```
 
-Claude (Sonnet) through the adapter, in milliseconds after it started. Two sets of 5 runs per side, 0 errors:
+Claude (Sonnet), in milliseconds after the question was sent. 5 answers per side, 0 errors:
 
-|                      | With the MCP servers, median | Range        | Without, median | Range        |
-| -------------------- | ---------------------------- | ------------ | --------------- | ------------ |
-| Claude Code is up    | 662                          | 623 to 750   | 152             | 141 to 237   |
-| First words          | 1175                         | 1019 to 1318 | 840             | 698 to 972   |
-| First whole sentence | 1580                         | 1374 to 1669 | 1263            | 998 to 1384  |
-| The answer is in     | 2127                         | 1803 to 2481 | 1854            | 1521 to 2029 |
-| Claude Code exited   | 2916                         | 2566 to 3226 | 2442            | 2087 to 2660 |
+|                      | Started for the question | Range        | Already running | Range        | Follow-up, same process | Range       |
+| -------------------- | ------------------------ | ------------ | --------------- | ------------ | ----------------------- | ----------- |
+| First words          | 1058                     | 1029 to 1208 | 462             | 383 to 521   | 449                     | 322 to 887  |
+| First whole sentence | 1507                     | 1378 to 1562 | 777             | 765 to 870   | 727                     | 665 to 1215 |
+| The answer is in     | 2071                     | 1883 to 2266 | 1377            | 1140 to 1569 | 1080                    | 991 to 1514 |
 
-The MCP servers were Sail's own, which answers `initialize` in 104 ms, and a Thunderbird mail server started with `uv`, which takes 465 ms (5 runs each). Claude Code waits for both before it asks the model. After the answer it tidies up for another 787 ms, or 582 ms without the servers. Sail used to wait for that, and for the whole answer, before it said a word.
+The MCP servers were Sail's own, with the T3 Code tools, and a Thunderbird mail server started with `uv`. Claude Code waits for them before it asks the model, so one that is already running answers 0.7 s sooner. Waiting, it holds 126 to 127 MB and uses 0.08 to 0.13% of a core, measured with `node bench/answer.ts --idle 60` (3 runs, PSS of Claude Code and its MCP servers over 60 s).
 
-From the end of the question to the first sound, 6 rounds of 2 questions per side, in alternating order, with the same five recorded answers on both sides. Every question was answered and read:
+From the end of the question to the first sound, 5 rounds of 2 questions per side, in alternating order, with the same five recorded answers on both sides. Every question was answered and read:
 
-|                                              | Median  | Range           |
-| -------------------------------------------- | ------- | --------------- |
-| Before: reading once Claude exited           | 6524 ms | 5890 to 6817 ms |
-| After: reading from the first whole sentence | 5103 ms | 4671 to 5278 ms |
+|                                                  | Median  | Range           |
+| ------------------------------------------------ | ------- | --------------- |
+| Reading once Claude exited, an earlier version   | 6524 ms | 5890 to 6817 ms |
+| Reading from the first whole sentence (`--cold`) | 5099 ms | 4926 to 5279 ms |
+| The same, with a Claude Code that was already up | 4338 ms | 4242 to 4722 ms |
 
-That is 1.4 s sooner. Of the 5.1 s left, 1.9 s is Sail making sure you are done: voice detection waits for 0.5 s of silence, and Sail waits 1.4 s more in case the request goes on (`timing.endSilenceMs`). Claude's first sentence takes about 1.6 s, as above. The rest is the transcript, the gate and the voice's first sentence. Each question starts a new daemon, so the voice makes its first sentence right after it loaded.
+The first row comes from an earlier version of the bench, 6 rounds. The bench also prints when Sail heard the request, asked Claude and began to read. Over 20 more questions with Claude already up, the medians were 0.88 s to hear the request (voice detection and the transcript), 1.40 s of waiting in case it goes on (`timing.endSilenceMs`), 0.74 s to Claude's first whole sentence and 1.30 s from there to the first sound. The voice starts loading when Claude is asked, and the bench starts a new daemon for each question, so the first sentence comes from a model that has just loaded.
+
+5 of about 300 questions run while the bench was being written got their first sound about 1.1 s sooner than the rest. All 5 had Claude already up, as most of the runs did. In those, both Claude's first sentence and the voice came early, and 108 runs with more logging did not show it again. Why is not known.
 
 What this does not cover: Claude's own speed changes with the network and the load on Anthropic's side, and the replay plays five answers recorded in one evening. The stand-in player leaves out PipeWire starting a stream. It is one question, said by one voice, in a quiet recording.
 
