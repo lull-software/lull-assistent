@@ -56,7 +56,12 @@ fs.writeFileSync(mcpFile, JSON.stringify(mcpConfig(config.tools, path.join(dir, 
 	mode: 0o600
 });
 const mcp = hasTools(config.tools)
-	? { file: mcpFile, allowed: allowedTools(config.tools), t3: config.tools.t3 }
+	? {
+			file: mcpFile,
+			allowed: allowedTools(config.tools),
+			t3: config.tools.t3,
+			desktop: config.tools.desktop
+		}
 	: null;
 const instructions = instructionsFor('ask', spokenNames(config.wakeWords));
 const start = () =>

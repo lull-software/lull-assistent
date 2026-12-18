@@ -43,7 +43,7 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 
 Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `failed`.
 
-`ask` is for Sail's own MCP server: Claude Code calls it before a tool that is not allowed outright. `tool`, optional, is the tool's full name, such as `mcp__lull__t3_start_thread`. Sail's own tools that change something are allowed at once, without a question, while the conversation has used no other tool, so it read no web page or email. It is refused at once when no request is running or another question waits. A question also ends with no when the request is cancelled or ends.
+`ask` is for Sail's own MCP server: Claude Code calls it before a tool that is not allowed outright. `tool`, optional, is the tool's full name, such as `mcp__lull__t3_start_thread`. Sail's own tools that change something are allowed at once, without a question, while the conversation has used no tool that brings in outside text: any tool but Sail's own, and `desktop_status`, which returns song and video titles. It is refused at once when no request is running or another question waits. A question also ends with no when the request is cancelled or ends.
 
 Sail starts reading an answer aloud while it still streams in, and the phase is `talking` from then on. `cancel` then stops the voice and the answer still arrives. A second `cancel` stops the request.
 

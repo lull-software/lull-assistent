@@ -257,7 +257,8 @@ describe('tool servers in the config', () => {
 		const args = claudeArgs(options, request, {
 			file: '/run/x/claude-mcp.json',
 			allowed: ['mcp__mail__search_emails'],
-			t3: false
+			t3: false,
+			desktop: false
 		});
 		expect(args[args.indexOf('--allowedTools') + 1]).toBe('WebSearch,mcp__mail__search_emails');
 		expect(args[args.indexOf('--mcp-config') + 1]).toBe('/run/x/claude-mcp.json');

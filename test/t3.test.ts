@@ -233,7 +233,12 @@ describe('T3 Code tools', () => {
 		expect(mcpConfig(on, '/run/x/daemon.sock').mcpServers.lull?.env.LULL_T3).toBe('1');
 		const options = { command: 'claude', model: 'sonnet', tools: [] };
 		const request = { prompt: 'p', instructions: 'i', cwd: '/tmp', resume: null };
-		const args = claudeArgs(options, request, { file: 'f', allowed: allowedTools(on), t3: true });
+		const args = claudeArgs(options, request, {
+			file: 'f',
+			allowed: allowedTools(on),
+			t3: true,
+			desktop: false
+		});
 		expect(args[args.indexOf('--append-system-prompt') + 1]).toMatch(/T3 Code .*t3_start_thread/);
 		expect(args[args.indexOf('--allowedTools') + 1]).toBe(allowedTools(on).join(','));
 	});

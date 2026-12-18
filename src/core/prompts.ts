@@ -51,6 +51,10 @@ export const T3_NOTE =
 	'to a thread. Write a task as a clear instruction for a coding agent that keeps everything ' +
 	'the user asked for.';
 
+export const DESKTOP_NOTE =
+	' Use open_app to open an app the user names, media to play, pause or skip music and video, ' +
+	'set_volume for the volume, and desktop_status to see what plays and how loud it is.';
+
 /** For CLIs without a system-prompt flag: the first turn carries the instructions. */
 export function firstTurnPrompt(instructions: string, request: string): string {
 	return `<instructions>\n${instructions}\n</instructions>\n\n<request>\n${request}\n</request>`;

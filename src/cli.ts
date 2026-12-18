@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import { connect, DaemonError, type Client } from './client.ts';
 import { VOICE_MODEL, type Config } from './core/config.ts';
 import type { ServerEvent, Status } from './core/protocol.ts';
+import type { Tool } from './engine/mcp.ts';
 import { enabledServers } from './core/tools.ts';
 import type { RouteId, TurnRecord } from './core/types.ts';
 import { readConfig } from './engine/config-file.ts';
@@ -447,6 +448,18 @@ async function doctorCommand() {
 				(e: Error) => fix(`Could not read the T3 Code projects: ${e.message}`)
 			);
 	}
+	if (config.tools.desktop) {
+		const missing = ['wpctl', 'busctl'].filter((c) => !onPath(c));
+		const { listApps } = await import('./engine/desktop.ts');
+		if (missing.length)
+			fix(
+				`tools.desktop is on, but ${missing.join(' and ')} is not on PATH. Install pipewire and systemd.`
+			);
+		else
+			ok(
+				`Apps and sound: ${listApps().length} apps, started with ${onPath('uwsm') ? 'uwsm' : 'systemd-run and gio'}`
+			);
+	}
 	if (config.speak.enabled) {
 		const player = findPlayer()?.(44_100, null)[0];
 		if (player) ok(`Answers are read aloud (${player})`);
@@ -551,12 +564,31 @@ async function answerCommand(allow: boolean) {
 async function mcpCommand() {
 	const { serveMcp, approveTool, askDaemon } = await import('./engine/mcp.ts');
 	const { VERSION } = await import('./engine/daemon.ts');
-	if (process.env.LULL_T3 !== '1') return serveMcp([approveTool(askDaemon)], VERSION);
-	const { describeT3, t3Tools } = await import('./engine/t3.ts');
 	const { describeTool } = await import('./core/tools.ts');
-	const describe = async (name: string, input: Record<string, unknown>) =>
-		(await describeT3(name, input)) ?? describeTool(name, input);
-	await serveMcp([approveTool(askDaemon, describe), ...t3Tools()], VERSION);
+	type Describe = (
+		name: string,
+		input: Record<string, unknown>
+	) => Promise<{ title: string; detail: string } | null> | { title: string; detail: string } | null;
+	const tools: Tool[] = [];
+	const describers: Describe[] = [];
+	if (process.env.LULL_T3 === '1') {
+		const { describeT3, t3Tools } = await import('./engine/t3.ts');
+		tools.push(...t3Tools());
+		describers.push(describeT3);
+	}
+	if (process.env.LULL_DESKTOP === '1') {
+		const { describeDesktop, desktopTools } = await import('./engine/desktop.ts');
+		tools.push(...desktopTools());
+		describers.push(describeDesktop);
+	}
+	const describe = async (name: string, input: Record<string, unknown>) => {
+		for (const d of describers) {
+			const question = await d(name, input);
+			if (question) return question;
+		}
+		return describeTool(name, input);
+	};
+	await serveMcp([approveTool(askDaemon, describe), ...tools], VERSION);
 }
 
 switch (command) {
