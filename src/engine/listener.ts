@@ -26,6 +26,8 @@ export interface Listener {
 	/** Ends any speech in progress, as at the end of a file. */
 	flush(): void;
 	reset(): void;
+	/** Asks this many dB more of a frame to open the gate. */
+	raise(db: number): void;
 	readonly speaking: boolean;
 	stats(): ListenerStats;
 }
@@ -54,6 +56,7 @@ export function createListener(opts: {
 	);
 	const preRoll: Float32Array[] = [];
 	let floorDb = -50;
+	let extraDb = 0;
 	let openFor = 0;
 	let speaking = false;
 	const stats: ListenerStats = { frames: 0, vadFrames: 0, segments: 0, noiseFloorDb: floorDb };
@@ -85,7 +88,7 @@ export function createListener(opts: {
 			let sum = 0;
 			for (let i = 0; i < frame.length; i++) sum += frame[i]! * frame[i]!;
 			const db = 10 * Math.log10(sum / frame.length + 1e-12);
-			const loud = db > Math.max(floorDb + OPEN_DB, ABSOLUTE_MIN_DB);
+			const loud = db > Math.max(floorDb + OPEN_DB + extraDb, ABSOLUTE_MIN_DB);
 			if (!speaking && !loud) {
 				// Follow the floor down at once and up slowly, only while nobody talks.
 				floorDb = db < floorDb ? db : floorDb + 0.02 * (db - floorDb);
@@ -105,6 +108,9 @@ export function createListener(opts: {
 			vad.flush();
 			speaking = false;
 			drain();
+		},
+		raise(db) {
+			extraDb = db;
 		},
 		reset() {
 			vad.reset();

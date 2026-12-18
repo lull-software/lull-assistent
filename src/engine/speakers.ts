@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import type { Speaker } from '../core/protocol.ts';
+import { ECHO_REFERENCE } from './echo.ts';
 import { onPath } from './proc.ts';
 
 // The output devices come from PipeWire before each sound, so a speaker that was just switched on
@@ -8,9 +9,10 @@ import { onPath } from './proc.ts';
 const SINKS = ['Audio/Sink', 'Audio/Duplex'];
 
 interface PwObject {
+	id?: unknown;
 	type?: string;
 	props?: Record<string, unknown>;
-	info?: { props?: Record<string, unknown> } | null;
+	info?: { props?: Record<string, unknown>; [key: string]: unknown } | null;
 	metadata?: { key?: string; value?: unknown }[];
 }
 
@@ -31,7 +33,7 @@ function readSinks(dump: unknown): Sink[] {
 	const devices = new Map<unknown, Record<string, unknown>>();
 	for (const o of objects) {
 		const p = o?.type === 'PipeWire:Interface:Device' ? o.info?.props : undefined;
-		if (p) devices.set((o as { id?: unknown }).id, p);
+		if (p) devices.set(o.id, p);
 	}
 	const defaults = objects.find(
 		(o) => o?.type === 'PipeWire:Interface:Metadata' && o.props?.['metadata.name'] === 'default'
@@ -62,10 +64,10 @@ function readSinks(dump: unknown): Sink[] {
 
 /** The output devices connected now. Fails without PipeWire. */
 export async function listSpeakers(): Promise<Speaker[]> {
-	return (await dumpSinks()).map(({ worn, ...speaker }) => speaker);
+	return parseSinks(await pwDump());
 }
 
-function dumpSinks(): Promise<Sink[]> {
+function pwDump(): Promise<unknown> {
 	if (!onPath('pw-dump')) return Promise.reject(new Error('Sail needs PipeWire (pw-dump).'));
 	return new Promise((resolve, reject) => {
 		execFile(
@@ -75,7 +77,7 @@ function dumpSinks(): Promise<Sink[]> {
 			(error, stdout) => {
 				if (error) return reject(new Error(`pw-dump failed: ${error.message}`));
 				try {
-					resolve(readSinks(JSON.parse(stdout)));
+					resolve(JSON.parse(stdout));
 				} catch (e) {
 					reject(e as Error);
 				}
@@ -118,19 +120,51 @@ export async function playOn(picked: string[]): Promise<(string | null)[]> {
 
 export interface Outputs {
 	targets: (string | null)[];
-	headphones: boolean;
+	/** The outputs the microphone hears: not worn, and not the one Sail removes the echo of. */
+	heard: string[];
 }
 
-/** As playOn, and whether the microphone can hear it. Without PipeWire's answer, it can. */
+/** As playOn, and what the microphone hears of it. Without PipeWire's answer, all of it. */
 export async function findOutputs(picked: string[]): Promise<Outputs> {
-	const sinks = await dumpSinks().catch(() => null);
-	if (!sinks) return { targets: [null], headphones: false };
+	const dump = await pwDump().catch(() => null);
+	return dump ? readOutputs(dump, picked) : { targets: [null], heard: ['default'] };
+}
+
+export function readOutputs(dump: unknown, picked: string[]): Outputs {
+	const sinks = readSinks(dump);
 	const here = picked.filter((name) => sinks.some((s) => s.name === name));
 	const playing = here.length
 		? sinks.filter((s) => here.includes(s.name))
 		: sinks.filter((s) => s.default);
+	const cancelled = linkedInto(dump as PwObject[], ECHO_REFERENCE);
 	return {
 		targets: here.length ? here : [null],
-		headphones: playing.length > 0 && playing.every((s) => s.worn)
+		heard: (playing.length ? playing : [{ name: 'default', worn: false }])
+			.filter((s) => !s.worn && s.name !== cancelled)
+			.map((s) => s.name)
 	};
+}
+
+function linkedInto(objects: PwObject[], name: string): string | null {
+	const nodes = new Map<unknown, unknown>();
+	for (const o of objects) {
+		if (o?.type === 'PipeWire:Interface:Node') nodes.set(o.id, o.info?.props?.['node.name']);
+	}
+	const into = [...nodes].find(([, n]) => n === name)?.[0];
+	if (into === undefined) return null;
+	const link = objects.find(
+		(o) => o?.type === 'PipeWire:Interface:Link' && o.info?.['input-node-id'] === into
+	);
+	const from = nodes.get(link?.info?.['output-node-id']);
+	return typeof from === 'string' ? from : null;
+}
+
+/**
+ * The output to remove the echo of: the first picked one the microphone can hear, or the default
+ * when none is picked. Null when it hears none: a canceller fed headphones mutes the user.
+ */
+export async function echoOutput(picked: string[]): Promise<string | null> {
+	const sinks = readSinks(await pwDump());
+	if (!picked.length) return sinks.find((s) => s.default && !s.worn)?.name ?? null;
+	return picked.find((name) => sinks.some((s) => s.name === name && !s.worn)) ?? null;
 }
