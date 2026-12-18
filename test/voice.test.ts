@@ -19,9 +19,11 @@ process.stdin.on('end', () => setTimeout(() => process.exit(0), first + (bytes /
 
 let dir: string;
 let voice: Voice;
+let made: string[] = [];
 const engine: Engine = {
 	sampleRate: RATE,
 	generateAsync: async ({ text }) => {
+		made.push(text.replace(/\W/g, ''));
 		const level = { One: 0.1, Two: 0.2, Three: 0.3 }[text.replace(/\W/g, '')] ?? 0.9;
 		return { samples: new Float32Array(SENTENCE).fill(level), sampleRate: RATE };
 	}
@@ -41,6 +43,7 @@ const levels = (s: Float32Array) =>
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 beforeEach(() => {
+	made = [];
 	dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-voice-'));
 	fs.writeFileSync(path.join(dir, 'player.js'), PLAYER);
 	voice = createVoice(
@@ -60,6 +63,18 @@ afterEach(() => {
 });
 
 describe('the voice', () => {
+	it('says sentences made ahead without making them again', async () => {
+		voice.prepare('One. Two.', 'en');
+		await sleep(50);
+		expect(made).toEqual(['One', 'Two']);
+		const talk = voice.talk(new AbortController().signal);
+		talk.script.add('One. Two. Three.', 'en');
+		talk.script.end();
+		await talk.done;
+		expect(made).toEqual(['One', 'Two', 'Three']);
+		expect(levels(streams()[0]!)).toEqual([1, 2, 3]);
+	});
+
 	it('plays every sentence with a pause between them', async () => {
 		const talk = voice.talk(new AbortController().signal);
 		talk.script.add('One. Two.', 'en');

@@ -9,7 +9,14 @@ import {
 	type SpeechConfig
 } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
-import { initialState, startEffects, step, type Effect, type Event } from '../core/machine.ts';
+import {
+	initialState,
+	startEffects,
+	step,
+	workingOn,
+	type Effect,
+	type Event
+} from '../core/machine.ts';
 import { displayName, spokenNames } from '../core/phrases.ts';
 import { instructionsFor } from '../core/prompts.ts';
 import { VOICE_SAMPLE } from '../core/spoken.ts';
@@ -449,6 +456,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			case 'resume':
 				if (talk?.id === effect.id) talk.voice?.resume();
 				return;
+			case 'prepare':
+				return voice?.prepare(effect.text, effect.lang);
 		}
 	}
 
@@ -508,8 +517,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		for (const p of new Set(Object.values(providers))) p.close?.();
 	};
 
-	const thinkingAbout = (turnId: string) =>
-		state.phase.kind === 'thinking' && state.phase.turn.id === turnId;
+	const thinkingAbout = (turnId: string) => workingOn(state)?.id === turnId;
 
 	/** The last CLI may still be saving its session after its answer. The next one waits. */
 	let lastCli: Promise<void> = Promise.resolve();
@@ -521,7 +529,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			for (const id of utteranceIds) {
 				const a = audio.get(id);
 				if (a) parts.push(...(parts.length ? [GAP] : []), a.samples);
-				audio.delete(id);
 			}
 			if (request && parts.length) {
 				try {

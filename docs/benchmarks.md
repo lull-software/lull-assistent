@@ -142,7 +142,7 @@ Answer time through the Claude adapter, one run each: 2.1 s for a new question, 
 
 ```sh
 node bench/answer.ts --rounds 5 --record answers
-node bench/first-word.ts --session session.wav --recordings answers --questions 2 [--cold]
+node bench/first-word.ts --session session.wav --recordings answers --questions 3 [--cold]
 ```
 
 Claude (Sonnet), in milliseconds after the question was sent. 5 answers per side, 0 errors:
@@ -167,7 +167,20 @@ The first row comes from an earlier version of the bench, 6 rounds. The bench al
 
 5 of about 300 questions run while the bench was being written got their first sound about 1.1 s sooner than the rest. All 5 had Claude already up, as most of the runs did. In those, both Claude's first sentence and the voice came early, and 108 runs with more logging did not show it again. Why is not known.
 
-What this does not cover: Claude's own speed changes with the network and the load on Anthropic's side, and the replay plays five answers recorded in one evening. The stand-in player leaves out PipeWire starting a stream. It is one question, said by one voice, in a quiet recording.
+### Asking at the first pause
+
+Sail now sends a question to Claude as soon as it is heard, and keeps the answer until the user has been quiet for 1.4 s. The whole sentences that come in meanwhile are made by the voice then. Three answers were recorded again for this, from a Claude Code that was already running (`bench/answer.ts`, three questions). Their first whole sentence came 829 to 1071 ms after the question. From the end of the question to the first sound, 4 rounds of 3 questions per side, in alternating order, every question answered and read:
+
+|                              | Median  | Range           |
+| ---------------------------- | ------- | --------------- |
+| Asking once the user is done | 4041 ms | 3312 to 4479 ms |
+| Asking at the first pause    | 2741 ms | 2485 to 3050 ms |
+
+Claude was asked 0.88 s after the question ended, instead of 2.28 s. The wait was over at 2.35 s. "The sky is blue because of Rayleigh scattering." was made by then and played at 2.49 s. The answers whose first sentence had 17 and 19 words came at 2.74 and 3.04 s, while the voice still made them, so a shorter first sentence is what is left to win.
+
+Each question now runs in a process of its own. Run one after another in one process, every daemon kept the models of the ones before, about 1 GB each. With the voice loading during the wait, the wait then ended about 30 ms later with every question.
+
+What this does not cover: a user who goes on talking during the wait. Sail then interrupts Claude and asks again with the whole question in the same session, which keeps its Claude Code. That was tried once with real Claude Code on a private PipeWire, and not timed. Claude's own speed changes with the network and the load on Anthropic's side, and each replay plays answers recorded in one evening. The stand-in player leaves out PipeWire starting a stream. It is one question, said by one voice, in a quiet recording.
 
 ## Idle
 
