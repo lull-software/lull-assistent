@@ -15,7 +15,7 @@ export interface Tool {
 	call(args: Record<string, unknown>): Promise<string>;
 }
 
-type Question = { title: string; detail: string };
+type Question = { title: string; detail: string; tool?: string };
 type Ask = (question: Question) => Promise<{ allow: boolean; reason: string }>;
 type Describe = (name: string, input: Record<string, unknown>) => Promise<Question>;
 
@@ -49,7 +49,8 @@ export function approveTool(
 			const input = obj(args.input) ?? {};
 			let answer: { allow: boolean; reason: string };
 			try {
-				answer = await ask(await describe(str(args.tool_name) ?? 'a tool', input));
+				const tool = str(args.tool_name) ?? 'a tool';
+				answer = await ask({ ...(await describe(tool, input)), tool });
 			} catch (e) {
 				answer = { allow: false, reason: `Sail could not ask the user: ${(e as Error).message}` };
 			}

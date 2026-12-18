@@ -35,7 +35,7 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 | `config`                   |                                             | `{"path", "config", "problems"}`                                         |
 | `configure`                | `{"patch": {...}}`                          | Same as `config`. Merges the patch into the config file and applies it   |
 | `reload`                   |                                             | Same as `config`. Reads the config file again                            |
-| `ask`                      | `{"title": "...", "detail": "..."}`         | `{"allow", "reason"}` once the user answered, or after a minute          |
+| `ask`                      | `{"title": "...", "detail": "...", "tool"}` | `{"allow", "reason"}` once the user answered, or after a minute          |
 | `answer`                   | `{"allow": true \| false}`                  | `Status`. Answers the question that waits                                |
 | `previewVoice`             |                                             | `Status`. Says a sample sentence in the chosen voice                     |
 | `speakers`                 |                                             | `Speaker[]`, the output devices. Fails without PipeWire                  |
@@ -43,7 +43,7 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 
 Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `failed`.
 
-`ask` is for Sail's own MCP server: Claude Code calls it before a tool that is not allowed outright. It is refused at once when no request is running or another question waits. A question also ends with no when the request is cancelled or ends.
+`ask` is for Sail's own MCP server: Claude Code calls it before a tool that is not allowed outright. `tool`, optional, is the tool's full name, such as `mcp__lull__t3_start_thread`. Sail's own tools that change something are allowed at once, without a question, while the conversation has used no other tool, so it read no web page or email. It is refused at once when no request is running or another question waits. A question also ends with no when the request is cancelled or ends.
 
 Sail starts reading an answer aloud while it still streams in, and the phase is `talking` from then on. `cancel` then stops the voice and the answer still arrives. A second `cancel` stops the request.
 

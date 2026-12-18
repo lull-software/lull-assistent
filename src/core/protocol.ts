@@ -109,7 +109,10 @@ export interface Methods {
 	/** Reads the config file again. */
 	reload: { params: void; result: ConfigInfo };
 	/** Asks the user before a tool changes something. Answers once the user did, or after a minute. */
-	ask: { params: { title: string; detail: string }; result: { allow: boolean; reason: string } };
+	ask: {
+		params: { title: string; detail: string; tool?: string };
+		result: { allow: boolean; reason: string };
+	};
 	answer: { params: { allow: boolean }; result: Status };
 	/** Says a sample sentence in the configured voice. `cancel` stops it. */
 	previewVoice: { params: void; result: Status };

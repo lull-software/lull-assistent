@@ -106,7 +106,10 @@ export function claudeArgs(
 	return args;
 }
 
-export function claudeParser(resume: string | null): StreamParser {
+export function claudeParser(
+	resume: string | null,
+	onTool: (name: string) => void = () => {}
+): StreamParser {
 	let sessionId: string | null = null;
 	let current = '';
 	let result: string | null = null;
@@ -119,6 +122,10 @@ export function claudeParser(resume: string | null): StreamParser {
 				const event = obj(o.event);
 				// Each new message replaces the live text: a reply after a web search is the answer.
 				if (event?.type === 'message_start') current = '';
+				const block = obj(event?.content_block);
+				if (event?.type === 'content_block_start' && block?.type === 'tool_use') {
+					onTool(str(block.name) ?? '');
+				}
 				const delta = obj(event?.delta);
 				if (event?.type === 'content_block_delta' && delta?.type === 'text_delta') {
 					current += str(delta.text) ?? '';
@@ -216,7 +223,8 @@ export function claudeProvider(options: ClaudeOptions, mcp: ClaudeMcp | null = n
 			clearTimeout(mine.idle);
 			for (const k of kept) if (k !== mine && k.key === mine.key) k.claude.close();
 			kept = [...kept.filter((k) => k !== mine && k.claude.alive), mine];
-			const run = mine.claude.ask(request.prompt, claudeParser(request.resume), onText);
+			const parser = claudeParser(request.resume, request.onTool);
+			const run = mine.claude.ask(request.prompt, parser, onText);
 			void run.exited.then(() => {
 				mine.idle = setTimeout(() => mine.claude.close(), IDLE_MS).unref();
 				prepare();

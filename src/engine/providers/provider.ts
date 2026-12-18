@@ -15,6 +15,8 @@ export interface ProviderRequest {
 	resume: string | null;
 	/** An empty folder the CLI runs in. */
 	cwd: string;
+	/** Told the name of each tool the provider starts to use. */
+	onTool?: (name: string) => void;
 }
 
 export interface ProviderReply {

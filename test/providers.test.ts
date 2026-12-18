@@ -62,6 +62,44 @@ describe('claude', () => {
 		}
 	];
 
+	it('tells which tools Claude uses, as it starts each one', () => {
+		// From claude 2.1.352 turning on a stand-in lamp, ids replaced.
+		const used: string[] = [];
+		const parser = feed(
+			claudeParser(null, (name) => used.push(name)),
+			[
+				{ type: 'stream_event', event: { type: 'message_start' } },
+				{
+					type: 'stream_event',
+					event: {
+						type: 'content_block_start',
+						index: 0,
+						content_block: { type: 'tool_use', id: 'toolu_0', name: 'mcp__home__lamp', input: {} }
+					}
+				},
+				{ type: 'stream_event', event: { type: 'message_start' } },
+				{
+					type: 'stream_event',
+					event: {
+						type: 'content_block_start',
+						index: 0,
+						content_block: { type: 'text', text: '' }
+					}
+				},
+				{
+					type: 'stream_event',
+					event: {
+						type: 'content_block_delta',
+						index: 0,
+						delta: { type: 'text_delta', text: '✓ Turned the desk lamp on.' }
+					}
+				}
+			]
+		);
+		expect(used).toEqual(['mcp__home__lamp']);
+		expect(parser.text()).toBe('✓ Turned the desk lamp on.');
+	});
+
 	it('streams the text and returns the final answer with the session', () => {
 		const parser = feed(claudeParser(null), stream.slice(0, 5));
 		expect(parser.text()).toBe('100 °C at sea level.');

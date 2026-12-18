@@ -98,7 +98,7 @@ export interface Daemon {
 	status(): Status;
 	dispatch(event: 'mute' | 'unmute' | 'toggle' | 'cancel'): Status;
 	say(text: string, route: RouteId): string | null;
-	ask(title: string, detail: string): Promise<{ allow: boolean; reason: string }>;
+	ask(title: string, detail: string, tool?: string): Promise<{ allow: boolean; reason: string }>;
 	answer(allow: boolean): Status;
 	previewVoice(): Status;
 	speakers(): Promise<Speaker[]>;
@@ -544,7 +544,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				prompt: text,
 				instructions: instructionsFor(turn.route, spokenNames(config.wakeWords)),
 				resume,
-				cwd: paths.workspace
+				cwd: paths.workspace,
+				onTool: (name) => apply({ type: 'toolUsed', turnId: turn.id, name })
 			},
 			(reply, sessionId) => apply({ type: 'replyDelta', turnId: turn.id, text: reply, sessionId })
 		);
@@ -842,11 +843,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			const { phase } = state;
 			return phase.kind === 'thinking' && phase.turn.typed ? phase.turn.id : null;
 		},
-		ask(title, detail) {
+		ask(title, detail, tool) {
 			const id = crypto.randomUUID();
 			return new Promise((resolve) => {
 				questions.set(id, resolve);
-				apply({ type: 'ask', id, title, detail });
+				apply({ type: 'ask', id, title, detail, tool });
 			});
 		},
 		answer(allow) {

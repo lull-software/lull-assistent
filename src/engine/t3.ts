@@ -292,7 +292,7 @@ export function t3Tools(
 			name: 't3_start_thread',
 			description:
 				'Starts a T3 Code thread: a coding agent that works on the message in the project ' +
-				'folder. The user is asked first.',
+				'folder. The user may be asked first.',
 			inputSchema: {
 				type: 'object',
 				properties: {
@@ -317,7 +317,7 @@ export function t3Tools(
 			name: 't3_send_message',
 			description:
 				'Sends a message to a T3 Code thread. A busy thread gets it as its next turn. The user ' +
-				'is asked first.',
+				'may be asked first.',
 			inputSchema: {
 				type: 'object',
 				properties: { thread: threadArg, message: { type: 'string' } },

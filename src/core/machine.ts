@@ -11,6 +11,7 @@ import {
 	type WakeWords
 } from './phrases.ts';
 import { languageOf, quietReply, readable, spokenAnswer, type Lang } from './spoken.ts';
+import { readsOutside, runsUnasked } from './tools.ts';
 import type {
 	GateVerdict,
 	ProviderId,
@@ -63,6 +64,8 @@ export interface Conversation {
 	sessionId: string | null;
 	lastAt: number;
 	turns: number;
+	/** A tool brought in outside text, so tools that change something ask again. */
+	readOutside: boolean;
 }
 
 export interface Draft {
@@ -97,6 +100,7 @@ export type Phase =
 			reading: Reading | null;
 			/** The provider's session as soon as it tells, so a turn cut short can be resumed. */
 			sessionId: string | null;
+			readOutside: boolean;
 	  }
 	| { kind: 'followup'; conversationId: string; route: RouteId; until: number }
 	/** After an answer, the follow-up opens once Sail is done. `conversation` is null for a sample. */
@@ -135,7 +139,8 @@ export type Event =
 	| { type: 'replyDelta'; turnId: string; text: string; sessionId?: string | null }
 	| { type: 'replyDone'; turnId: string; text: string; sessionId: string | null }
 	| { type: 'replyFailed'; turnId: string; error: TurnError }
-	| { type: 'ask'; id: string; title: string; detail: string }
+	| { type: 'ask'; id: string; title: string; detail: string; tool?: string }
+	| { type: 'toolUsed'; turnId: string; name: string }
 	| { type: 'answer'; allow: boolean }
 	| { type: 'cancel' }
 	/** Sail finished saying something, or could not say it. */
@@ -220,6 +225,12 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 			return replyFailed(state, event.turnId, event.error, ctx);
 		case 'ask':
 			return ask(state, event, ctx);
+		case 'toolUsed': {
+			const { phase } = state;
+			if (phase.kind !== 'thinking' || phase.turn.id !== event.turnId) return same(state);
+			if (!readsOutside(event.name)) return same(state);
+			return same({ ...state, phase: { ...phase, readOutside: true } });
+		}
 		case 'answer':
 			return answer(state, event.allow, event.allow ? '' : 'The user said no.');
 		case 'cancel':
@@ -451,7 +462,8 @@ function dispatch(state: State, draft: Draft, ctx: Ctx): Step {
 				turn,
 				question: null,
 				reading: readingFor(state, turn),
-				sessionId: null
+				sessionId: null,
+				readOutside: continued(state, turn)?.readOutside ?? false
 			},
 			lastTurn: turn
 		},
@@ -462,9 +474,13 @@ function dispatch(state: State, draft: Draft, ctx: Ctx): Step {
 	};
 }
 
-function resumeFor(state: State, turn: Turn): string | null {
+function continued(state: State, turn: Turn): Conversation | null {
 	const conversation = state.conversations[turn.route];
-	return conversation && conversation.id === turn.conversationId ? conversation.sessionId : null;
+	return conversation?.id === turn.conversationId ? conversation : null;
+}
+
+function resumeFor(state: State, turn: Turn): string | null {
+	return continued(state, turn)?.sessionId ?? null;
 }
 
 function typed(state: State, text: string, route: RouteId, ctx: Ctx): Step {
@@ -502,7 +518,14 @@ function typed(state: State, text: string, route: RouteId, ctx: Ctx): Step {
 	return {
 		state: {
 			...state,
-			phase: { kind: 'thinking', turn, question: null, reading: null, sessionId: null },
+			phase: {
+				kind: 'thinking',
+				turn,
+				question: null,
+				reading: null,
+				sessionId: null,
+				readOutside: continued(state, turn)?.readOutside ?? false
+			},
 			lastTurn: turn
 		},
 		effects
@@ -551,6 +574,9 @@ function ask(state: State, event: Extract<Event, { type: 'ask' }>, ctx: Ctx): St
 		effects: [{ type: 'answered', id: event.id, allow: false, reason }]
 	});
 	if (phase.kind !== 'thinking') return refuse('Sail is not working on a request.');
+	if (event.tool && runsUnasked(event.tool) && !phase.readOutside) {
+		return { state, effects: [{ type: 'answered', id: event.id, allow: true, reason: '' }] };
+	}
 	if (phase.question) {
 		return refuse('Another question is waiting for the user. Ask again once it is answered.');
 	}
@@ -675,7 +701,10 @@ function remember(state: State, turn: Turn, sessionId: string | null, ctx: Ctx) 
 		provider: turn.provider,
 		sessionId: sessionId ?? continuing?.sessionId ?? null,
 		lastAt: ctx.now,
-		turns: (continuing?.turns ?? 0) + 1
+		turns: (continuing?.turns ?? 0) + 1,
+		readOutside:
+			(state.phase.kind === 'thinking' && state.phase.readOutside) ||
+			(continuing?.readOutside ?? false)
 	};
 	return { ...state.conversations, [turn.route]: conversation };
 }
