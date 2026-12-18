@@ -1,8 +1,8 @@
 {
-	"name": "lull-assistent-app",
+	"name": "lull-sail-app",
 	"version": "0.1.0",
 	"private": true,
-	"description": "The desktop app for Lull assistent: what it heard, what it answered, and its settings.",
+	"description": "The desktop app for Lull Sail: what it heard, what it answered, and its settings.",
 	"license": "MIT",
 	"type": "module",
 	"main": "out/main.mjs",

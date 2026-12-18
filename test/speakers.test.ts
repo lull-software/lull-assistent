@@ -59,7 +59,7 @@ const DUMP = [
 	node(76, {
 		'media.class': 'Stream/Input/Audio',
 		'node.name': 'pw-record',
-		'node.description': 'Lull assistent'
+		'node.description': 'Lull Sail'
 	}),
 	node(121, { 'media.class': 'Stream/Output/Audio', 'node.name': 'spotify' }),
 	node(33, {

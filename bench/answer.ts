@@ -1,7 +1,7 @@
 // Times answers from Claude the way the daemon asks for them: when the CLI is up, its first
 // words, its first whole sentence, its last words, its result and its exit. It asks real
 // questions on the user's own subscription, two per run. Usage:
-//   node bench/answer.ts [--runs 5] [--config ~/.config/lull-assistent/config.json] [--json f]
+//   node bench/answer.ts [--runs 5] [--config ~/.config/lull-sail/config.json] [--json f]
 //     [--record dir]
 // Each run asks one of five short questions twice, with the MCP tools from the config and
 // without, in alternating order. The tools' socket points nowhere, so no tool reaches a daemon.

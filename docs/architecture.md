@@ -1,6 +1,6 @@
 # Architecture
 
-Lull assistent is one daemon and any number of clients.
+Lull Sail is one daemon and any number of clients.
 
 ```
 microphone (pw-record, 16 kHz mono)

@@ -4,7 +4,7 @@ import path from 'node:path';
 const home = os.homedir();
 const xdg = (name: string, fallback: string) => process.env[name] || path.join(home, fallback);
 
-export const APP = 'lull-assistent';
+export const APP = 'lull-sail';
 
 export const paths = {
 	config: path.join(xdg('XDG_CONFIG_HOME', '.config'), APP, 'config.json'),
@@ -16,7 +16,7 @@ export const paths = {
 	history: path.join(xdg('XDG_STATE_HOME', '.local/state'), APP, 'history.jsonl'),
 	sounds: path.join(xdg('XDG_CACHE_HOME', '.cache'), APP, 'sounds'),
 	socket:
-		process.env.LULL_ASSISTENT_SOCKET ||
+		process.env.LULL_SAIL_SOCKET ||
 		(process.env.XDG_RUNTIME_DIR
 			? path.join(process.env.XDG_RUNTIME_DIR, APP, 'daemon.sock')
 			: path.join(os.tmpdir(), `${APP}-${os.userInfo().uid}`, 'daemon.sock'))

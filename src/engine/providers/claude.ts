@@ -48,7 +48,7 @@ export function mcpConfig(tools: Config['tools'], socket: string) {
 		[LULL_SERVER]: {
 			command: process.execPath,
 			args: [cli, 'mcp'],
-			env: { LULL_ASSISTENT_SOCKET: socket, ...(tools.t3 ? { LULL_T3: '1' } : {}) }
+			env: { LULL_SAIL_SOCKET: socket, ...(tools.t3 ? { LULL_T3: '1' } : {}) }
 		}
 	};
 	for (const [name, s] of enabledServers(tools.servers)) {

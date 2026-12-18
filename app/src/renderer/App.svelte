@@ -52,7 +52,7 @@
 		}
 		if (connection.state === 'offline') {
 			return {
-				title: 'Lull assistent is not running',
+				title: 'Lull Sail is not running',
 				sub:
 					connection.reason ||
 					(connection.canStart
@@ -104,7 +104,7 @@
 	<header>
 		<div class="brand">
 			<Logo />
-			<span class="wordmark">Lull assistent</span>
+			<span class="wordmark">Lull Sail</span>
 		</div>
 		{#if online}
 			<nav aria-label="Pages">
@@ -191,7 +191,7 @@
 							<button class="ghost" type="button" onclick={lull.cancel}>Cancel</button>
 						{/if}
 					{:else if connection.state === 'offline' && connection.canStart}
-						<button class="primary" type="button" onclick={lull.start}>Start Lull assistent</button>
+						<button class="primary" type="button" onclick={lull.start}>Start Lull Sail</button>
 					{/if}
 				</div>
 

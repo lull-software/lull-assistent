@@ -6,18 +6,18 @@ import qs.Commons as Commons
 import qs.Ui
 import "Logic.js" as Logic
 
-// Lull assistent in the bar: whether it listens, a click to mute, and the last answer on a right
+// Lull Sail in the bar: whether it listens, a click to mute, and the last answer on a right
 // click. It follows the daemon over its socket (docs/protocol.md). It never hears audio itself,
 // and it sends only fixed requests: subscribe, toggle, cancel, and yes or no to a question.
 
 BarWidget {
   id: root
-  moduleName: "software.lull.assistent"
+  moduleName: "software.lull.sail"
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  readonly property string socketPath: Quickshell.env("LULL_ASSISTENT_SOCKET")
-    || (Quickshell.env("XDG_RUNTIME_DIR") + "/lull-assistent/daemon.sock")
+  readonly property string socketPath: Quickshell.env("LULL_SAIL_SOCKET")
+    || (Quickshell.env("XDG_RUNTIME_DIR") + "/lull-sail/daemon.sock")
 
   // What the daemon last said, checked by Logic.readStatus. Null while it is not connected.
   property var lull: null

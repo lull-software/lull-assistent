@@ -2,9 +2,9 @@
 
 The daemon listens on a Unix socket:
 
-- `$LULL_ASSISTENT_SOCKET`, if set,
-- else `$XDG_RUNTIME_DIR/lull-assistent/daemon.sock`,
-- else `/tmp/lull-assistent-<uid>/daemon.sock`.
+- `$LULL_SAIL_SOCKET`, if set,
+- else `$XDG_RUNTIME_DIR/lull-sail/daemon.sock`,
+- else `/tmp/lull-sail-<uid>/daemon.sock`.
 
 The folder is mode 700 and the socket 600, so only the user who runs the daemon can connect. There is no authentication beyond that. One daemon runs per user: a second one finds the socket answering and exits.
 

@@ -3,7 +3,7 @@ import { connect } from '../client.ts';
 import { describeTool } from '../core/tools.ts';
 import { obj, str } from './providers/provider.ts';
 
-// Lull's own MCP server, started by Claude Code for each request (`lull-assistent mcp`). It
+// Lull's own MCP server, started by Claude Code for each request (`lull-sail mcp`). It
 // speaks JSON-RPC over stdin and stdout, one message per line, which is all MCP's stdio
 // transport needs.
 

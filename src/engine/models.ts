@@ -20,7 +20,7 @@ interface ModelFile {
 
 export interface ModelEntry {
 	id: string;
-	/** What the model is for, shown by `lull-assistent setup`. */
+	/** What the model is for, shown by `lull-sail setup`. */
 	label: string;
 	/** A single file, or a .tar.bz2 whose listed files are kept. */
 	url: string;

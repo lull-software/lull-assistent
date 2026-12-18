@@ -27,4 +27,4 @@ omarchy/preview.sh /tmp/preview nl
 
 `omarchy agent look plugin` draws only the bar strip, so `preview.sh` draws the icon, its tooltip and the card for each state, with made-up statuses and no window on screen. Look at every image after a change.
 
-To try it against a daemon, point `LULL_ASSISTENT_SOCKET` at a daemon replaying a file (`--audio-file ... --realtime --fake-provider`) with scratch `XDG_*` folders. Never install the plugin into a developer's running shell without asking, and never drive it with synthetic input.
+To try it against a daemon, point `LULL_SAIL_SOCKET` at a daemon replaying a file (`--audio-file ... --realtime --fake-provider`) with scratch `XDG_*` folders. Never install the plugin into a developer's running shell without asking, and never drive it with synthetic input.

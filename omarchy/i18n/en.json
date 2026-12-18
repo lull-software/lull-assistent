@@ -1,6 +1,6 @@
 {
-  "title": "Lull assistent",
-  "state.off": "Lull assistent is not running",
+  "title": "Lull Sail",
+  "state.off": "Lull Sail is not running",
   "state.muted": "Muted",
   "state.listening": "Listening",
   "state.problem": "Listening, but something needs fixing",
@@ -19,7 +19,7 @@
   "hint.followup": "Go on without \"Hey %1\", or say \"thanks\".",
   "hint.asking": "Click to see what it wants to do.",
   "hint.talking": "Click or say \"stop\" to stop it.",
-  "off.help": "Start it with lull-assistent daemon, or run lull-assistent service install once to start it with your session.",
+  "off.help": "Start it with lull-sail daemon, or run lull-sail service install once to start it with your session.",
   "turn.asked": "You asked",
   "turn.typed": "You typed",
   "turn.idea": "Your idea",

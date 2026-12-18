@@ -134,7 +134,7 @@ What this does not show: the answers are short and were written for the bench, a
 `bench/session.py` builds a 75-second recording: seven background sentences from two other voices at half volume, an idea in two parts ("Hey, I got an idea" and then the idea), a question with a follow-up, and a note to self, over quiet noise at about -60 dBFS.
 
 ```sh
-lull-assistent daemon --audio-file session.wav --fake-provider --exit-when-done --no-socket
+lull-sail daemon --audio-file session.wav --fake-provider --exit-when-done --no-socket
 ```
 
 - **With a fake provider, 3 runs:** identical every time. 11 utterances, 4 requests (the idea, the question, its follow-up, the note), 3 local model calls, and none of the 7 background sentences sent on. 1.04 to 1.07 s of CPU for the 75 seconds of audio, model loading included, in 1.76 to 1.81 s.

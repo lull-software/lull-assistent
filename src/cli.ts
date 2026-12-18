@@ -17,24 +17,24 @@ import { listSpeakers } from './engine/speakers.ts';
 import { speechModelId } from './engine/speech.ts';
 import { findPlayer } from './engine/voice.ts';
 
-const HELP = `lull-assistent: a voice assistant that listens locally and asks Claude, Codex or Gemini only when you mean it.
+const HELP = `lull-sail: a voice assistant that listens locally and asks Claude, Codex or Gemini only when you mean it.
 
 Usage:
-  lull-assistent daemon            Start listening (keeps running)
-  lull-assistent status [--json]   What it is doing now
-  lull-assistent watch             Follow what it does, live
-  lull-assistent mute | unmute | toggle | cancel
-  lull-assistent allow | deny      Answer the question Lull asks before a tool changes something
-  lull-assistent say [--idea] <text>
-                                   Ask something by typing; --idea saves it as a note
-  lull-assistent history [-n 20] [--json]
-  lull-assistent speakers [<number>... | default]
-                                   The output devices; pick the ones Lull talks on, all at once
-  lull-assistent setup             Download the speech models and the local model
-  lull-assistent doctor            Check that everything it needs is in place
-  lull-assistent service install   Start it with your session (systemd user service)
-  lull-assistent service uninstall
-  lull-assistent mcp               Lull's own MCP server, which Claude starts (not for you)
+  lull-sail daemon            Start listening (keeps running)
+  lull-sail status [--json]   What it is doing now
+  lull-sail watch             Follow what it does, live
+  lull-sail mute | unmute | toggle | cancel
+  lull-sail allow | deny      Answer the question Lull asks before a tool changes something
+  lull-sail say [--idea] <text>
+                              Ask something by typing; --idea saves it as a note
+  lull-sail history [-n 20] [--json]
+  lull-sail speakers [<number>... | default]
+                              The output devices; pick the ones Lull talks on, all at once
+  lull-sail setup             Download the speech models and the local model
+  lull-sail doctor            Check that everything it needs is in place
+  lull-sail service install   Start it with your session (systemd user service)
+  lull-sail service uninstall
+  lull-sail mcp               Lull's own MCP server, which Claude starts (not for you)
 
 daemon options:
   --audio-file <f.wav>  Listen to a 16 kHz mono WAV file instead of the microphone
@@ -74,7 +74,7 @@ async function withClient<T>(fn: (c: Client) => Promise<T>): Promise<T> {
 }
 
 function describe(s: Status): string {
-	if (s.question) return `Asks: ${s.question.title}. Answer with: lull-assistent allow | deny`;
+	if (s.question) return `Asks: ${s.question.title}. Answer with: lull-sail allow | deny`;
 	if (s.muted) return 'Muted';
 	switch (s.phase) {
 		case 'listening':
@@ -139,14 +139,14 @@ async function daemonCommand() {
 		}
 	}
 	const s = daemon.status();
-	log(`Lull assistent ${s.version} is ${s.muted ? 'muted' : 'listening'}.`);
+	log(`Lull Sail ${s.version} is ${s.muted ? 'muted' : 'listening'}.`);
 	log(
 		`  speech: ${s.engines.listen}${s.engines.request ? `, requests: ${s.engines.request}` : ''}`
 	);
 	log(`  gate: ${s.engines.gate ?? 'wake word and idea phrases only'}, provider: ${s.provider}`);
 	log(`  voice: ${s.engines.voice ?? 'answers are not read aloud'}`);
 	for (const p of s.problems) log(`  problem: ${p.message}`);
-	if (process.env.LULL_ASSISTENT_TRACE) {
+	if (process.env.LULL_SAIL_TRACE) {
 		daemon.subscribe((e) => {
 			if (e.event === 'turn') log(`turn ${JSON.stringify(e.data)}`);
 			else
@@ -244,7 +244,7 @@ async function sayCommand() {
 		options: { idea: { type: 'boolean', default: false } }
 	});
 	const text = positionals.join(' ').trim();
-	if (!text) fail('Usage: lull-assistent say [--idea] <text>');
+	if (!text) fail('Usage: lull-sail say [--idea] <text>');
 	const route: RouteId = values.idea ? 'idea' : 'ask';
 	const client = await connect().catch((e: Error) => fail(e.message));
 	let turnId: string | null = null;
@@ -326,7 +326,7 @@ async function speakersCommand() {
 				? 'Lull talks on the ones marked *, all at once, or on the default output when none of them is connected.'
 				: "Lull talks on the system's default output."
 		);
-		out('Pick with: lull-assistent speakers 1 3, or: lull-assistent speakers default');
+		out('Pick with: lull-sail speakers 1 3, or: lull-sail speakers default');
 	});
 }
 
@@ -368,7 +368,7 @@ async function setupCommand() {
 			out(`fix   Pull the local model: ollama pull ${config.gate.model}`);
 		}
 	}
-	out('\nDone. Check the rest with: lull-assistent doctor');
+	out('\nDone. Check the rest with: lull-sail doctor');
 }
 
 function run(command: string, args: string[]): { ok: boolean; text: string } {
@@ -387,7 +387,7 @@ async function doctorCommand() {
 	for (const p of problems) fix(`Config: ${p}`);
 	for (const id of wantedModels(config)) {
 		if (isInstalled(id)) ok(MODELS[id].label);
-		else fix(`${MODELS[id].label} is not installed. Run: lull-assistent setup`);
+		else fix(`${MODELS[id].label} is not installed. Run: lull-sail setup`);
 	}
 	const recorder = ['pw-record', 'parec', 'arecord'].find((c) => onPath(c));
 	if (recorder) ok(`Microphone recorder: ${recorder}`);
@@ -472,7 +472,7 @@ async function doctorCommand() {
 		ok(`Daemon running, ${describe(s).toLowerCase()}`);
 		for (const p of s.problems) fix(p.message);
 	} catch {
-		out('      Daemon not running. Start it with: lull-assistent daemon');
+		out('      Daemon not running. Start it with: lull-sail daemon');
 	}
 	out(bad ? `\n${bad} thing${bad === 1 ? '' : 's'} to fix.` : '\nAll good.');
 	process.exitCode = bad ? 1 : 0;
@@ -487,7 +487,7 @@ function unitWord(value: string): string {
 export function serviceUnit(node: string, script: string, pathEnv: string): string {
 	return [
 		'[Unit]',
-		'Description=Lull assistent, a local voice assistant',
+		'Description=Lull Sail, a local voice assistant',
 		'After=pipewire.service pipewire-pulse.service',
 		'Wants=pipewire.service',
 		'',
@@ -510,7 +510,7 @@ function serviceCommand() {
 		process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'),
 		'systemd/user'
 	);
-	const unit = path.join(dir, 'lull-assistent.service');
+	const unit = path.join(dir, 'lull-sail.service');
 	const script = fileURLToPath(new URL('./cli.ts', import.meta.url));
 	const text = serviceUnit(process.execPath, script, process.env.PATH ?? '/usr/bin:/bin');
 	const systemctl = (...args: string[]) =>
@@ -519,20 +519,20 @@ function serviceCommand() {
 	if (action === 'install') {
 		fs.mkdirSync(dir, { recursive: true });
 		fs.writeFileSync(unit, text);
-		if (!systemctl('daemon-reload') || !systemctl('enable', '--now', 'lull-assistent.service')) {
+		if (!systemctl('daemon-reload') || !systemctl('enable', '--now', 'lull-sail.service')) {
 			fail(`Wrote ${unit}, but systemctl failed.`);
 		}
-		out(`Lull assistent now starts with your session (${unit}).`);
+		out(`Lull Sail now starts with your session (${unit}).`);
 		out('Run this again after you move the repository or upgrade Node.');
 		return;
 	}
 	if (action === 'uninstall') {
-		systemctl('disable', '--now', 'lull-assistent.service');
+		systemctl('disable', '--now', 'lull-sail.service');
 		fs.rmSync(unit, { force: true });
 		systemctl('daemon-reload');
 		return out('Removed the service.');
 	}
-	fail('Usage: lull-assistent service install | uninstall | print');
+	fail('Usage: lull-sail service install | uninstall | print');
 }
 
 async function simple(method: 'mute' | 'unmute' | 'toggle' | 'cancel') {
