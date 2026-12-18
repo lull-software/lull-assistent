@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
 	createSpeakerList,
+	echoOutput,
 	findOutputs,
 	listSpeakers,
 	parseSinks,
@@ -199,23 +200,54 @@ describe('whether the microphone hears Sail', () => {
 
 	it('knows headphones from their device, and the default output as well as picked ones', async () => {
 		pipewire(WORN);
-		expect(await findOutputs([PHONES])).toEqual({ targets: [PHONES], headphones: true });
+		expect(await findOutputs([PHONES])).toEqual({ targets: [PHONES], heard: [] });
 		expect(await findOutputs([PHONES, SCARLETT])).toEqual({
 			targets: [PHONES, SCARLETT],
-			headphones: false
+			heard: [SCARLETT]
 		});
-		expect(await findOutputs([])).toEqual({ targets: [null], headphones: false });
+		expect(await findOutputs([])).toEqual({ targets: [null], heard: [ANALOG] });
 		const phonesDefault = WORN.map((o) =>
 			o.type === 'PipeWire:Interface:Metadata'
 				? { ...o, metadata: [{ key: 'default.audio.sink', value: { name: PHONES } }] }
 				: o
 		);
 		pipewire(phonesDefault);
-		expect(await findOutputs([])).toEqual({ targets: [null], headphones: true });
+		expect(await findOutputs([])).toEqual({ targets: [null], heard: [] });
+	});
+
+	it('does not hear the output whose echo Sail removes', async () => {
+		const cancelling = [
+			...WORN,
+			node(130, { 'media.class': 'Stream/Input/Audio', 'node.name': 'lull-sail.echo.reference' }),
+			{
+				id: 131,
+				type: 'PipeWire:Interface:Link',
+				info: { 'output-node-id': 59, 'input-node-id': 130 }
+			}
+		];
+		pipewire(cancelling);
+		expect(await findOutputs([PHONES, SCARLETT])).toMatchObject({ heard: [] });
+		expect(await findOutputs([SCARLETT, HDMI])).toMatchObject({ heard: [HDMI] });
+		expect(await findOutputs([])).toMatchObject({ heard: [ANALOG] });
+	});
+
+	it('removes the echo of the first output the microphone can hear, never of headphones', async () => {
+		pipewire(WORN);
+		expect(await echoOutput([PHONES, HDMI, SCARLETT])).toBe(HDMI);
+		expect(await echoOutput([PHONES])).toBe(null);
+		expect(await echoOutput([])).toBe(ANALOG);
+		pipewire(
+			WORN.map((o) =>
+				o.type === 'PipeWire:Interface:Metadata'
+					? { ...o, metadata: [{ key: 'default.audio.sink', value: { name: PHONES } }] }
+					: o
+			)
+		);
+		expect(await echoOutput([])).toBe(null);
 	});
 
 	it('assumes it can when PipeWire does not answer', async () => {
 		pipewire(null);
-		expect(await findOutputs([PHONES])).toEqual({ targets: [null], headphones: false });
+		expect(await findOutputs([PHONES])).toEqual({ targets: [null], heard: ['default'] });
 	});
 });

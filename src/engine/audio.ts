@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import sherpa from 'sherpa-onnx-node';
+import { ECHO_SOURCE, startCanceller, type Canceller } from './echo.ts';
 import { onPath } from './proc.ts';
 
 export const SAMPLE_RATE = 16_000;
@@ -17,6 +18,7 @@ export interface AudioSource {
 	stop(): void;
 	/** True when time should come from the samples (a fast file replay), not the wall clock. */
 	readonly audioClock: boolean;
+	cancels?(): string | null;
 }
 
 export function concat(parts: Float32Array[]): Float32Array {
@@ -102,37 +104,86 @@ function framer(onFrame: (frame: Float32Array) => void) {
 	};
 }
 
-export function microphone(source: string | null): AudioSource {
+export interface EchoRemoval {
+	/** The output to remove the echo of, or null when the microphone hears none. */
+	output: () => Promise<string | null>;
+	file: string;
+	/** Told when the canceller cannot start, and the microphone is recorded as it is. */
+	failed: (reason: string) => void;
+}
+
+export function microphone(source: string | null, echo: EchoRemoval | null = null): AudioSource {
 	let child: ChildProcess | null = null;
+	let canceller: Canceller | null = null;
+	let cancelled: string | null = null;
 	let stopping = false;
+	let run = 0;
 	return {
 		audioClock: false,
+		cancels: () => cancelled,
 		start(onFrame, onEnd) {
-			const cmd = recorderCommand(source);
-			if (!cmd) {
-				onEnd(
-					new Error(
-						'No recorder found. Install PipeWire (pw-record), PulseAudio (parec) or ALSA (arecord).'
-					)
-				);
-				return;
-			}
 			stopping = false;
-			const push = framer((frame) => void onFrame(frame));
-			let stderr = '';
-			child = spawn(cmd[0], cmd[1], { stdio: ['ignore', 'pipe', 'pipe'] });
-			child.stdout!.on('data', (chunk: Buffer) => push(chunk));
-			child.stderr!.on('data', (d: Buffer) => (stderr = (stderr + d.toString()).slice(-2000)));
-			child.on('error', (e) => onEnd(e));
-			child.on('exit', (code, signal) => {
-				child = null;
-				if (stopping) return onEnd(null);
-				onEnd(new Error(`${cmd[0]} stopped (${signal ?? code}): ${stderr.trim() || 'no output'}`));
+			const mine = ++run;
+			let cancelling: Canceller | null = null;
+			let why: string | null = null;
+			const record = (target: string | null) => {
+				const cmd = recorderCommand(target);
+				if (!cmd) {
+					onEnd(
+						new Error(
+							'No recorder found. Install PipeWire (pw-record), PulseAudio (parec) or ALSA (arecord).'
+						)
+					);
+					return;
+				}
+				const push = framer((frame) => void onFrame(frame));
+				let stderr = '';
+				const recorder = spawn(cmd[0], cmd[1], { stdio: ['ignore', 'pipe', 'pipe'] });
+				child = recorder;
+				recorder.stdout!.on('data', (chunk: Buffer) => push(chunk));
+				recorder.stderr!.on('data', (d: Buffer) => (stderr = (stderr + d.toString()).slice(-2000)));
+				recorder.on('error', (e) => onEnd(e));
+				recorder.on('exit', (code, signal) => {
+					if (child === recorder) child = null;
+					cancelling?.stop();
+					if (stopping || mine !== run) return onEnd(null);
+					onEnd(
+						new Error(
+							why ?? `${cmd[0]} stopped (${signal ?? code}): ${stderr.trim() || 'no output'}`
+						)
+					);
+				});
+			};
+			if (!echo || !onPath('pw-record')) return record(source);
+			(async () => {
+				const output = await echo.output();
+				if (stopping || mine !== run) return;
+				if (!output) return record(source);
+				const started = await startCanceller(source, output, echo.file);
+				if (stopping || mine !== run) return started.stop();
+				cancelling = canceller = started;
+				cancelled = output;
+				// Without it the recorder would hear nothing, or another microphone.
+				void started.exited.then(() => {
+					if (mine !== run) return;
+					cancelled = null;
+					why = 'The echo canceller stopped.';
+					child?.kill('SIGTERM');
+				});
+				record(ECHO_SOURCE);
+			})().catch((e: Error) => {
+				if (stopping || mine !== run) return;
+				echo.failed(e.message);
+				record(source);
 			});
 		},
 		stop() {
 			stopping = true;
+			run++;
 			child?.kill('SIGTERM');
+			canceller?.stop();
+			canceller = null;
+			cancelled = null;
 		}
 	};
 }

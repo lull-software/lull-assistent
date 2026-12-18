@@ -26,7 +26,7 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 - **"Hey Sail, ..."** asks a question. Sail reads the answer aloud and shows it as a notification, in the app and in the bar.
 - **"Hey Sail, write an email to Sam that I'm running late"** writes a draft: an email, a message or a prompt for a coding agent. Sail says only the sentence before it, and the app shows the draft in a box with a Copy button. "Make it shorter" right after changes it.
 - **"Stop"** while Sail reads cuts it short, as do "hou op", a click on the bar icon and the app's Stop button. A question you type gets no spoken answer.
-- **Talking over Sail** on headphones makes it go quiet. "Mhm", "okay" or a cough lets it go on from the sentence it stopped in. Anything else is your next request, in the same conversation, and an answer still coming in is cut short. With follow-ups off, that takes the name. On speakers Sail would hear itself, so there only "stop" counts.
+- **Talking over Sail** makes it go quiet. "Mhm", "okay" or a cough lets it go on from the sentence it stopped in. Anything else is your next request, in the same conversation, and an answer still coming in is cut short. With follow-ups off, that takes the name. On speakers this needs PipeWire's echo canceller, so Sail does not hear itself. Without it, only "stop" counts there.
 - **A name of your own.** Type any name in Settings, such as "mister AI" or "Jarvis". "Heyyy mister AI" and "Mr. A.I." both count. When the speech model gets the name a little wrong, as "Mr. Aye" or "Javis", the local model decides. A word you often say for other reasons makes a poor name.
 - **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `~/Documents/Lull/Ideas`. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
 - For a few seconds after an answer you can go on without "Hey Sail": "and what about New Zealand?". "Thanks" ends it.
@@ -152,6 +152,7 @@ The app's Home lists the threads that changed in the last week. A thread waits f
 - Background speech is never logged, saved or sent anywhere. Only requests are kept, in `~/.local/state/lull-sail/history.jsonl`, readable by you only.
 - A request goes to the provider you chose, under that provider's terms. Sail adds no server of its own.
 - The voice that reads answers aloud runs on your computer. Nothing is sent anywhere to be spoken.
+- To be talked over on speakers, Sail runs PipeWire's echo canceller while it listens. It adds an input called "Lull Sail (echo removed)" to the sound settings, which records nothing to disk.
 - Claude runs with `--restricted`, web search and web fetch, and the MCP servers you turned on. A tool that is not in `allow` waits for your yes. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
 - What a tool returns, such as an email or a T3 Code thread, goes to Claude as part of the request.
 

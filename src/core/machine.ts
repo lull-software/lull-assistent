@@ -7,6 +7,7 @@ import {
 	isNo,
 	isYes,
 	endsWithSendPhrase,
+	words,
 	type WakeWords
 } from './phrases.ts';
 import { languageOf, readable, spokenAnswer, type Lang } from './spoken.ts';
@@ -50,6 +51,8 @@ export interface MachineSettings {
 
 /** Speech that started gets this long to be transcribed before a timer may end the capture. */
 const HEARD_WAIT_MS = 20_000;
+/** After this many pauses for its own voice, an answer no longer pauses: the echo is not removed. */
+const MAX_MISSES = 2;
 /** How long a question waits for the user's answer before it counts as no. */
 export const QUESTION_MS = 60_000;
 
@@ -80,6 +83,8 @@ export interface Reading {
 	hushed: boolean;
 	/** The user started talking over the voice. */
 	paused: boolean;
+	/** Pauses that were Sail's own voice or noise. */
+	misses: number;
 }
 
 export type Phase =
@@ -102,6 +107,7 @@ export type Phase =
 			/** What Sail says, to tell its own voice in the microphone from the user. */
 			said: string;
 			paused: boolean;
+			misses: number;
 	  };
 
 export interface State {
@@ -263,9 +269,9 @@ function mute(state: State): Step {
 function speechStart(state: State, ctx: Ctx): Step {
 	const { phase } = state;
 	const over = overable(state);
-	if (over && !over.paused) {
+	if (over && !over.paused && over.misses < MAX_MISSES) {
 		return {
-			state: paused(state, true),
+			state: setOver(state, { paused: true }),
 			effects: [
 				{ type: 'pause', id: over.id },
 				{ type: 'timer', timer: 'resume', at: ctx.now + HEARD_WAIT_MS }
@@ -523,7 +529,10 @@ function timeout(state: State, timer: TimerName, ctx: Ctx): Step {
 	if (timer === 'resume') {
 		const over = overable(state);
 		if (over?.paused)
-			return { state: paused(state, false), effects: [{ type: 'resume', id: over.id }] };
+			return {
+				state: setOver(state, { paused: false }),
+				effects: [{ type: 'resume', id: over.id }]
+			};
 	}
 	return same(state);
 }
@@ -617,7 +626,8 @@ function replyDone(
 						id: talk,
 						conversation: talked,
 						said: read.reading!.said.join(' '),
-						paused: read.reading!.paused
+						paused: read.reading!.paused,
+						misses: read.reading!.misses
 					}
 				},
 				effects: [...effects, ...read.effects]
@@ -632,7 +642,14 @@ function replyDone(
 			return {
 				state: {
 					...next,
-					phase: { kind: 'talking', id, conversation: talked, said: words, paused: false }
+					phase: {
+						kind: 'talking',
+						id,
+						conversation: talked,
+						said: words,
+						paused: false,
+						misses: 0
+					}
 				},
 				effects: [...effects, { type: 'speak', id, text: words, more: false, lang }]
 			};
@@ -692,7 +709,7 @@ function preview(state: State, text: string, ctx: Ctx): Step {
 	return {
 		state: {
 			...state,
-			phase: { kind: 'talking', id, conversation: null, said: text, paused: false }
+			phase: { kind: 'talking', id, conversation: null, said: text, paused: false, misses: 0 }
 		},
 		effects
 	};
@@ -765,7 +782,7 @@ type Thinking = Extract<Phase, { kind: 'thinking' }>;
 /** A spoken question has its answer read aloud as it streams in. An idea is read once saved. */
 function readingFor(state: State, turn: Turn): Reading | null {
 	return state.settings.speak && !turn.typed && !state.muted && turn.route === 'ask'
-		? { said: [], talk: null, hushed: false, paused: false }
+		? { said: [], talk: null, hushed: false, paused: false, misses: 0 }
 		: null;
 }
 
@@ -858,22 +875,29 @@ function spoken(state: State, id: string, ctx: Ctx): Step {
 	return same(state);
 }
 
-function overable(state: State): { id: string; paused: boolean; said: string } | null {
+interface Over {
+	id: string;
+	paused: boolean;
+	misses: number;
+	said: string;
+}
+
+function overable(state: State): Over | null {
 	const { phase } = state;
 	if (!state.settings.talkOver || state.muted) return null;
-	if (phase.kind === 'talking') return { id: phase.id, paused: phase.paused, said: phase.said };
+	if (phase.kind === 'talking') return phase;
 	if (phase.kind === 'thinking' && phase.reading?.talk && !phase.question) {
-		const { talk, paused, said } = phase.reading;
-		return { id: talk, paused, said: said.join(' ') };
+		const { talk, paused, misses, said } = phase.reading;
+		return { id: talk, paused, misses, said: said.join(' ') };
 	}
 	return null;
 }
 
-function paused(state: State, value: boolean): State {
+function setOver(state: State, change: Partial<Pick<Over, 'paused' | 'misses'>>): State {
 	const { phase } = state;
-	if (phase.kind === 'talking') return { ...state, phase: { ...phase, paused: value } };
+	if (phase.kind === 'talking') return { ...state, phase: { ...phase, ...change } };
 	if (phase.kind === 'thinking' && phase.reading) {
-		return { ...state, phase: { ...phase, reading: { ...phase.reading, paused: value } } };
+		return { ...state, phase: { ...phase, reading: { ...phase.reading, ...change } } };
 	}
 	return state;
 }
@@ -884,15 +908,24 @@ function talkedOver(state: State, u: Utterance, verdict: GateVerdict | null, ctx
 	const { wake, followUpMs } = state.settings;
 	const text = u.text.trim();
 	const named = verdict !== null && verdict.route !== 'none';
-	const ignore =
-		!text || isBackchannel(text, wake) || isEcho(text, over.said) || (!named && followUpMs <= 0);
+	const backchannel = isBackchannel(text, wake);
+	// One word without the name is most often noise the speech model made a word of.
+	const miss =
+		!text || isEcho(text, over.said) || (!named && !backchannel && words(text).length < 2);
+	const ignore = miss || backchannel || (!named && followUpMs <= 0);
 	const unpause: Effect[] = over.paused
 		? [
 				{ type: 'clearTimer', timer: 'resume' },
 				{ type: 'resume', id: over.id }
 			]
 		: [];
-	if (ignore) return { state: paused(state, false), effects: [...unpause, ...release([u.id])] };
+	if (ignore) {
+		const misses = over.misses + (miss && over.paused ? 1 : 0);
+		return {
+			state: setOver(state, { paused: false, misses }),
+			effects: [...unpause, ...release([u.id])]
+		};
+	}
 
 	const { phase } = state;
 	const stopped: Effect[] = [

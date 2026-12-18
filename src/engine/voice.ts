@@ -53,7 +53,7 @@ export interface Talk {
 	pause(): void;
 	/** Plays again from the start of the sentence the pause cut off. */
 	resume(): void;
-	/** Whether the microphone may hear this talk: false when it plays only on headphones. */
+	/** Whether the microphone may hear this talk: false on headphones, or with the echo removed. */
 	echo: Promise<boolean>;
 }
 
@@ -226,7 +226,7 @@ export function createVoice(
 			output.kind === 'speakers'
 				? (stand?.outputs ?? findOutputs)(output.speakers())
 				: Promise.resolve(null);
-		control.echo(where.then((w) => !w?.headphones));
+		control.echo(where.then((w) => !w || w.heard.length > 0));
 		const made: Float32Array[] = [];
 		let players: ChildProcess[] = [];
 		let exited: Promise<unknown> = Promise.resolve();

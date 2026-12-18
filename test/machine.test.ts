@@ -574,7 +574,7 @@ describe('talking over Sail', () => {
 		expect(quiet.state.phase).toMatchObject({ kind: 'talking', paused: true });
 		expect(run([[4100, { type: 'speechStart' }]], quiet.state).effects).toEqual([]);
 
-		for (const text of ['Mhm.', 'M Hm.', 'Okay, okay.', '', 'about 470 thousand people']) {
+		for (const text of ['Mhm.', 'M Hm.', 'Okay, okay.', '', 'about 470 thousand people', 'No.']) {
 			const { state, effects } = run([[5000, heard(text)]], quiet.state);
 			expect(effects).toEqual([
 				{ type: 'clearTimer', timer: 'resume' },
@@ -583,6 +583,30 @@ describe('talking over Sail', () => {
 			]);
 			expect(state.phase).toMatchObject({ kind: 'talking', paused: false });
 		}
+	});
+
+	it('stops pausing once its own voice paused it twice, and still takes a request', () => {
+		const pausedBy = (texts: string[]) =>
+			texts.reduce(
+				(state, text, i) =>
+					run(
+						[
+							[4000 + i * 2000, { type: 'speechStart' }],
+							[4500 + i * 2000, heard(text)]
+						],
+						state
+					).state,
+				run(asked, over).state
+			);
+		const hummed = run([[9000, { type: 'speechStart' }]], pausedBy(['Mhm.', 'Mhm.', 'Mhm.']));
+		expect(hummed.effects).toContainEqual({ type: 'pause', id: 'id3' });
+
+		const echoed = pausedBy(['about 470 thousand people', 'Nature.']);
+		const deaf = run([[9000, { type: 'speechStart' }]], echoed);
+		expect(deaf.effects).toEqual([]);
+		const cut = run([[9500, heard('and how far is it from Sydney')]], deaf.state, 'next');
+		expect(cut.effects).toContainEqual({ type: 'hush', id: 'id3', over: true });
+		expect(cut.state.phase.kind).toBe('capturing');
 	});
 
 	it('takes anything else said over it as the next request in the same conversation', () => {

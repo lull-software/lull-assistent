@@ -30,7 +30,15 @@ import {
 	type Turn,
 	type TurnRecord
 } from '../core/types.ts';
-import { FRAME, SAMPLE_RATE, concat, microphone, wavFile, type AudioSource } from './audio.ts';
+import {
+	FRAME,
+	SAMPLE_RATE,
+	concat,
+	microphone,
+	wavFile,
+	type AudioSource,
+	type EchoRemoval
+} from './audio.ts';
 import { audioClock, wallClock, type Clock } from './clock.ts';
 import { readConfig, writeConfig } from './config-file.ts';
 import { createFeedback } from './feedback.ts';
@@ -41,7 +49,7 @@ import { installModel, isInstalled, modelFile, type ModelId } from './models.ts'
 import { createNotes } from './notes.ts';
 import { expandHome, paths } from './paths.ts';
 import { createProviders, ProviderError, type Provider } from './providers/index.ts';
-import { createSpeakerList } from './speakers.ts';
+import { createSpeakerList, echoOutput } from './speakers.ts';
 import { createThreadList } from './t3.ts';
 import type { ProviderRun } from './providers/provider.ts';
 import {
@@ -67,6 +75,8 @@ import {
 const FRAME_MS = (FRAME / SAMPLE_RATE) * 1000;
 /** Silence put between the utterances of one request before it is transcribed again. */
 const GAP = new Float32Array(SAMPLE_RATE / 4);
+/** While Sail talks through the echo canceller: what is left of its voice must not open the gate. */
+const ECHO_MARGIN_DB = 11;
 
 export const VERSION: string = JSON.parse(
 	fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
@@ -186,8 +196,32 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 	const input = options.input;
 	const fileMode = input.kind === 'file';
+	// Only while Sail may be talked over: the canceller costs about 1% of a core.
+	let echoFailed = false;
+	const echoRemoval = (c: Config): EchoRemoval | null =>
+		c.speak.enabled && c.speak.talkOver
+			? {
+					output: () => echoOutput(c.speakers),
+					file: paths.echoConfig,
+					failed: (reason) => {
+						echoFailed = true;
+						log(`echo canceller: ${reason}. Sail can be talked over on headphones only.`);
+					}
+				}
+			: null;
+	/** A talk the microphone hears gets the canceller for its output, as after a switch to speakers. */
+	const refreshEcho = async () => {
+		if (fileMode || echoFailed || !echoRemoval(config)) return;
+		const output = await echoOutput(config.speakers).catch(() => null);
+		if (output && output !== source.cancels?.() && micRunning) {
+			micOff();
+			micOn();
+		}
+	};
 	let source: AudioSource =
-		input.kind === 'file' ? wavFile(input.file, input.realtime) : microphone(config.microphone);
+		input.kind === 'file'
+			? wavFile(input.file, input.realtime)
+			: microphone(config.microphone, echoRemoval(config));
 	const clock: Clock = source.audioClock ? audioClock() : wallClock();
 	/** The last talk played only where the microphone does not hear it. */
 	let noEcho = false;
@@ -430,6 +464,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 	async function speak(effect: Extract<Effect, { type: 'speak' }>) {
 		const { id } = effect;
+		listener.raise(source.cancels?.() ? ECHO_MARGIN_DB : 0);
 		const stop = new AbortController();
 		const mine = {
 			id,
@@ -444,6 +479,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			mine.voice = voice.talk(stop.signal);
 			mine.script = mine.voice.script;
 			void mine.voice.echo.then((echo) => {
+				if (echo) void refreshEcho();
 				if (noEcho === !echo) return;
 				noEcho = !echo;
 				apply({ type: 'settings', settings: machineSettings(config, canSpeak(), noEcho) });
@@ -456,7 +492,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			setProblem('voice', `Sail could not read the answer aloud (${(e as Error).message}).`);
 		}
 		if (!stop.signal.aborted && !fileMode) await new Promise((r) => setTimeout(r, TAIL_MS));
-		if (talk === mine) talk = null;
+		if (talk === mine) {
+			talk = null;
+			listener.raise(0);
+		}
 		// What the microphone hears after a talk was mostly the talk, unless the user talked over it.
 		if (!mine.over) {
 			listener.reset();
@@ -754,10 +793,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		if (changed((c) => c.ideasDir)) notes.reset();
 		setProblem('config', nextProblems.length ? nextProblems.join('; ') : null);
 		apply({ type: 'settings', settings: machineSettings(next, canSpeak(), noEcho) });
-		if (!fileMode && changed((c) => c.microphone)) {
+		if (!fileMode && changed((c) => [c.microphone, echoRemoval(c) && c.speakers])) {
 			const wasOn = micRunning;
 			micOff();
-			source = microphone(next.microphone);
+			echoFailed = false;
+			source = microphone(next.microphone, echoRemoval(next));
 			if (wasOn) micOn();
 		}
 	}

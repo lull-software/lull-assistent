@@ -50,7 +50,7 @@ beforeEach(() => {
 		{
 			engine,
 			player: () => [process.execPath, [path.join(dir, 'player.js'), dir]],
-			outputs: async () => ({ targets: [null], headphones: true })
+			outputs: async () => ({ targets: [null], heard: [] })
 		}
 	);
 });
