@@ -1,4 +1,3 @@
-import { noteTitle } from './messages.ts';
 import { words } from './phrases.ts';
 import type { Turn } from './types.ts';
 
@@ -177,12 +176,15 @@ export function readable(reply: string, done: boolean): string[] {
 	return kept;
 }
 
+/** An idea is not read back: the chime and the notification say it was saved. */
 export function spokenAnswer(turn: Turn): string {
-	if (turn.route === 'idea') {
-		const title = noteTitle(turn.reply);
-		if (!title) return '';
-		const lang = languageOf(title, languageOf(turn.request ?? turn.heard));
-		return lang === 'nl' ? `Idee bewaard: ${title}.` : `Idea saved: ${title}.`;
-	}
-	return readable(turn.reply, true).join(' ');
+	return turn.route === 'idea' ? '' : readable(turn.reply, true).join(' ');
+}
+
+const DONE_MARK = /^\s*[✓✔✅]\uFE0F?\s*/u;
+
+/** A reply to an order carried out, without its mark, or null for any other reply. */
+export function quietReply(reply: string): string | null {
+	const mark = DONE_MARK.exec(reply);
+	return mark ? reply.slice(mark[0].length) : null;
 }

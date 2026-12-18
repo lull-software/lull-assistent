@@ -24,11 +24,12 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 ## What you can say
 
 - **"Hey Sail, ..."** asks a question. Sail reads the answer aloud and shows it as a notification, in the app and in the bar.
+- **"Hey Sail, start a thread in Lull to fix the login"**: a clear order that Claude carried out with a tool gets a soft chime, and what it did is shown, not read aloud. A question, a problem or an unclear order is still spoken.
 - **"Hey Sail, write an email to Sam that I'm running late"** writes a draft: an email, a message or a prompt for a coding agent. Sail says only the sentence before it, and the app shows the draft in a box with a Copy button. "Make it shorter" right after changes it.
 - **"Stop"** while Sail reads cuts it short, as do "hou op", a click on the bar icon and the app's Stop button. A question you type gets no spoken answer.
 - **Talking over Sail** makes it go quiet. "Mhm", "okay" or a cough lets it go on from the sentence it stopped in. Anything else is your next request, in the same conversation, and an answer still coming in is cut short. With follow-ups off, that takes the name. On speakers this needs PipeWire's echo canceller, so Sail does not hear itself. Without it, only "stop" counts there.
 - **A name of your own.** Type any name in Settings, such as "mister AI" or "Jarvis". "Heyyy mister AI" and "Mr. A.I." both count. When the speech model gets the name a little wrong, as "Mr. Aye" or "Javis", the local model decides. A word you often say for other reasons makes a poor name.
-- **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `~/Documents/Lull/Ideas`. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
+- **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `~/Documents/Lull/Ideas`, with a soft chime. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
 - For a few seconds after an answer you can go on without "Hey Sail": "and what about New Zealand?". "Thanks" ends it.
 - **"Never mind"** cancels. **"That's it"** sends right away.
 - **Dutch** works once you pick "English and Dutch" under Settings, Language. Say "Hé Sail, hoe laat is het in Tokio?", "ik heb een idee", "ja, doe maar" or "dank je". Sail downloads Parakeet for it, 464 MB, and listens in English until that is done. Parakeet holds about 1 GB of memory and takes about nine times the processor time per sentence.

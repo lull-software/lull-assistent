@@ -6,6 +6,7 @@ import {
 	readable,
 	sentences,
 	speakable,
+	quietReply,
 	spokenAnswer
 } from '../src/core/spoken.ts';
 import type { Turn } from '../src/core/types.ts';
@@ -67,14 +68,15 @@ describe('what Sail says aloud', () => {
 		expect(lang).toMatch(/De rest staat op het scherm\.$/);
 	});
 
-	it('says only that an idea was saved, in the language of the note', () => {
-		const note = '# Een lamp die zachter wordt\n\nAls ik praat.\n\n- Welke lamp?';
-		expect(spokenAnswer(turn(note, { route: 'idea' }))).toBe(
-			'Idee bewaard: Een lamp die zachter wordt.'
-		);
-		expect(spokenAnswer(turn('# Dimming lamp\n\nA lamp.', { route: 'idea' }))).toBe(
-			'Idea saved: Dimming lamp.'
-		);
+	it('does not read an idea back', () => {
+		expect(spokenAnswer(turn('# Dimming lamp\n\nA lamp.', { route: 'idea' }))).toBe('');
+	});
+
+	it('knows a reply to an order carried out by its mark', () => {
+		expect(quietReply('✓ Started a thread.')).toBe('Started a thread.');
+		expect(quietReply(' ✔️ Done.')).toBe('Done.');
+		expect(quietReply('Started a thread. ✓')).toBe(null);
+		expect(quietReply('I could not start the thread.')).toBe(null);
 	});
 
 	it('reads a streaming answer one whole sentence at a time', () => {
