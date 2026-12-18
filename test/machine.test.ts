@@ -250,7 +250,7 @@ describe('the assistant state machine', () => {
 			[3000, heard('and two')],
 			[4200, { type: 'timeout', timer: 'capture' }]
 		]);
-		const turnId = runEffect(first.effects.slice(-2))!.turn.id;
+		const turnId = runEffect(first.effects.filter((e) => e.type === 'run').slice(-1))!.turn.id;
 		const failed = run(
 			[[5000, { type: 'replyFailed', turnId, error: { code: 'session_lost', message: 'x' } }]],
 			first.state
@@ -590,6 +590,156 @@ describe('reading an answer while it streams in', () => {
 	});
 });
 
+describe('asking at the first pause', () => {
+	const talking = initialState({ ...settings, speak: true }, false);
+	const say = (id: string, text: string, more = false, lang = 'en') =>
+		({ type: 'speak', id, text, more, lang }) as const;
+	const full = 'Canberra is the capital of Australia. About 470 thousand people live there.';
+	const delta = (at: number, text: string, turnId = 'id1'): [number, Event] => [
+		at,
+		{ type: 'replyDelta', turnId, text, sessionId: 's1' }
+	];
+	const done = (at: number, turnId = 'id1'): [number, Event] => [
+		at,
+		{ type: 'replyDone', turnId, text: full, sessionId: 's1' }
+	];
+	const order = (id: string, tool: string): Event => ({
+		type: 'ask',
+		id,
+		title: 'Do it',
+		detail: '',
+		tool
+	});
+
+	it('asks the provider at once, makes the first sentence, and says nothing until the user is done', () => {
+		const held = run(
+			[
+				[0, heard('hey sail what is the capital of australia', ask)],
+				delta(600, 'Canberra is the capital of Australia. About'),
+				done(1000)
+			],
+			talking
+		);
+		expect(runEffect(held.effects)).toMatchObject({ turn: { id: 'id1' }, utteranceIds: [uid] });
+		expect(held.effects).toContainEqual({
+			type: 'prepare',
+			text: 'Canberra is the capital of Australia.',
+			lang: 'en'
+		});
+		expect(held.effects.some((e) => e.type === 'speak' || e.type === 'finished')).toBe(false);
+		expect(held.state.phase.kind).toBe('capturing');
+
+		const said = run([[1200, { type: 'timeout', timer: 'capture' }]], held.state, 'later');
+		expect(said.state.phase).toMatchObject({ kind: 'talking', conversation: { id: 'id2' } });
+		expect(said.effects).toContainEqual({ type: 'release', utteranceIds: [uid] });
+		expect(said.effects).toContainEqual(
+			say('later1', 'Canberra is the capital of Australia.', true)
+		);
+		expect(said.effects).toContainEqual(say('later1', 'About 470 thousand people live there.'));
+		expect(said.effects).toContainEqual(
+			expect.objectContaining({ type: 'finished', turn: expect.objectContaining({ reply: full }) })
+		);
+		expect(said.state.conversations.ask?.sessionId).toBe('s1');
+	});
+
+	it('starts again with the whole request when the user goes on', () => {
+		const first = run([
+			[0, heard('hey sail what is the capital of', ask)],
+			[700, { type: 'speechStart' }],
+			delta(800, 'The capital of what?')
+		]);
+		const firstIds = runEffect(first.effects)!.utteranceIds;
+		const again = run([[1500, heard('australia')]], first.state, 'more');
+		expect(again.effects).toContainEqual({ type: 'abort', turnId: 'id1' });
+		expect(runEffect(again.effects)).toMatchObject({
+			turn: { id: 'more1', heard: 'hey sail what is the capital of australia' },
+			utteranceIds: [...firstIds, uid],
+			resume: 's1'
+		});
+		const before = run([[0, heard('hey sail what is the capital of', ask)]]);
+		const quick = run([[900, heard('australia')]], before.state, 'quick');
+		expect(runEffect(quick.effects)?.resume).toBeNull();
+		expect(again.effects).toContainEqual({ type: 'timer', timer: 'capture', at: 2700 });
+
+		const late = run(
+			[
+				delta(1600, 'The capital of what? Please'),
+				[1700, { type: 'replyFailed', turnId: 'id1', error: { code: 'aborted', message: 'x' } }]
+			],
+			again.state
+		);
+		expect(late.effects).toEqual([]);
+		const sent = run([[2700, { type: 'timeout', timer: 'capture' }]], late.state);
+		expect(sent.state.phase).toMatchObject({ kind: 'thinking', turn: { id: 'more1' } });
+		expect(sent.state.phase).toMatchObject({ turn: { reply: '' } });
+	});
+
+	it('holds a tool question until the user is done, and turns it down if they go on', () => {
+		const held = run([
+			[0, heard('hey sail email bob that I am late', ask)],
+			[500, order('q1', 'mcp__mail__send')]
+		]);
+		expect(held.effects.some((e) => e.type === 'asked' || e.type === 'answered')).toBe(false);
+		const asked = run([[1200, { type: 'timeout', timer: 'capture' }]], held.state);
+		expect(asked.effects).toContainEqual(
+			expect.objectContaining({ type: 'asked', question: expect.objectContaining({ id: 'q1' }) })
+		);
+
+		const t3 = run(
+			[[1200, { type: 'timeout', timer: 'capture' }]],
+			run([[600, order('q2', 'mcp__lull__t3_start_thread')]], held.state).state
+		);
+		expect(t3.effects).toContainEqual({ type: 'answered', id: 'q2', allow: true, reason: '' });
+
+		const more = run([[900, heard('for dinner')]], held.state, 'more');
+		expect(more.effects).toContainEqual({ type: 'abort', turnId: 'id1' });
+		expect(more.effects).toContainEqual({
+			type: 'answered',
+			id: 'q1',
+			allow: false,
+			reason: 'The user said more.'
+		});
+		const after = run([[2100, { type: 'timeout', timer: 'capture' }]], more.state);
+		expect(after.effects.some((e) => e.type === 'asked')).toBe(false);
+	});
+
+	it('stops the early run on cancel, on mute and for a typed request', () => {
+		const held = run([
+			[0, heard('hey sail what is the capital of australia', ask)],
+			[500, order('q1', 'mcp__mail__send')]
+		]);
+		const stopped = (effects: Effect[]) => {
+			expect(effects).toContainEqual({ type: 'abort', turnId: 'id1' });
+			expect(effects).toContainEqual(expect.objectContaining({ type: 'answered', id: 'q1' }));
+			expect(effects.some((e) => e.type === 'finished')).toBe(false);
+		};
+		const never = run([[800, heard('never mind')]], held.state);
+		stopped(never.effects);
+		expect(never.effects).toContainEqual({ type: 'sound', sound: 'cancel' });
+		stopped(run([[800, { type: 'mute' }]], held.state).effects);
+		const typed = run(
+			[[800, { type: 'typed', text: 'what time is it', route: 'ask' }]],
+			held.state
+		);
+		stopped(typed.effects);
+		expect(runEffect(typed.effects)?.turn.request).toBe('what time is it');
+		expect(run([done(900)], never.state).effects).toEqual([]);
+	});
+
+	it('waits for the end silence with an idea, and sends at once on "that\'s it"', () => {
+		const idea = run([
+			[0, heard('hey I got an idea', ideaOpener)],
+			[3000, heard('what if the bar showed the moon')]
+		]);
+		expect(runEffect(idea.effects)).toBeUndefined();
+
+		const early = run([[0, heard('hey sail what is the capital of', ask)]]);
+		const sent = run([[900, heard("australia, that's it")]], early.state, 'sent');
+		expect(sent.effects).toContainEqual({ type: 'abort', turnId: 'id1' });
+		expect(sent.state.phase).toMatchObject({ kind: 'thinking', turn: { id: 'sent1' } });
+	});
+});
+
 describe('talking over Sail', () => {
 	const aborted = { code: 'aborted', message: 'Cancelled.' } as const;
 	const over = initialState({ ...settings, speak: true, talkOver: true }, false);
@@ -658,11 +808,12 @@ describe('talking over Sail', () => {
 		expect(cut.effects).toContainEqual({ type: 'hush', id: 'id3', over: true });
 		expect(cut.effects).not.toContainEqual(expect.objectContaining({ type: 'resume' }));
 		expect(cut.state.phase).toMatchObject({ kind: 'capturing', draft: { hasContent: true } });
-		const sent = run([[6200, { type: 'timeout', timer: 'capture' }]], cut.state, 'sent');
-		expect(runEffect(sent.effects)).toMatchObject({
+		expect(runEffect(cut.effects)).toMatchObject({
 			resume: 's1',
 			turn: { heard: 'and how far is it from Sydney' }
 		});
+		const sent = run([[6200, { type: 'timeout', timer: 'capture' }]], cut.state, 'sent');
+		expect(sent.state.phase.kind).toBe('thinking');
 	});
 
 	it('cuts an answer that is still coming in short, and keeps its session', () => {
@@ -673,8 +824,8 @@ describe('talking over Sail', () => {
 		expect(cut.effects).toContainEqual({ type: 'abort', turnId: 'id1' });
 		expect(cut.effects).toContainEqual({ type: 'hush', id: 'id3', over: true });
 		expect(cut.state.lastTurn).toMatchObject({ status: 'cancelled', reply: `${full} And` });
+		expect(runEffect(cut.effects)?.resume).toBe('s1');
 		const sent = run([[6200, { type: 'timeout', timer: 'capture' }]], cut.state, 'sent');
-		expect(runEffect(sent.effects)?.resume).toBe('s1');
 		const late = run([[6300, { type: 'replyFailed', turnId: 'id1', error: aborted }]], sent.state);
 		expect(late.effects).toEqual([]);
 	});

@@ -8,6 +8,9 @@
 // recorded with `bench/answer.ts --record`, with its timing: from a Claude Code that was already
 // running, or with --cold from one started for the question. The player is a stand-in that notes
 // when the first sound arrives and plays nothing. The models and the local gate model are real.
+// Each question runs in a process of its own: a daemon started after another in the same process
+// is slower, because the models of the ones before stay in memory.
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,6 +32,39 @@ if (!values.session || !values.recordings) {
 const RATE = 16_000;
 const LEAD_S = 1.5;
 const questions = Number(values.questions);
+
+if (questions > 1) {
+	const results: (number | null)[] = [];
+	const log: string[] = [];
+	const out = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-first-word-'));
+	for (let q = 0; q < questions; q++) {
+		const json = path.join(out, `${q}.json`);
+		const child = spawnSync(
+			process.execPath,
+			[
+				import.meta.filename,
+				...['--session', values.session, '--recordings', values.recordings],
+				...['--questions', '1', '--offset', String(Number(values.offset) + q), '--json', json],
+				...(values.cold ? ['--cold'] : [])
+			],
+			{ stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' }
+		);
+		process.stdout.write(child.stdout.replace(/^question 1:/m, `question ${q + 1}:`));
+		const one = JSON.parse(fs.readFileSync(json, 'utf8'));
+		results.push(...one.results);
+		log.push(...one.log);
+	}
+	fs.rmSync(out, { recursive: true, force: true });
+	const sorted = results.filter((r): r is number => r !== null).sort((a, b) => a - b);
+	const mid = Math.floor(sorted.length / 2);
+	const median = sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+	console.log(
+		`first sound: median ${Math.round(median)} ms, ${sorted[0]} to ${sorted.at(-1)} ms, ` +
+			`${sorted.length} of ${questions} questions`
+	);
+	if (values.json) fs.writeFileSync(values.json, JSON.stringify({ results, log }));
+	process.exit(0);
+}
 
 // The question "Hey Sail, what is the capital of Australia", cut where its speech ends.
 const parts = JSON.parse(fs.readFileSync(values.session.replace(/\.wav$/, '.json'), 'utf8')).parts;
@@ -95,8 +131,11 @@ script(
 	`const fs = require('node:fs');
 const recordings = ${JSON.stringify(recordings)};
 const counter = ${JSON.stringify(path.join(dir, 'next'))};
-require('node:readline').createInterface({ input: process.stdin }).on('line', () => {
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+	// An interrupt also comes as a line: only a question gets an answer.
+	if (JSON.parse(line).type !== 'user') return;
 	const asked = Date.now();
+	fs.appendFileSync(${JSON.stringify(path.join(dir, 'asked'))}, asked + '\\n');
 	const n = Number(fs.readFileSync(counter, 'utf8'));
 	fs.writeFileSync(counter, String(n + 1));
 	const events = JSON.parse(fs.readFileSync(recordings[n % recordings.length], 'utf8'));
@@ -133,13 +172,16 @@ fs.writeFileSync(
 
 const { startDaemon } = await import('../src/engine/daemon.ts');
 const played = path.join(dir, 'played');
-const sounds = () =>
-	fs.existsSync(played) ? fs.readFileSync(played, 'utf8').trim().split('\n').map(Number) : [];
+const times = (file: string) =>
+	fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').map(Number) : [];
+const sounds = () => times(played);
+const askedAt = () => times(path.join(dir, 'asked'));
 const results: (number | null)[] = [];
 const log: string[] = [];
 for (let q = 0; q < questions; q++) {
 	const daemon = await startDaemon({ input: { kind: 'mic' }, log: (l) => log.push(l) });
 	const before = sounds().length;
+	const askedBefore = askedAt().length;
 	// When each phase began. Status events come at most every 40 ms.
 	const phases: Record<string, number> = {};
 	const unsubscribe = daemon.subscribe((e) => {
@@ -149,7 +191,7 @@ for (let q = 0; q < questions; q++) {
 	while (Date.now() < deadline && sounds().length === before) {
 		await new Promise((r) => setTimeout(r, 100));
 	}
-	while (Date.now() < deadline && daemon.status().phase === 'thinking') {
+	while (Date.now() < deadline && daemon.history(1).length === 0) {
 		await new Promise((r) => setTimeout(r, 100));
 	}
 	const turns = daemon.history(1);
@@ -164,7 +206,7 @@ for (let q = 0; q < questions; q++) {
 	const at = (t: number | undefined) => (t ? `${Math.round(t - (micStart + speechEnd))}` : '-');
 	console.log(
 		`question ${q + 1}: first sound ${first === null ? '-' : `${first} ms`} after it ended` +
-			` (heard ${at(phases.capturing)}, asked ${at(phases.thinking)}, reading ${at(phases.talking)})` +
+			` (heard ${at(phases.capturing)}, asked ${at(askedAt()[askedBefore])}, reading ${at(phases.talking)})` +
 			`, turn ${turns.map((t) => `${t.route} ${t.status}`).join(' ') || 'none'}`
 	);
 }

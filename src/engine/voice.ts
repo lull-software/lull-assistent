@@ -38,6 +38,8 @@ export interface Voice {
 	readonly label: string;
 	/** Loads the model now, so the first answer does not wait for it. */
 	warm(): void;
+	/** Makes these sentences now, for a talk that says them soon. */
+	prepare(text: string, lang: Lang): void;
 	/**
 	 * Starts a talk. `done` resolves once the last sound has played after the script ended, or
 	 * soon after the signal aborts.
@@ -180,6 +182,8 @@ export type Engine = Pick<OfflineTts, 'sampleRate' | 'generateAsync'>;
 
 /** How far behind what was written the player is: PipeWire starting the stream and its buffer. */
 const LAG_S = 0.15;
+/** Sentences made ahead and not said yet are kept up to this many, the oldest dropped first. */
+const AHEAD_MAX = 8;
 
 /** settings is read on every use: a new voice takes effect at once, new threads on the next load. */
 export function createVoice(
@@ -195,7 +199,9 @@ export function createVoice(
 	const written: Float32Array[] = [];
 
 	const load = () => {
+		// A model loaded for an answer that is never read aloud is dropped too.
 		clearTimeout(idle);
+		idle = setTimeout(close, idleMs).unref();
 		if (threads !== settings().threads) tts = null;
 		threads = settings().threads;
 		tts ??= stand ? Promise.resolve(stand.engine) : loadVoice(threads);
@@ -207,6 +213,35 @@ export function createVoice(
 		clearTimeout(idle);
 		// The model's memory goes with its last reference.
 		tts = null;
+		ahead.clear();
+	};
+
+	/** One sentence at a time on the one model, for talks and for sentences made ahead alike. */
+	let making: Promise<unknown> = Promise.resolve();
+	const ahead = new Map<string, Promise<Float32Array>>();
+	const make = (engine: Engine, sentence: string, fallback: Lang) => {
+		const lang = languageOf(sentence, fallback);
+		const { voice, speed } = settings();
+		const sid = VOICES.indexOf(voice);
+		const text = speakable(sentence, lang);
+		const key = `${sid} ${speed} ${lang} ${text}`;
+		const made = ahead.get(key);
+		if (made) {
+			ahead.delete(key);
+			return { key, audio: made };
+		}
+		const audio = making
+			.then(() =>
+				engine.generateAsync({
+					text,
+					sid,
+					speed,
+					generationConfig: { sid, speed, numSteps: STEPS, extra: { lang } }
+				})
+			)
+			.then((a) => trim(a.samples));
+		making = audio.catch(() => {});
+		return { key, audio };
 	};
 
 	/** One take at a time on the one model. A stopped take still ends the sentence it is making. */
@@ -217,8 +252,6 @@ export function createVoice(
 			throw new Error(`The ${VOICE_MODEL} voice is not installed.`);
 		}
 		const engine = await load();
-		const { voice, speed } = settings();
-		const sid = VOICES.indexOf(voice);
 		const rate = engine.sampleRate;
 		const pause = new Float32Array(Math.round(PAUSE_S * rate));
 		// PipeWire answers while the first sentence is made, so asking it adds no wait.
@@ -314,15 +347,9 @@ export function createVoice(
 				}
 				for (const sentence of sentences(next.text)) {
 					if (signal.aborted) return;
-					const lang = languageOf(sentence, next.lang);
-					const audio = await engine.generateAsync({
-						text: speakable(sentence, lang),
-						sid,
-						speed,
-						generationConfig: { sid, speed, numSteps: STEPS, extra: { lang } }
-					});
+					const audio = await make(engine, sentence, next.lang).audio;
 					if (signal.aborted) return;
-					made.push(trim(audio.samples));
+					made.push(audio);
 					if (output.kind === 'file') {
 						written.push(...(written.length ? [pause] : []), made.at(-1)!);
 					}
@@ -344,6 +371,19 @@ export function createVoice(
 		},
 		warm() {
 			if (isInstalled(VOICE_MODEL)) load().catch(() => {});
+		},
+		prepare(text, lang) {
+			if (!stand && !isInstalled(VOICE_MODEL)) return;
+			load()
+				.then((engine) => {
+					for (const sentence of sentences(text)) {
+						const { key, audio } = make(engine, sentence, lang);
+						audio.catch(() => ahead.delete(key));
+						ahead.set(key, audio);
+						if (ahead.size > AHEAD_MAX) ahead.delete(ahead.keys().next().value!);
+					}
+				})
+				.catch(() => {});
 		},
 		talk(signal) {
 			const script = queue();

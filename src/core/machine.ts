@@ -76,6 +76,19 @@ export interface Draft {
 	/** False while only an opener ("I got an idea") was heard. */
 	hasContent: boolean;
 	startedAt: number;
+	/** A question goes to the provider at the first pause. Its answer waits for the end silence. */
+	early: Early | null;
+}
+
+export interface Early {
+	turn: Turn;
+	reply: string;
+	sessionId: string | null;
+	readOutside: boolean;
+	/** Whole sentences of the reply handed to the voice to make ahead. */
+	prepared: number;
+	/** Tool questions and the end of the answer, applied once the user is done. */
+	held: Event[];
 }
 
 export interface Reading {
@@ -170,7 +183,9 @@ export type Effect =
 	| { type: 'hush'; id: string; over?: boolean }
 	/** Go quiet now. On resume, say again the sentence that was cut off. */
 	| { type: 'pause'; id: string }
-	| { type: 'resume'; id: string };
+	| { type: 'resume'; id: string }
+	/** Make these sentences now: a `speak` with them soon after plays them without the wait. */
+	| { type: 'prepare'; text: string; lang: Lang };
 
 export interface Ctx {
 	now: number;
@@ -192,6 +207,8 @@ export function startEffects(state: State): Effect[] {
 }
 
 export function step(state: State, event: Event, ctx: Ctx): Step {
+	const held = early(state, event);
+	if (held) return held;
 	switch (event.type) {
 		case 'mute':
 			return mute(state);
@@ -260,6 +277,7 @@ function mute(state: State): Step {
 	const effects: Effect[] = [mic(false)];
 	let next: Phase = phase;
 	if (phase.kind === 'capturing') {
+		effects.push(...dropEarly(phase.draft, 'Sail was muted.'));
 		effects.push({ type: 'clearTimer', timer: 'capture' });
 		effects.push(...release(phase.draft.utterances.map((u) => u.id)));
 		next = { kind: 'listening' };
@@ -321,21 +339,13 @@ function heard(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx
 	if (phase.kind === 'capturing') {
 		const { draft } = phase;
 		if (!text) return { state, effects: [captureTimer(state, draft, ctx), ...release([u.id])] };
-		if (isCancel(text, wake)) {
-			return {
-				state: { ...state, phase: { kind: 'listening' } },
-				effects: [
-					{ type: 'clearTimer', timer: 'capture' },
-					{ type: 'sound', sound: 'cancel' },
-					...release([...draft.utterances.map((x) => x.id), u.id])
-				]
-			};
-		}
+		if (isCancel(text, wake)) return cancel(state, ctx, [u.id]);
 		const grown: Draft = { ...draft, utterances: [...draft.utterances, u], hasContent: true };
 		if (endsWithSendPhrase(text)) return dispatch(state, grown, ctx);
+		const sent = sendEarly(state, grown, ctx);
 		return {
-			state: { ...state, phase: { kind: 'capturing', draft: grown } },
-			effects: [captureTimer(state, grown, ctx)]
+			state: { ...state, phase: { kind: 'capturing', draft: sent.draft } },
+			effects: [captureTimer(state, grown, ctx), ...sent.effects]
 		};
 	}
 
@@ -426,25 +436,139 @@ function startCapture(
 		route,
 		utterances: [u],
 		hasContent: complete,
-		startedAt: ctx.now
+		startedAt: ctx.now,
+		early: null
 	};
+	const sent = sendEarly(state, draft, ctx);
 	return {
-		state: { ...state, phase: { kind: 'capturing', draft } },
-		effects: [{ type: 'sound', sound: 'wake' }, captureTimer(state, draft, ctx)]
+		state: { ...state, phase: { kind: 'capturing', draft: sent.draft } },
+		effects: [{ type: 'sound', sound: 'wake' }, captureTimer(state, draft, ctx), ...sent.effects]
 	};
 }
 
-function dispatch(state: State, draft: Draft, ctx: Ctx): Step {
-	const heardText = draft.utterances
-		.map((u) => u.text.trim())
-		.filter(Boolean)
-		.join(' ');
-	const turn: Turn = {
-		id: draft.id,
+/**
+ * Asks the provider while the user may still go on, so the answer is under way when the end
+ * silence is over. More words start it again with the whole request. Ideas wait: they are long,
+ * and nobody waits for one.
+ */
+function sendEarly(state: State, draft: Draft, ctx: Ctx): { draft: Draft; effects: Effect[] } {
+	if (draft.route !== 'ask' || !draft.hasContent) return { draft, effects: [] };
+	const effects = dropEarly(draft, 'The user said more.');
+	const turn = newTurn(state, draft, draft.early ? ctx.newId() : draft.id);
+	const prior = continued(state, turn);
+	effects.push({
+		type: 'run',
+		turn,
+		utteranceIds: draft.utterances.map((u) => u.id),
+		// The run that was stopped heard the start already, and its Claude Code is up.
+		resume: draft.early?.sessionId ?? prior?.sessionId ?? null
+	});
+	const run: Early = {
+		turn,
+		reply: '',
+		sessionId: null,
+		readOutside: prior?.readOutside ?? false,
+		prepared: 0,
+		held: []
+	};
+	return { draft: { ...draft, early: run }, effects };
+}
+
+function dropEarly(draft: Draft, reason: string): Effect[] {
+	if (!draft.early) return [];
+	const asks = draft.early.held.filter((e) => e.type === 'ask');
+	return [
+		{ type: 'abort', turnId: draft.early.turn.id },
+		...asks.map((e): Effect => ({ type: 'answered', id: e.id, allow: false, reason }))
+	];
+}
+
+export function workingOn(state: State): Turn | null {
+	const { phase } = state;
+	if (phase.kind === 'thinking') return phase.turn;
+	if (phase.kind === 'capturing') return phase.draft.early?.turn ?? null;
+	return null;
+}
+
+function early(state: State, event: Event): Step | null {
+	const { phase } = state;
+	if (phase.kind !== 'capturing' || !phase.draft.early) return null;
+	const run = phase.draft.early;
+	const keep = (change: Partial<Early>, effects: Effect[] = []): Step => ({
+		state: {
+			...state,
+			phase: { ...phase, draft: { ...phase.draft, early: { ...run, ...change } } }
+		},
+		effects
+	});
+	if (event.type === 'ask') return keep({ held: [...run.held, event] });
+	if (!('turnId' in event) || event.turnId !== run.turn.id) return null;
+	switch (event.type) {
+		case 'transcribed':
+			return keep({ turn: { ...run.turn, request: event.text, status: 'thinking' } });
+		case 'toolUsed':
+			return keep({ readOutside: run.readOutside || readsOutside(event.name) });
+		case 'replyDone':
+		case 'replyFailed':
+			return keep({ held: [...run.held, event] });
+		case 'replyDelta': {
+			const sessionId = event.sessionId ?? run.sessionId;
+			const fresh = !event.text.startsWith(run.reply);
+			const prepared = fresh ? 0 : run.prepared;
+			const ready = quietReply(event.text) === null ? readable(event.text, false) : [];
+			if (!readingFor(state, run.turn) || ready.length <= prepared) {
+				return keep({ reply: event.text, sessionId, prepared });
+			}
+			const lang = languageOf(event.text, languageOf(run.turn.request ?? run.turn.heard));
+			const text = ready.slice(prepared).join(' ');
+			return keep({ reply: event.text, sessionId, prepared: ready.length }, [
+				{ type: 'prepare', text, lang }
+			]);
+		}
+	}
+	return null;
+}
+
+function commit(state: State, draft: Draft, run: Early, ctx: Ctx): Step {
+	const { turn } = run;
+	let next: State = {
+		...state,
+		phase: {
+			kind: 'thinking',
+			turn,
+			question: null,
+			reading: readingFor(state, turn),
+			sessionId: run.sessionId,
+			readOutside: run.readOutside
+		},
+		lastTurn: turn
+	};
+	const effects: Effect[] = [
+		{ type: 'clearTimer', timer: 'capture' },
+		...release(draft.utterances.map((u) => u.id))
+	];
+	const replay = (event: Event) => {
+		const result = step(next, event, ctx);
+		next = result.state;
+		effects.push(...result.effects);
+	};
+	if (run.reply) {
+		replay({ type: 'replyDelta', turnId: turn.id, text: run.reply, sessionId: run.sessionId });
+	}
+	for (const event of run.held) replay(event);
+	return { state: next, effects };
+}
+
+function newTurn(state: State, draft: Draft, id: string): Turn {
+	return {
+		id,
 		conversationId: draft.conversationId,
 		route: draft.route,
 		provider: state.settings.provider,
-		heard: heardText,
+		heard: draft.utterances
+			.map((u) => u.text.trim())
+			.filter(Boolean)
+			.join(' '),
 		request: null,
 		reply: '',
 		status: 'transcribing',
@@ -453,7 +577,12 @@ function dispatch(state: State, draft: Draft, ctx: Ctx): Step {
 		endedAt: null,
 		typed: false
 	};
-	const resume = resumeFor(state, turn);
+}
+
+function dispatch(state: State, draft: Draft, ctx: Ctx): Step {
+	const turn = newTurn(state, draft, draft.early ? ctx.newId() : draft.id);
+	const resume = draft.early?.sessionId ?? resumeFor(state, turn);
+	const ids = draft.utterances.map((u) => u.id);
 	return {
 		state: {
 			...state,
@@ -468,8 +597,10 @@ function dispatch(state: State, draft: Draft, ctx: Ctx): Step {
 			lastTurn: turn
 		},
 		effects: [
+			...dropEarly(draft, 'The user said more.'),
 			{ type: 'clearTimer', timer: 'capture' },
-			{ type: 'run', turn, utteranceIds: draft.utterances.map((u) => u.id), resume }
+			{ type: 'run', turn, utteranceIds: ids, resume },
+			...release(ids)
 		]
 	};
 }
@@ -490,6 +621,7 @@ function typed(state: State, text: string, route: RouteId, ctx: Ctx): Step {
 	const effects: Effect[] = [];
 	let conversationId: string | null = null;
 	if (phase.kind === 'capturing') {
+		effects.push(...dropEarly(phase.draft, 'The user typed a request.'));
 		effects.push({ type: 'clearTimer', timer: 'capture' });
 		effects.push(...release(phase.draft.utterances.map((u) => u.id)));
 	} else if (phase.kind === 'followup') {
@@ -535,7 +667,9 @@ function typed(state: State, text: string, route: RouteId, ctx: Ctx): Step {
 function timeout(state: State, timer: TimerName, ctx: Ctx): Step {
 	const { phase } = state;
 	if (timer === 'capture' && phase.kind === 'capturing') {
-		if (phase.draft.hasContent) return dispatch(state, phase.draft, ctx);
+		const { draft } = phase;
+		if (draft.early) return commit(state, draft, draft.early, ctx);
+		if (draft.hasContent) return dispatch(state, draft, ctx);
 		// Only an opener was heard and nothing followed.
 		return {
 			state: { ...state, phase: { kind: 'listening' } },
@@ -773,6 +907,7 @@ function cancel(state: State, ctx: Ctx, alsoRelease: number[] = []): Step {
 		return {
 			state: { ...state, phase: { kind: 'listening' } },
 			effects: [
+				...dropEarly(phase.draft, 'The user cancelled the request.'),
 				{ type: 'clearTimer', timer: 'capture' },
 				{ type: 'sound', sound: 'cancel' },
 				...release([...phase.draft.utterances.map((u) => u.id), ...alsoRelease])
