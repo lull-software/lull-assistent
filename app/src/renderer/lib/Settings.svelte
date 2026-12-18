@@ -179,6 +179,20 @@
 					</span>
 				</span>
 			</label>
+			<label class="check">
+				<input
+					type="checkbox"
+					checked={config.tools.desktop}
+					onchange={(e) => lull.configure({ tools: { desktop: e.currentTarget.checked } })}
+				/>
+				<span>
+					Apps and sound
+					<span class="dim small block">
+						Opens apps, plays, pauses and skips music, and sets the volume when you ask. After a web
+						page or an email in the same conversation, it asks you first.
+					</span>
+				</span>
+			</label>
 			{#each servers as [name, server] (name)}
 				<label class="check">
 					<input

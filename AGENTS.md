@@ -22,7 +22,7 @@ Lull Sail is a voice assistant daemon for Linux, written in TypeScript and run b
 ```
 src/core/            pure logic: types, the state machine, phrases and the gate rules, config, prompts, protocol
 src/engine/          the daemon: audio in, listener (loudness gate + VAD), speech engines, gate model client,
-                     providers, notes, history, sounds and notifications, the socket server, Sail's MCP server and its T3 Code tools
+                     providers, notes, history, sounds and notifications, the socket server, Sail's MCP server and its T3 Code and desktop tools
 src/engine/providers claude.ts, codex.ts, antigravity.ts, fake.ts (tests and replays)
 src/cli.ts           the lull-sail command
 src/client.ts        socket client for the CLI and the apps

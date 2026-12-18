@@ -91,6 +91,8 @@ export interface Config {
 		/** MCP servers by name, in Claude Code's format plus `enabled` and `allow`. */
 		servers: Record<string, McpServer>;
 		t3: boolean;
+		/** Open apps, play and pause, and set the volume. */
+		desktop: boolean;
 	};
 }
 
@@ -125,7 +127,7 @@ export const DEFAULT_CONFIG: Config = {
 	microphone: null,
 	speakers: [],
 	startMuted: false,
-	tools: { servers: {}, t3: false }
+	tools: { servers: {}, t3: false, desktop: false }
 };
 
 /** `noEcho`: the voice plays where the microphone does not hear it. */

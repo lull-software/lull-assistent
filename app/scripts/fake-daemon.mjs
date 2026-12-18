@@ -223,7 +223,7 @@ export async function startFakeDaemon(
 	let turns = structuredClone(history);
 	let config = structuredClone({
 		...DEFAULT_CONFIG,
-		tools: { servers: SAMPLE_SERVERS, t3: true }
+		tools: { servers: SAMPLE_SERVERS, t3: true, desktop: true }
 	});
 	let speakers = structuredClone(SAMPLE_SPEAKERS);
 	const failures = new Map();
