@@ -261,13 +261,13 @@ describe('the desktop tools', () => {
 	it('reaches Claude only when turned on', () => {
 		const off = parseConfig({}).config.tools;
 		const on = parseConfig({ tools: { desktop: true } }).config.tools;
-		expect(allowedTools(off)).toEqual([]);
 		expect(mcpConfig(off, '/run/x/daemon.sock').mcpServers.lull?.env.LULL_DESKTOP).toBeUndefined();
-		expect(allowedTools(on)).toEqual(['mcp__lull__desktop_status']);
+		expect(allowedTools(off)).not.toContain('mcp__lull__desktop_status');
+		expect(allowedTools(on)).toContain('mcp__lull__desktop_status');
 		expect(mcpConfig(on, '/run/x/daemon.sock').mcpServers.lull?.env.LULL_DESKTOP).toBe('1');
 		const options = { command: 'claude', model: 'sonnet', tools: [] };
 		const request = { prompt: 'p', instructions: 'i', cwd: '/tmp', resume: null };
-		const mcp = { file: 'f', allowed: allowedTools(on), t3: false, desktop: true };
+		const mcp = { file: 'f', allowed: allowedTools(on), files: [], t3: false, desktop: true };
 		const prompt = claudeArgs(options, request, mcp);
 		expect(prompt[prompt.indexOf('--append-system-prompt') + 1]).toMatch(/open_app .*set_volume/);
 	});

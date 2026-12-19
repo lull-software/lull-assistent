@@ -84,9 +84,9 @@ Sail talks and chimes on the system's default output, or on the devices you pick
 
 When your computer starts, Sail can greet you and tell you what you want to know: the weather, the emails that need an answer, the news. You choose what, by saying or typing it:
 
-> "Hey Sail, set up my welcome. The weather in Antwerp, my emails that need an answer, and the news."
+> "Hey Sail, set up my welcome. The weather in Antwerp, my emails that need an answer, and the open tasks in my todo file."
 
-Claude turns that into a list and saves it under `welcome.items`. "Add my T3 Code threads to my welcome" changes it, and "stop welcoming me" turns it off. Sail can tell you what Claude can look up: anything on the web, and what your [tools](#tools) read. With Codex or Antigravity, write the list in the config file yourself.
+Claude turns that into a list and saves it under `welcome.items`. "Add my T3 Code threads to my welcome" changes it, and "stop welcoming me" turns it off. Sail can tell you what Claude can look up: anything on the web, the [files](#files) you let it read, and what your [tools](#tools) read. With Codex or Antigravity, write the list in the config file yourself.
 
 - Sail says it once after each start of the computer, as soon as you are logged in and online. Restarting Sail does not repeat it.
 - The answer is also in the notification, the app and the bar card, and you can go on without "Hey Sail".
@@ -125,6 +125,7 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `speakers`                | `[]`                               | PipeWire output names to talk and chime on, all at once. Empty plays on the default output                                                   |
 | `welcome`                 | on, nothing in it                  | What Sail tells you when the computer starts, up to 12 `items`. `"enabled": false` turns it off. See [The welcome](#the-welcome)             |
 | `tools.servers`           | `{}`                               | MCP servers Claude may use. See [Tools](#tools)                                                                                              |
+| `tools.files`             | `[]`                               | Markdown and text files Claude may read. See [Files](#files)                                                                                 |
 | `tools.t3`                | `false`                            | Lets Claude see and start T3 Code threads. See [T3 Code](#t3-code)                                                                           |
 | `tools.desktop`           | `false`                            | Lets Claude open apps, play and pause, and set the volume. See [Apps and sound](#apps-and-sound)                                             |
 
@@ -153,6 +154,15 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 - A "yes" counts only when it is all you say. "Yes, I think so too" from across the room does not approve anything.
 - `"enabled": false` keeps a server in the list without giving it to Claude. The app's settings turn servers on and off.
 - Only Claude can use tools so far. Sail's own small MCP server, `lull-sail mcp`, asks these questions and changes your welcome. One runs next to each Claude Code and takes about 55 MB.
+
+### Files
+
+Claude can read Markdown and text files you said yes to, such as a task list. Say "Hey Sail, what is on my todo list?" and Sail looks in your home folder for a file with those words in its name, shows you the path and asks. After your yes, it reads that file whenever you ask and for your welcome, without asking again.
+
+- `allow_file` finds the file and always asks. It skips hidden folders, `node_modules` and network drives. A file on a network drive needs its path.
+- `read_file` reads only the files in `tools.files`, up to 40,000 characters, and never writes.
+- What a file says counts as text from outside, like an email: after that, the next order in the conversation asks first.
+- Take a path out of `tools.files` and Claude can no longer read it.
 
 ### T3 Code
 
@@ -184,7 +194,7 @@ Say "Hey Sail, open Spotify", "pause the music" or "set the volume to 30", and S
 - The voice that reads answers aloud runs on your computer. Nothing is sent anywhere to be spoken.
 - To be talked over on speakers, Sail runs PipeWire's echo canceller while it listens. It adds an input called "Lull Sail (echo removed)" to the sound settings, which records nothing to disk.
 - Claude runs with `--restricted`, web search and web fetch, and the MCP servers you turned on. A tool that is not in `allow` waits for your yes. Sail's own T3 Code, app and sound tools do not, until the conversation has read something from outside. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
-- What a tool returns, such as an email or a T3 Code thread, goes to Claude as part of the request.
+- What a tool returns, such as an email, a file or a T3 Code thread, goes to Claude as part of the request.
 
 ## What it talks to
 

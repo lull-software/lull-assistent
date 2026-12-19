@@ -235,7 +235,10 @@ describe('tool servers in the config', () => {
 		expect(config.tools.servers.off?.enabled).toBe(false);
 		expect(Object.keys(config.tools.servers)).toEqual(['mail', 'off']);
 		expect(problems).toHaveLength(3);
-		expect(allowedTools(config.tools)).toEqual(['mcp__mail__search_emails']);
+		expect(allowedTools(config.tools)).toEqual([
+			'mcp__lull__read_file',
+			'mcp__mail__search_emails'
+		]);
 	});
 
 	it('gives Claude the servers that are on, Sail first, and the approve tool as its prompt', () => {
@@ -257,6 +260,7 @@ describe('tool servers in the config', () => {
 		const args = claudeArgs(options, request, {
 			file: '/run/x/claude-mcp.json',
 			allowed: ['mcp__mail__search_emails'],
+			files: [],
 			t3: false,
 			desktop: false
 		});

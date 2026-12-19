@@ -96,6 +96,8 @@ export interface Config {
 	tools: {
 		/** MCP servers by name, in Claude Code's format plus `enabled` and `allow`. */
 		servers: Record<string, McpServer>;
+		/** Markdown and text files Claude may read. A path in the home folder starts with ~/. */
+		files: string[];
 		t3: boolean;
 		desktop: boolean;
 	};
@@ -133,7 +135,7 @@ export const DEFAULT_CONFIG: Config = {
 	speakers: [],
 	startMuted: false,
 	welcome: { enabled: true, items: [] },
-	tools: { servers: {}, t3: false, desktop: false }
+	tools: { servers: {}, files: [], t3: false, desktop: false }
 };
 
 /** `noEcho`: the voice plays where the microphone does not hear it. */
@@ -171,6 +173,10 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 	merged.listen = listen ?? DEFAULT_CONFIG.listen;
 	merged.request = parseSpeech(merged.request, 'request', problems);
 	merged.tools.servers = parseServers(merged.tools.servers, problems);
+	if (!merged.tools.files.every((f) => typeof f === 'string' && /^(~\/|\/)/.test(f))) {
+		problems.push('tools.files: every entry must be a path that starts with / or ~/');
+		merged.tools.files = [];
+	}
 	if (!VOICES.includes(merged.speak.voice)) {
 		problems.push(`speak.voice: "${merged.speak.voice}" is not one of ${VOICES.join(', ')}`);
 		merged.speak.voice = DEFAULT_CONFIG.speak.voice;
