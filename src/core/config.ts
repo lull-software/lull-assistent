@@ -87,6 +87,12 @@ export interface Config {
 	/** PipeWire sink names Sail talks and chimes on, all at once. Empty plays on the default output. */
 	speakers: string[];
 	startMuted: boolean;
+	/** What Sail says once after the computer starts. Nothing while `items` is empty. */
+	welcome: {
+		enabled: boolean;
+		/** One thing each, in the user's words, such as "The weather in Antwerp". */
+		items: string[];
+	};
 	tools: {
 		/** MCP servers by name, in Claude Code's format plus `enabled` and `allow`. */
 		servers: Record<string, McpServer>;
@@ -126,6 +132,7 @@ export const DEFAULT_CONFIG: Config = {
 	microphone: null,
 	speakers: [],
 	startMuted: false,
+	welcome: { enabled: true, items: [] },
 	tools: { servers: {}, t3: false, desktop: false }
 };
 
@@ -179,6 +186,12 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 		merged.speakers = [];
 	}
 	merged.speakers = [...new Set(merged.speakers)];
+	const { items } = merged.welcome;
+	const isItem = (i: unknown) => typeof i === 'string' && !!i.trim() && i.length <= 300;
+	if (items.length > 12 || !items.every(isItem)) {
+		problems.push('welcome.items: at most 12 lines of text, each at most 300 characters');
+		merged.welcome.items = [];
+	}
 	return { config: merged, problems };
 }
 

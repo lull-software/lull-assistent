@@ -99,8 +99,13 @@ export interface Methods {
 	unmute: { params: void; result: Status };
 	toggle: { params: void; result: Status };
 	cancel: { params: void; result: Status };
-	/** A typed request, as if spoken. */
-	say: { params: { text: string; route?: RouteId }; result: { turnId: string } };
+	/**
+	 * A typed request. With `aloud`, it starts a conversation as if it was spoken: Sail reads the
+	 * answer aloud and listens for a follow-up.
+	 */
+	say: { params: { text: string; route?: RouteId; aloud?: boolean }; result: { turnId: string } };
+	/** Says the welcome now, as Sail does once after the computer starts. */
+	welcome: { params: void; result: { turnId: string } };
 	history: { params: { limit?: number } | void; result: TurnRecord[] };
 	clearHistory: { params: void; result: null };
 	config: { params: void; result: ConfigInfo };

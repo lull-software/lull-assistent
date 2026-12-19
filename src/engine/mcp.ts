@@ -1,5 +1,5 @@
 import { createInterface } from 'node:readline';
-import { connect } from '../client.ts';
+import { callDaemon } from '../client.ts';
 import { describeTool } from '../core/tools.ts';
 import { obj, str } from './providers/provider.ts';
 
@@ -19,14 +19,7 @@ type Question = { title: string; detail: string; tool?: string };
 type Ask = (question: Question) => Promise<{ allow: boolean; reason: string }>;
 type Describe = (name: string, input: Record<string, unknown>) => Promise<Question>;
 
-export const askDaemon: Ask = async (question) => {
-	const client = await connect();
-	try {
-		return await client.call('ask', question);
-	} finally {
-		client.close();
-	}
-};
+export const askDaemon: Ask = (question) => callDaemon('ask', question);
 
 /** Claude Code's permission prompt: its answer must be JSON that allows or denies the call. */
 export function approveTool(

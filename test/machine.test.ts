@@ -334,6 +334,49 @@ describe('reading answers aloud', () => {
 		expect(runEffect(typed.effects)?.resume).toBe('s1');
 	});
 
+	const welcome: Event = {
+		type: 'typed',
+		text: 'It is 08:12. Welcome me.',
+		route: 'ask',
+		aloud: true
+	};
+
+	it('starts a new conversation for a typed request it answers aloud', () => {
+		const before = run(
+			[
+				[0, { type: 'typed', text: 'set up my welcome', route: 'ask' }],
+				[900, { type: 'replyDone', turnId: 'id1', text: 'Done.', sessionId: 's0' }]
+			],
+			talking
+		);
+		const { effects } = run([[2000, welcome]], before.state, 'new');
+		expect(runEffect(effects)?.resume).toBeNull();
+	});
+
+	it('reads the answer to a typed request aloud when asked to, then listens for a follow-up', () => {
+		const { state, effects } = run([[0, welcome]], talking);
+		const { turn } = runEffect(effects)!;
+		expect(turn).toMatchObject({ typed: false, request: 'It is 08:12. Welcome me.' });
+		const read = run(
+			[
+				[
+					9000,
+					{ type: 'replyDone', turnId: turn.id, text: 'Good morning. It is dry.', sessionId: 's1' }
+				],
+				[15_000, { type: 'spoken', id: 'said1' }]
+			],
+			state,
+			'said'
+		);
+		expect(read.effects).toContainEqual(
+			expect.objectContaining({ type: 'speak', text: 'Good morning. It is dry.' })
+		);
+		expect(read.state.phase).toMatchObject({
+			kind: 'followup',
+			conversationId: turn.conversationId
+		});
+	});
+
 	it('stays quiet for a typed request or while muted, and chimes instead', () => {
 		const typed = run(
 			[

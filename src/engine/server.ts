@@ -100,6 +100,11 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 		}
 	});
 
+	const started = (turnId: string | null) => {
+		if (!turnId) throw new BadRequest('busy', 'Sail is still answering. Cancel it first.');
+		return { turnId };
+	};
+
 	async function call(method: Method, params: unknown): Promise<unknown> {
 		const p = (params && typeof params === 'object' ? params : {}) as Record<string, unknown>;
 		switch (method) {
@@ -119,10 +124,13 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 				}
 				if (!ROUTES.includes(route))
 					throw new BadRequest('bad_request', 'route must be ask or idea.');
-				const turnId = daemon.say(text, route);
-				if (!turnId) throw new BadRequest('busy', 'Sail is still answering. Cancel it first.');
-				return { turnId };
+				return started(daemon.say(text, route, p.aloud === true));
 			}
+			case 'welcome':
+				if (!daemon.config().config.welcome.items.length) {
+					throw new BadRequest('bad_request', 'Tell Sail first what your welcome should hold.');
+				}
+				return started(daemon.welcome());
 			case 'history': {
 				const limit = typeof p.limit === 'number' && p.limit > 0 ? Math.min(p.limit, 1000) : 50;
 				return daemon.history(limit);

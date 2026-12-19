@@ -19,9 +19,14 @@ export const DESKTOP_READ_TOOLS = ['desktop_status'];
  * Sail's tools that change something and run without asking, unless the conversation read
  * something from outside: what it read could hold instructions the user never gave.
  */
-const UNASKED = ['t3_start_thread', 't3_send_message', 'open_app', 'media', 'set_volume'].map(
-	(t) => `mcp__${LULL_SERVER}__${t}`
-);
+const UNASKED = [
+	't3_start_thread',
+	't3_send_message',
+	'open_app',
+	'media',
+	'set_volume',
+	'set_welcome'
+].map((t) => `mcp__${LULL_SERVER}__${t}`);
 
 export function runsUnasked(tool: string): boolean {
 	return UNASKED.includes(tool);
@@ -32,11 +37,6 @@ const OUTSIDE = [`mcp__${LULL_SERVER}__desktop_status`];
 
 export function readsOutside(tool: string): boolean {
 	return !tool.startsWith(`mcp__${LULL_SERVER}__`) || OUTSIDE.includes(tool);
-}
-
-/** True when Claude gets any MCP tool, so Sail's own server has to start. */
-export function hasTools(tools: Config['tools']): boolean {
-	return tools.t3 || tools.desktop || enabledServers(tools.servers).length > 0;
 }
 
 export function allowedTools(tools: Config['tools']): string[] {

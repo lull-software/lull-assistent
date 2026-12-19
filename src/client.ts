@@ -12,14 +12,25 @@ export class DaemonError extends Error {
 	}
 }
 
+type CallParams<M extends Method> = Methods[M]['params'] extends void ? [] : [Methods[M]['params']];
+
 export interface Client {
-	call<M extends Method>(
-		method: M,
-		...params: Methods[M]['params'] extends void ? [] : [Methods[M]['params']]
-	): Promise<Methods[M]['result']>;
+	call<M extends Method>(method: M, ...params: CallParams<M>): Promise<Methods[M]['result']>;
 	onEvent(listener: (event: ServerEvent) => void): void;
 	onClose(listener: () => void): void;
 	close(): void;
+}
+
+export async function callDaemon<M extends Method>(
+	method: M,
+	...params: CallParams<M>
+): Promise<Methods[M]['result']> {
+	const client = await connect();
+	try {
+		return await client.call(method, ...params);
+	} finally {
+		client.close();
+	}
 }
 
 export function connect(socketPath = paths.socket): Promise<Client> {
