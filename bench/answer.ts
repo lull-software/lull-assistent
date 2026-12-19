@@ -58,6 +58,7 @@ fs.writeFileSync(mcpFile, JSON.stringify(mcpConfig(config.tools, path.join(dir, 
 const mcp = {
 	file: mcpFile,
 	allowed: allowedTools(config.tools),
+	files: config.tools.files,
 	t3: config.tools.t3,
 	desktop: config.tools.desktop
 };

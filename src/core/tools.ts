@@ -32,8 +32,8 @@ export function runsUnasked(tool: string): boolean {
 	return UNASKED.includes(tool);
 }
 
-/** Song and video titles come from whoever made them. */
-const OUTSIDE = [`mcp__${LULL_SERVER}__desktop_status`];
+/** Song and video titles come from whoever made them, and a file can hold text from anywhere. */
+const OUTSIDE = ['desktop_status', 'read_file'].map((t) => `mcp__${LULL_SERVER}__${t}`);
 
 export function readsOutside(tool: string): boolean {
 	return !tool.startsWith(`mcp__${LULL_SERVER}__`) || OUTSIDE.includes(tool);
@@ -41,6 +41,7 @@ export function readsOutside(tool: string): boolean {
 
 export function allowedTools(tools: Config['tools']): string[] {
 	const mine = [
+		'read_file',
 		...(tools.t3 ? T3_READ_TOOLS : []),
 		...(tools.desktop ? DESKTOP_READ_TOOLS : [])
 	].map((t) => `mcp__${LULL_SERVER}__${t}`);

@@ -575,8 +575,10 @@ async function mcpCommand() {
 		input: Record<string, unknown>
 	) => Promise<{ title: string; detail: string } | null> | { title: string; detail: string } | null;
 	const { describeWelcome, welcomeTool } = await import('./engine/welcome.ts');
-	const tools: Tool[] = [welcomeTool()];
-	const describers: Describe[] = [describeWelcome];
+	const { fileTools } = await import('./engine/files.ts');
+	const files = fileTools();
+	const tools: Tool[] = [welcomeTool(), ...files.tools];
+	const describers: Describe[] = [describeWelcome, files.describe];
 	if (process.env.LULL_T3 === '1') {
 		const { describeT3, t3Tools } = await import('./engine/t3.ts');
 		tools.push(...t3Tools());

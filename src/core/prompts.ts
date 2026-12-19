@@ -73,6 +73,15 @@ export const WELCOME_NOTE =
 	'you have. Ask for a detail only when it does not work without it, such as the town for the ' +
 	'weather. When they want something none of your tools can reach, say so and leave it out.';
 
+export function filesNote(files: string[]): string {
+	return (
+		' read_file reads the files the user lets you read' +
+		(files.length ? `: ${files.join(', ')}.` : ', none so far.') +
+		' When the user wants you to read another one, such as a task list, call allow_file, which ' +
+		'finds it and asks the user. If they say no, ask which folder it is in.'
+	);
+}
+
 export const T3_NOTE =
 	" T3 Code is the user's app for coding agents. Use t3_recent for what waits for the user and " +
 	'what they worked on lately, t3_projects to find a project, t3_threads and t3_thread to see ' +
