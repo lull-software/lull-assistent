@@ -146,7 +146,8 @@ export type Event =
 	| { type: 'settings'; settings: MachineSettings }
 	| { type: 'speechStart' }
 	| { type: 'heard'; utterance: Utterance; verdict: GateVerdict | null }
-	| { type: 'typed'; text: string; route: RouteId }
+	/** `aloud`: start a conversation with it as if it was spoken, read aloud and with a follow-up. */
+	| { type: 'typed'; text: string; route: RouteId; aloud?: boolean }
 	| { type: 'timeout'; timer: TimerName }
 	| { type: 'transcribed'; turnId: string; text: string }
 	| { type: 'replyDelta'; turnId: string; text: string; sessionId?: string | null }
@@ -225,7 +226,7 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 		case 'heard':
 			return heard(state, event.utterance, event.verdict, ctx);
 		case 'typed':
-			return typed(state, event.text, event.route, ctx);
+			return typed(state, event, ctx);
 		case 'timeout':
 			return timeout(state, event.timer, ctx);
 		case 'transcribed':
@@ -614,9 +615,10 @@ function resumeFor(state: State, turn: Turn): string | null {
 	return continued(state, turn)?.sessionId ?? null;
 }
 
-function typed(state: State, text: string, route: RouteId, ctx: Ctx): Step {
+function typed(state: State, event: Extract<Event, { type: 'typed' }>, ctx: Ctx): Step {
 	const { phase } = state;
-	const request = text.trim();
+	const { route } = event;
+	const request = event.text.trim();
 	if (!request || phase.kind === 'thinking') return same(state);
 	const effects: Effect[] = [];
 	let conversationId: string | null = null;
@@ -631,7 +633,7 @@ function typed(state: State, text: string, route: RouteId, ctx: Ctx): Step {
 		effects.push({ type: 'hush', id: phase.id });
 		if (phase.conversation?.route === route) conversationId = phase.conversation.id;
 	}
-	const conversation = conversationFor(state, route, ctx, conversationId);
+	const conversation = event.aloud ? null : conversationFor(state, route, ctx, conversationId);
 	const turn: Turn = {
 		id: ctx.newId(),
 		conversationId: conversation?.id ?? ctx.newId(),
@@ -644,7 +646,7 @@ function typed(state: State, text: string, route: RouteId, ctx: Ctx): Step {
 		error: null,
 		startedAt: ctx.now,
 		endedAt: null,
-		typed: true
+		typed: !event.aloud
 	};
 	effects.push({ type: 'run', turn, utteranceIds: [], resume: resumeFor(state, turn) });
 	return {
@@ -654,7 +656,7 @@ function typed(state: State, text: string, route: RouteId, ctx: Ctx): Step {
 				kind: 'thinking',
 				turn,
 				question: null,
-				reading: null,
+				reading: readingFor(state, turn),
 				sessionId: null,
 				readOutside: continued(state, turn)?.readOutside ?? false
 			},

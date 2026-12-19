@@ -29,11 +29,33 @@ export const INSTRUCTIONS: Record<RouteId, string> = {
 		'note. Reply with the note only.'
 };
 
-export function instructionsFor(route: RouteId, names: string[]): string {
+export function instructionsFor(route: RouteId, names: string[], welcome: string[] = []): string {
 	const other = names.filter((n) => n.toLowerCase() !== 'sail').map((n) => `"${n}"`);
-	return other.length
-		? `${INSTRUCTIONS[route]} The user also calls you ${other.join(' or ')}.`
-		: INSTRUCTIONS[route];
+	return (
+		INSTRUCTIONS[route] +
+		(other.length ? ` The user also calls you ${other.join(' or ')}.` : '') +
+		(route === 'ask' && welcome.length ? ` ${welcomeNote(welcome)}` : '')
+	);
+}
+
+export function welcomeNote(items: string[]): string {
+	return (
+		'When the computer starts, and when the user asks for it, you welcome them. The user chose ' +
+		`what the welcome holds: ${items.map((item, i) => `(${i + 1}) ${item}`).join(' ')} ` +
+		'Look all of it up before you write a word. For the weather, fetch ' +
+		'https://wttr.in/Antwerp?format=j1 with the right town instead of searching. Then give the ' +
+		'welcome in one message of at most 90 words, in the language of that list, without ' +
+		'sources: a greeting, what there is to know, and last what there is to do today. The ' +
+		'greeting follows the time in the request, such as "Good morning" for "It is 08:12", and ' +
+		'is "Hi" when the request holds no time. Say in a few words what you could not look up. ' +
+		'Only the welcome is in the language of the list: answer everything else in the language ' +
+		'the user spoke.'
+	);
+}
+
+export function welcomeRequest(now: Date): string {
+	const two = (n: number) => String(n).padStart(2, '0');
+	return `It is ${two(now.getHours())}:${two(now.getMinutes())}. Welcome me.`;
 }
 
 export const TOOLS_NOTE =
@@ -43,6 +65,13 @@ export const TOOLS_NOTE =
 	'When you did what the user clearly asked with a tool and have nothing to ask or warn about, ' +
 	'reply with ✓ and one short sentence, such as "✓ Started a thread in app.": it is shown with ' +
 	'a chime and not read aloud.';
+
+export const WELCOME_NOTE =
+	' set_welcome saves what you tell the user when the computer starts: the whole list, with one ' +
+	'short sentence for each thing. When the user wants to set it up and has not said what to ' +
+	'hear, ask that in one short question and name a few things you can look up with the tools ' +
+	'you have. Ask for a detail only when it does not work without it, such as the town for the ' +
+	'weather. When they want something none of your tools can reach, say so and leave it out.';
 
 export const T3_NOTE =
 	" T3 Code is the user's app for coding agents. Use t3_recent for what waits for the user and " +

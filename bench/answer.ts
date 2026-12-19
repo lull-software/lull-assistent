@@ -17,7 +17,7 @@ import { parseConfig } from '../src/core/config.ts';
 import { spokenNames } from '../src/core/phrases.ts';
 import { instructionsFor } from '../src/core/prompts.ts';
 import { plainSpeech, sentences } from '../src/core/spoken.ts';
-import { allowedTools, hasTools } from '../src/core/tools.ts';
+import { allowedTools } from '../src/core/tools.ts';
 import { paths } from '../src/engine/paths.ts';
 import { onPath } from '../src/engine/proc.ts';
 import { startClaude, type ClaudeProcess } from '../src/engine/providers/claude-process.ts';
@@ -55,15 +55,13 @@ const mcpFile = path.join(dir, 'claude-mcp.json');
 fs.writeFileSync(mcpFile, JSON.stringify(mcpConfig(config.tools, path.join(dir, 'none.sock'))), {
 	mode: 0o600
 });
-const mcp = hasTools(config.tools)
-	? {
-			file: mcpFile,
-			allowed: allowedTools(config.tools),
-			t3: config.tools.t3,
-			desktop: config.tools.desktop
-		}
-	: null;
-const instructions = instructionsFor('ask', spokenNames(config.wakeWords));
+const mcp = {
+	file: mcpFile,
+	allowed: allowedTools(config.tools),
+	t3: config.tools.t3,
+	desktop: config.tools.desktop
+};
+const instructions = instructionsFor('ask', spokenNames(config.wakeWords), config.welcome.items);
 const start = () =>
 	startClaude(binary, claudeArgs(options, { instructions, resume: null }, mcp), cwd, null);
 

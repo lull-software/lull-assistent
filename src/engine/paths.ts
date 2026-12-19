@@ -17,6 +17,8 @@ export const paths = {
 	/** The folder the provider CLIs run in, so their sessions can be resumed. */
 	workspace: path.join(xdg('XDG_DATA_HOME', '.local/share'), APP, 'workspace'),
 	history: path.join(xdg('XDG_STATE_HOME', '.local/state'), APP, 'history.jsonl'),
+	/** The start of the computer that Sail last saw. */
+	boot: path.join(xdg('XDG_STATE_HOME', '.local/state'), APP, 'boot'),
 	sounds: path.join(xdg('XDG_CACHE_HOME', '.cache'), APP, 'sounds'),
 	socket: process.env.LULL_SAIL_SOCKET || path.join(runtime, 'daemon.sock'),
 	echoConfig: path.join(runtime, 'echo.conf')

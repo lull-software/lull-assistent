@@ -28,6 +28,7 @@ Usage:
   lull-sail allow | deny      Answer the question Sail asks before a tool changes something
   lull-sail say [--idea] <text>
                               Ask something by typing; --idea saves it as a note
+  lull-sail welcome           Say now what Sail says when the computer starts
   lull-sail history [-n 20] [--json]
   lull-sail speakers [<number>... | default]
                               The output devices; pick the ones Sail talks on, all at once
@@ -247,6 +248,10 @@ async function sayCommand() {
 	const text = positionals.join(' ').trim();
 	if (!text) fail('Usage: lull-sail say [--idea] <text>');
 	const route: RouteId = values.idea ? 'idea' : 'ask';
+	await showAnswer((c) => c.call('say', { text, route }));
+}
+
+async function showAnswer(start: (c: Client) => Promise<{ turnId: string }>) {
 	const client = await connect().catch((e: Error) => fail(e.message));
 	let turnId: string | null = null;
 	client.onEvent((e) => {
@@ -258,7 +263,7 @@ async function sayCommand() {
 	});
 	await client.call('subscribe');
 	try {
-		({ turnId } = await client.call('say', { text, route }));
+		({ turnId } = await start(client));
 	} catch (e) {
 		fail((e as Error).message);
 	}
@@ -569,8 +574,9 @@ async function mcpCommand() {
 		name: string,
 		input: Record<string, unknown>
 	) => Promise<{ title: string; detail: string } | null> | { title: string; detail: string } | null;
-	const tools: Tool[] = [];
-	const describers: Describe[] = [];
+	const { describeWelcome, welcomeTool } = await import('./engine/welcome.ts');
+	const tools: Tool[] = [welcomeTool()];
+	const describers: Describe[] = [describeWelcome];
 	if (process.env.LULL_T3 === '1') {
 		const { describeT3, t3Tools } = await import('./engine/t3.ts');
 		tools.push(...t3Tools());
@@ -609,6 +615,9 @@ switch (command) {
 		break;
 	case 'say':
 		await sayCommand();
+		break;
+	case 'welcome':
+		await showAnswer((c) => c.call('welcome'));
 		break;
 	case 'allow':
 	case 'deny':

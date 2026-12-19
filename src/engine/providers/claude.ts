@@ -2,14 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Config } from '../../core/config.ts';
-import { DESKTOP_NOTE, T3_NOTE, TOOLS_NOTE } from '../../core/prompts.ts';
-import {
-	APPROVE_TOOL,
-	LULL_SERVER,
-	allowedTools,
-	enabledServers,
-	hasTools
-} from '../../core/tools.ts';
+import { DESKTOP_NOTE, T3_NOTE, TOOLS_NOTE, WELCOME_NOTE } from '../../core/prompts.ts';
+import { APPROVE_TOOL, LULL_SERVER, allowedTools, enabledServers } from '../../core/tools.ts';
 import { paths } from '../paths.ts';
 import { onPath, type Exit } from '../proc.ts';
 import { startClaude, type ClaudeProcess } from './claude-process.ts';
@@ -64,8 +58,7 @@ export function mcpConfig(tools: Config['tools'], socket: string) {
 	return { mcpServers };
 }
 
-export function writeMcpConfig(tools: Config['tools']): ClaudeMcp | null {
-	if (!hasTools(tools)) return null;
+export function writeMcpConfig(tools: Config['tools']): ClaudeMcp {
 	const file = path.join(path.dirname(paths.socket), 'claude-mcp.json');
 	fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
 	fs.writeFileSync(file, JSON.stringify(mcpConfig(tools, paths.socket)), { mode: 0o600 });
@@ -105,6 +98,7 @@ export function claudeArgs(
 		mcp
 			? request.instructions +
 				TOOLS_NOTE +
+				WELCOME_NOTE +
 				(mcp.t3 ? T3_NOTE : '') +
 				(mcp.desktop ? DESKTOP_NOTE : '')
 			: request.instructions

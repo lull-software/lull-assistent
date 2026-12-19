@@ -18,7 +18,7 @@ import {
 	type Event
 } from '../core/machine.ts';
 import { displayName, spokenNames } from '../core/phrases.ts';
-import { instructionsFor } from '../core/prompts.ts';
+import { instructionsFor, welcomeRequest } from '../core/prompts.ts';
 import { VOICE_SAMPLE } from '../core/spoken.ts';
 import {
 	PROTOCOL_VERSION,
@@ -74,6 +74,7 @@ import {
 	type Talk,
 	type VoiceOutput
 } from './voice.ts';
+import { firstStart, userIsThere } from './welcome.ts';
 
 // The daemon wires the parts together:
 //   microphone → loudness gate → voice detection → listening model → gate → state machine
@@ -84,6 +85,7 @@ const FRAME_MS = (FRAME / SAMPLE_RATE) * 1000;
 const GAP = new Float32Array(SAMPLE_RATE / 4);
 /** While Sail talks through the echo canceller: what is left of its voice must not open the gate. */
 const ECHO_MARGIN_DB = 11;
+const WELCOME_CHECK_MS = 2000;
 
 export const VERSION: string = JSON.parse(
 	fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
@@ -104,7 +106,9 @@ export interface DaemonOptions {
 export interface Daemon {
 	status(): Status;
 	dispatch(event: 'mute' | 'unmute' | 'toggle' | 'cancel'): Status;
-	say(text: string, route: RouteId): string | null;
+	say(text: string, route: RouteId, aloud?: boolean): string | null;
+	/** Says the welcome. Null while Sail is busy. */
+	welcome(): string | null;
 	ask(title: string, detail: string, tool?: string): Promise<{ allow: boolean; reason: string }>;
 	answer(allow: boolean): Status;
 	previewVoice(): Status;
@@ -193,9 +197,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			});
 	};
 	warmGate();
-	const askInstructions = () => instructionsFor('ask', spokenNames(config.wakeWords));
+	const instructions = (route: RouteId) =>
+		instructionsFor(route, spokenNames(config.wakeWords), config.welcome.items);
 	const readyProvider = () =>
-		providers[config.provider].ready?.(askInstructions(), paths.workspace);
+		providers[config.provider].ready?.(instructions('ask'), paths.workspace);
 	readyProvider();
 	if (request && config.request && !isInstalled(speechModelId(config.request))) {
 		setProblem('request', 'The request model is not installed. Run: lull-sail setup');
@@ -549,7 +554,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		const run = providers[turn.provider].run(
 			{
 				prompt: text,
-				instructions: instructionsFor(turn.route, spokenNames(config.wakeWords)),
+				instructions: instructions(turn.route),
 				resume,
 				cwd: paths.workspace,
 				onTool: (name) => apply({ type: 'toolUsed', turnId: turn.id, name })
@@ -835,8 +840,30 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		}
 	}
 
+	// ---- requests that were not spoken ----
+
+	function say(text: string, route: RouteId, aloud = false): string | null {
+		if (!ROUTES.includes(route)) return null;
+		const before = workingOn(state)?.id;
+		apply({ type: 'typed', text, route, aloud });
+		const id = workingOn(state)?.id;
+		return id && id !== before ? id : null;
+	}
+
+	const welcome = () => say(welcomeRequest(new Date()), 'ask', true);
+
+	let welcomeTimer: NodeJS.Timeout | undefined;
+	async function welcomeOnceThere() {
+		const { enabled, items } = config.welcome;
+		if (!enabled || !items.length) return;
+		const there = await userIsThere();
+		if (there && state.phase.kind === 'listening' && !listener.speaking) return void welcome();
+		welcomeTimer = setTimeout(welcomeOnceThere, WELCOME_CHECK_MS);
+	}
+
 	for (const effect of startEffects(state)) perform(effect);
 	fetchModels();
+	if (!fileMode && firstStart(paths.boot)) void welcomeOnceThere();
 
 	return {
 		status,
@@ -844,12 +871,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			apply({ type });
 			return status();
 		},
-		say(text, route) {
-			if (!ROUTES.includes(route)) return null;
-			apply({ type: 'typed', text, route });
-			const { phase } = state;
-			return phase.kind === 'thinking' && phase.turn.typed ? phase.turn.id : null;
-		},
+		say,
+		welcome,
 		ask(title, detail, tool) {
 			const id = crypto.randomUUID();
 			return new Promise((resolve) => {
@@ -895,6 +918,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			clearInterval(cpuTimer);
 			clearTimeout(publishTimer);
 			clearTimeout(micRetry);
+			clearTimeout(welcomeTimer);
 			micGeneration++;
 			source.stop();
 			download?.stop.abort();

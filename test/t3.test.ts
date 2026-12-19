@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/core/config.ts';
 import type { T3Thread } from '../src/core/protocol.ts';
 import { threadState, waitsForYou } from '../src/core/threads.ts';
-import { T3_READ_TOOLS, allowedTools, hasTools } from '../src/core/tools.ts';
+import { T3_READ_TOOLS, allowedTools } from '../src/core/tools.ts';
 import { approveTool } from '../src/engine/mcp.ts';
 import { claudeArgs, mcpConfig } from '../src/engine/providers/claude.ts';
 import {
@@ -222,8 +222,7 @@ describe('T3 Code tools', () => {
 		const on = parseConfig({ tools: { t3: true } }).config.tools;
 		const off = parseConfig({}).config.tools;
 		expect(off.t3).toBe(false);
-		expect(hasTools(off)).toBe(false);
-		expect(hasTools(on)).toBe(true);
+		expect(allowedTools(off)).toEqual([]);
 		expect(allowedTools(on)).toEqual([
 			'mcp__lull__t3_projects',
 			'mcp__lull__t3_recent',

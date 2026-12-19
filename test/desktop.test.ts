@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/core/config.ts';
-import { allowedTools, hasTools, readsOutside, runsUnasked } from '../src/core/tools.ts';
+import { allowedTools, readsOutside, runsUnasked } from '../src/core/tools.ts';
 import {
 	describeDesktop,
 	desktopTools,
@@ -261,8 +261,8 @@ describe('the desktop tools', () => {
 	it('reaches Claude only when turned on', () => {
 		const off = parseConfig({}).config.tools;
 		const on = parseConfig({ tools: { desktop: true } }).config.tools;
-		expect(hasTools(off)).toBe(false);
-		expect(hasTools(on)).toBe(true);
+		expect(allowedTools(off)).toEqual([]);
+		expect(mcpConfig(off, '/run/x/daemon.sock').mcpServers.lull?.env.LULL_DESKTOP).toBeUndefined();
 		expect(allowedTools(on)).toEqual(['mcp__lull__desktop_status']);
 		expect(mcpConfig(on, '/run/x/daemon.sock').mcpServers.lull?.env.LULL_DESKTOP).toBe('1');
 		const options = { command: 'claude', model: 'sonnet', tools: [] };

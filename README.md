@@ -29,6 +29,7 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 - **"Stop"** while Sail reads cuts it short, as do "hou op", a click on the bar icon and the app's Stop button. A question you type gets no spoken answer.
 - **Talking over Sail** makes it go quiet. "Mhm", "okay" or a cough lets it go on from the sentence it stopped in. Anything else is your next request, in the same conversation, and an answer still coming in is cut short. With follow-ups off, that takes the name. On speakers this needs PipeWire's echo canceller, so Sail does not hear itself. Without it, only "stop" counts there.
 - **A name of your own.** Type any name in Settings, such as "mister AI" or "Jarvis". "Heyyy mister AI" and "Mr. A.I." both count. When the speech model gets the name a little wrong, as "Mr. Aye" or "Javis", the local model decides. A word you often say for other reasons makes a poor name.
+- **"Hey Sail, set up my welcome"** chooses what Sail tells you when your computer starts. See [The welcome](#the-welcome).
 - **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `~/Documents/Lull/Ideas`, with a soft chime. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
 - For a few seconds after an answer you can go on without "Hey Sail": "and what about New Zealand?". "Thanks" ends it.
 - **"Never mind"** cancels. **"That's it"** sends right away.
@@ -70,6 +71,7 @@ lull-sail watch           # follow it live
 lull-sail mute            # closes the microphone; unmute, toggle
 lull-sail say "what is 12% of 85"
 lull-sail say --idea "a bar widget that shows the moon phase"
+lull-sail welcome         # say the welcome now
 lull-sail history
 lull-sail speakers        # the output devices; speakers 1 3 talks on two at once
 ```
@@ -77,6 +79,20 @@ lull-sail speakers        # the output devices; speakers 1 3 talks on two at onc
 Muting stops the recorder process, so the microphone is closed, not ignored.
 
 Sail talks and chimes on the system's default output, or on the devices you pick under Speakers in the app's Settings or with `lull-sail speakers`. With more than one picked, each plays the same sound at the same time. A picked device that is switched off is skipped, and when none of them is connected Sail talks on the default output.
+
+## The welcome
+
+When your computer starts, Sail can greet you and tell you what you want to know: the weather, the emails that need an answer, the news. You choose what, by saying or typing it:
+
+> "Hey Sail, set up my welcome. The weather in Antwerp, my emails that need an answer, and the news."
+
+Claude turns that into a list and saves it under `welcome.items`. "Add my T3 Code threads to my welcome" changes it, and "stop welcoming me" turns it off. Sail can tell you what Claude can look up: anything on the web, and what your [tools](#tools) read. With Codex or Antigravity, write the list in the config file yourself.
+
+- Sail says it once after each start of the computer, as soon as you are logged in and online. Restarting Sail does not repeat it.
+- The answer is also in the notification, the app and the bar card, and you can go on without "Hey Sail".
+- While Sail is muted, as with `startMuted`, it shows the welcome and says nothing.
+- `lull-sail welcome` says it now.
+- The list is part of the instructions for every question. So once the conversation has read something from outside, such as an email, Claude cannot change it without your yes.
 
 ## Settings
 
@@ -107,6 +123,7 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `sounds`, `notifications` | `true`                             | Chimes and desktop notifications                                                                                                             |
 | `microphone`              | `null`                             | A PipeWire source name, or the default microphone                                                                                            |
 | `speakers`                | `[]`                               | PipeWire output names to talk and chime on, all at once. Empty plays on the default output                                                   |
+| `welcome`                 | on, nothing in it                  | What Sail tells you when the computer starts, up to 12 `items`. `"enabled": false` turns it off. See [The welcome](#the-welcome)             |
 | `tools.servers`           | `{}`                               | MCP servers Claude may use. See [Tools](#tools)                                                                                              |
 | `tools.t3`                | `false`                            | Lets Claude see and start T3 Code threads. See [T3 Code](#t3-code)                                                                           |
 | `tools.desktop`           | `false`                            | Lets Claude open apps, play and pause, and set the volume. See [Apps and sound](#apps-and-sound)                                             |
@@ -132,10 +149,10 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 ```
 
 - `allow` names the tools that run without asking. Give it the tools that only read.
-- Every other tool asks you first, except Sail's own T3 Code, app and sound tools (below). Sail plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. With no answer, Sail says no after a minute.
+- Every other tool asks you first, except Sail's own T3 Code, app and sound tools (below) and the one that changes your welcome. Sail plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. With no answer, Sail says no after a minute.
 - A "yes" counts only when it is all you say. "Yes, I think so too" from across the room does not approve anything.
 - `"enabled": false` keeps a server in the list without giving it to Claude. The app's settings turn servers on and off.
-- Only Claude can use tools so far. Sail starts its own small MCP server, `lull-sail mcp`, for the questions.
+- Only Claude can use tools so far. Sail's own small MCP server, `lull-sail mcp`, asks these questions and changes your welcome. One runs next to each Claude Code and takes about 55 MB.
 
 ### T3 Code
 
@@ -174,6 +191,7 @@ Say "Hey Sail, open Spotify", "pause the music" or "set the volume to 30", and S
 | Destination                                             | When                                                                       |
 | ------------------------------------------------------- | -------------------------------------------------------------------------- |
 | The provider CLI you chose, and through it the provider | Only for a request                                                         |
+| wttr.in                                                 | When your welcome holds the weather. Claude looks up the town there        |
 | Ollama on `127.0.0.1:11434`                             | For sentences with a hint word                                             |
 | github.com and huggingface.co                           | `lull-sail setup`, to download models                                      |
 | github.com                                              | When a model you chose is missing, such as Parakeet for Dutch or the voice |
