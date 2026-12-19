@@ -8,6 +8,7 @@
 	import { lull, type Tab, type View } from './lib/state.svelte.ts';
 	import Threads from './lib/Threads.svelte';
 	import TurnView from './lib/TurnView.svelte';
+	import Welcome from './lib/Welcome.svelte';
 
 	const connection = $derived(lull.connection);
 	const status = $derived(lull.status);
@@ -208,6 +209,10 @@
 						</div>
 						<p class="small dim">With no answer, Sail says no after a minute.</p>
 					</section>
+				{/if}
+
+				{#if online}
+					<Welcome />
 				{/if}
 
 				{#if online && current}

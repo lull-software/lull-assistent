@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { failureReason, noteTitle } from '../../../../src/core/messages.ts';
+	import { isWelcomeRequest } from '../../../../src/core/prompts.ts';
 	import type { Turn, TurnRecord } from '../../../../src/core/types.ts';
 	import { blocks, when } from './format.ts';
 	import { lull } from './state.svelte.ts';
@@ -9,6 +10,7 @@
 	const said = $derived(turn.request ?? turn.heard);
 	const note = $derived('note' in turn ? turn.note : null);
 	const isIdea = $derived(turn.route === 'idea');
+	const isWelcome = $derived(isWelcomeRequest(said));
 	const body = $derived(blocks(turn.reply));
 
 	let copied = $state<number | null>(null);
@@ -21,10 +23,14 @@
 
 <article class:compact>
 	<p class="meta small">
-		<span>{isIdea ? 'Your idea' : turn.typed ? 'You typed' : 'You asked'}</span>
+		<span>
+			{isIdea ? 'Your idea' : isWelcome ? 'Your welcome' : turn.typed ? 'You typed' : 'You asked'}
+		</span>
 		<span class="dim">{when(turn.startedAt)}</span>
 	</p>
-	<p class="said">{said}</p>
+	{#if !isWelcome}
+		<p class="said">{said}</p>
+	{/if}
 
 	{#if turn.status === 'transcribing' || (turn.status === 'thinking' && !turn.reply)}
 		<p class="waiting dim">Waiting for the answer</p>

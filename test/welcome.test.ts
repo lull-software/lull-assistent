@@ -3,7 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/core/config.ts';
-import { INSTRUCTIONS, instructionsFor, welcomeRequest } from '../src/core/prompts.ts';
+import {
+	INSTRUCTIONS,
+	instructionsFor,
+	isWelcomeRequest,
+	welcomeRequest
+} from '../src/core/prompts.ts';
 import { readsOutside, runsUnasked } from '../src/core/tools.ts';
 import {
 	describeWelcome,
@@ -26,7 +31,10 @@ describe('the welcome', () => {
 	});
 
 	it('tells Claude the time, which it does not know', () => {
-		expect(welcomeRequest(new Date(2026, 11, 19, 8, 5))).toBe('It is 08:05. Welcome me.');
+		const request = welcomeRequest(new Date(2026, 11, 19, 8, 5));
+		expect(request).toBe('It is 08:05. Welcome me.');
+		expect(isWelcomeRequest(request)).toBe(true);
+		expect(isWelcomeRequest('Hey Sail, welcome me.')).toBe(false);
 	});
 
 	it('refuses a list that would not fit in the instructions', () => {
