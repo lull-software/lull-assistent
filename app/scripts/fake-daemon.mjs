@@ -3,6 +3,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { DEFAULT_CONFIG } from '../../src/core/config.ts';
 import { displayName } from '../../src/core/phrases.ts';
+import { welcomeRequest } from '../../src/core/prompts.ts';
 
 // A stand-in for the daemon with made-up turns, for the screenshots and the demo. It speaks the
 // daemon's JSON lines (docs/protocol.md) and never listens to anything.
@@ -47,6 +48,15 @@ export const SAMPLE_SERVERS = {
 		allow: []
 	}
 };
+
+export const SAMPLE_WELCOME = [
+	'The weather today in Antwerp',
+	'Unread emails that need an answer',
+	'The open tasks in ~/Notes/todo.md'
+];
+
+const WELCOME_REPLY =
+	'Good morning. Antwerp gets light rain and 9 degrees, so take a coat. Nora asks if the venue on Friday is fine, and she needs to know before noon. Two tasks are open: call the plumber and return the ladder.';
 
 /** Sorted by description, as the daemon sends them. */
 export const SAMPLE_SPEAKERS = [
@@ -214,7 +224,12 @@ function merge(base, patch) {
  */
 export async function startFakeDaemon(
 	socketPath,
-	{ history = [], status = sampleStatus(), threads = sampleThreads() } = {}
+	{
+		history = [],
+		status = sampleStatus(),
+		threads = sampleThreads(),
+		welcome = SAMPLE_WELCOME
+	} = {}
 ) {
 	fs.mkdirSync(path.dirname(socketPath), { recursive: true, mode: 0o700 });
 	fs.rmSync(socketPath, { force: true });
@@ -223,7 +238,8 @@ export async function startFakeDaemon(
 	let turns = structuredClone(history);
 	let config = structuredClone({
 		...DEFAULT_CONFIG,
-		tools: { servers: SAMPLE_SERVERS, t3: true, desktop: true }
+		welcome: { enabled: true, items: welcome },
+		tools: { servers: SAMPLE_SERVERS, files: ['~/Notes/todo.md'], t3: true, desktop: true }
 	});
 	let speakers = structuredClone(SAMPLE_SPEAKERS);
 	const failures = new Map();
@@ -269,7 +285,11 @@ export async function startFakeDaemon(
 				return set({ phase: 'listening', route: null, draft: null, turn });
 			}
 			case 'say':
-				return { turnId: reply(params.text, params.route ?? 'ask') };
+				if (/set up my welcome/i.test(params.text) && !params.aloud)
+					config = merge(config, { welcome: { enabled: true, items: SAMPLE_WELCOME } });
+				return { turnId: reply(params.text, params.route ?? 'ask', params.aloud) };
+			case 'welcome':
+				return { turnId: reply(welcomeRequest(new Date()), 'ask', true) };
 			case 'answer':
 				return set({ question: null });
 			case 'history':
@@ -306,14 +326,25 @@ export async function startFakeDaemon(
 	}
 
 	/** Answers a typed request word by word, the way a provider streams. */
-	function reply(text, route) {
+	function reply(text, route, aloud = false) {
 		const id = `typed-${Date.now()}`;
 		const words = (
 			route === 'idea'
 				? `# ${text.split(/\s+/).slice(0, 6).join(' ')}\n\nA made-up note from the demo daemon.\n\n- Nothing was sent anywhere`
-				: `You asked: ${text}. This made-up answer comes from the demo daemon, word by word.`
+				: /Welcome me/.test(text)
+					? WELCOME_REPLY
+					: /set up my welcome/i.test(text)
+						? aloud
+							? 'What would you like to hear? I can look up the weather, your unread emails and the tasks in a file.'
+							: 'Your welcome is set: the weather, your emails and your open tasks.'
+						: `You asked: ${text}. This made-up answer comes from the demo daemon, word by word.`
 		).split(' ');
-		let turn = sampleTurn(id, 0, { route, request: text, typed: true, status: 'thinking' });
+		let turn = sampleTurn(id, 0, {
+			route,
+			request: text,
+			typed: !aloud,
+			status: 'thinking'
+		});
 		set({ phase: 'thinking', route, draft: null, turn });
 		let i = 0;
 		const timer = setInterval(() => {

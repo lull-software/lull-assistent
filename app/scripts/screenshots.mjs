@@ -103,10 +103,57 @@ try {
 		modelCalls: 0,
 		turns: 0
 	};
-	fake = await startFakeDaemon(socket, { status: first, threads: [] });
+	fake = await startFakeDaemon(socket, { status: first, threads: [], welcome: [] });
 	await text('No thread changed this week');
 	await shot('first-run');
 	const tab = (name) => page.getByRole('button', { name, exact: true }).click();
+
+	// Setting up the welcome, by talking and by typing.
+	await tab('Talk about it');
+	await text('the tasks in a file.');
+	await text('Anything else?');
+	await shot('welcome-talking', { fullPage: true });
+	fake.set({
+		phase: 'thinking',
+		turn: sampleTurn('setup', 0, {
+			request: 'The weather in Antwerp, emails that need an answer, and my todo file',
+			status: 'thinking'
+		}),
+		question: {
+			id: 'q0',
+			title: 'Read ~/Notes/todo.md',
+			detail: 'From now on, when you ask for it and for your welcome.',
+			askedAt: Date.now()
+		}
+	});
+	await text('Say yes or no');
+	await shot('welcome-asking', { fullPage: true });
+	fake.set({ phase: 'listening', question: null, turn: null });
+	await page.reload();
+	await page
+		.getByLabel('What Sail tells you')
+		.fill('The weather in Antwerp, emails that need an answer, and my todo file');
+	await tab('Set it up');
+	await text('When your computer starts, Sail tells you');
+	await shot('welcome-set', { fullPage: true });
+	await tab('Say it now');
+	await text('return the ladder');
+	await tab('Done');
+	await shot('welcome-said', { fullPage: true });
+	await fake.close();
+	fake = await startFakeDaemon(socket, {
+		status: { ...first, muted: true },
+		threads: [],
+		welcome: []
+	});
+	await text('Unmute the microphone to talk about it');
+	await shot('welcome-muted', { fullPage: true });
+	fake.set({ muted: false, provider: 'codex' });
+	await page.getByRole('button', { name: 'Talk about it' }).waitFor({ state: 'detached' });
+	await shot('welcome-codex', { fullPage: true });
+	await tab('Not now');
+	await page.getByLabel('What Sail tells you').waitFor({ state: 'detached' });
+
 	await tab('Chat');
 	await text('Nothing yet today');
 	await shot('first-run-chat');

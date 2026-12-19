@@ -30,11 +30,15 @@ class Lull {
 	constructor() {
 		api.onConnection((c) => this.#setConnection(c));
 		api.onEvent((event) => {
-			if (event.event === 'status') this.status = event.data;
-			else
-				this.history = [...this.history.filter((t) => t.id !== event.data.id), event.data].slice(
-					-200
-				);
+			if (event.event === 'status') {
+				this.status = event.data;
+				return;
+			}
+			this.history = [...this.history.filter((t) => t.id !== event.data.id), event.data].slice(
+				-200
+			);
+			// The turn may have changed the welcome or the files Sail may read.
+			void this.#readConfig();
 		});
 		void api.connection().then((c) => this.#setConnection(c));
 	}
@@ -44,6 +48,10 @@ class Lull {
 		this.connection = c;
 		if (c.state === 'connected' && was !== 'connected') void this.refresh();
 		if (c.state !== 'connected') this.status = null;
+	}
+
+	async #readConfig() {
+		this.config = await api.call('config').catch(() => this.config);
 	}
 
 	async refresh() {
@@ -89,7 +97,9 @@ class Lull {
 	start = () => this.#try(() => api.startDaemon());
 	open = (path: string) => this.#try(() => api.openPath(path));
 	openLink = (url: string) => this.#try(() => api.openLink(url));
-	say = (text: string, route: RouteId) => this.#try(() => api.call('say', { text, route }));
+	say = (text: string, route: RouteId, aloud = false) =>
+		this.#try(() => api.call('say', { text, route, aloud }));
+	welcome = () => this.#try(() => api.call('welcome'));
 	clearHistory = () =>
 		this.#try(async () => {
 			await api.call('clearHistory');

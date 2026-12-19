@@ -86,7 +86,9 @@ When your computer starts, Sail can greet you and tell you what you want to know
 
 > "Hey Sail, set up my welcome. The weather in Antwerp, my emails that need an answer, and the open tasks in my todo file."
 
-Claude turns that into a list and saves it under `welcome.items`. "Add my T3 Code threads to my welcome" changes it, and "stop welcoming me" turns it off. Sail can tell you what Claude can look up: anything on the web, the [files](#files) you let it read, and what your [tools](#tools) read. With Codex or Antigravity, write the list in the config file yourself.
+Claude turns that into a list and saves it under `welcome.items`. "Add my T3 Code threads to my welcome" changes it, and "stop welcoming me" turns it off. Sail can tell you what Claude can look up: anything on the web, the [files](#files) you let it read, and what your [tools](#tools) read. With Codex or Antigravity, write the list yourself, in the app's Settings.
+
+The app asks for it on Home the first time you open it. Type what you want to hear, or press "Talk about it" and Sail asks you out loud. "Not now" puts the question away. Settings has the same list, to add to, take from or turn off.
 
 - Sail says it once after each start of the computer, as soon as you are logged in and online. Restarting Sail does not repeat it.
 - The answer is also in the notification, the app and the bar card, and you can go on without "Hey Sail".
@@ -162,7 +164,7 @@ Claude can read Markdown and text files you said yes to, such as a task list. Sa
 - `allow_file` finds the file and always asks. It skips hidden folders, `node_modules` and network drives. A file on a network drive needs its path.
 - `read_file` reads only the files in `tools.files`, up to 40,000 characters, and never writes.
 - What a file says counts as text from outside, like an email: after that, the next order in the conversation asks first.
-- Take a path out of `tools.files` and Claude can no longer read it.
+- Press Remove next to a file in Settings, under Tools, and Claude can no longer read it.
 
 ### T3 Code
 

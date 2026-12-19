@@ -58,6 +58,17 @@
 		void lull.configure({ tools: { servers: { ...all, [name]: { ...all[name], enabled } } } });
 	}
 
+	const welcome = $derived(config?.welcome.items ?? []);
+	let wanted = $state('');
+
+	async function addWelcome(event: SubmitEvent) {
+		event.preventDefault();
+		const item = wanted.trim();
+		if (!item) return;
+		await lull.configure({ welcome: { enabled: true, items: [...welcome, item] } });
+		if (!lull.error) wanted = '';
+	}
+
 	const LANGUAGES: { id: string; name: string; about: string; listen: SpeechConfig }[] = [
 		{
 			id: 'en',
@@ -138,6 +149,15 @@
 	const keepHistory = $derived((config?.historySize ?? 0) > 0);
 </script>
 
+{#snippet removable(text: string, remove: () => void)}
+	<div class="item">
+		<span>{text}</span>
+		<button class="ghost" type="button" aria-label={`Remove ${text}`} onclick={remove}
+			>Remove</button
+		>
+	</div>
+{/snippet}
+
 {#if config}
 	<div class="settings">
 		<h1>Settings</h1>
@@ -214,6 +234,70 @@
 				{config.provider === 'claude' ? 'Claude' : 'Only Claude'} can use these tools when it answers.
 				Add an MCP server under "tools" in <span class="path">{lull.config?.path}</span>.
 			</p>
+			<div class="list">
+				<span>Files it may read</span>
+				{#each config.tools.files as file (file)}
+					{@render removable(file, () =>
+						lull.configure({ tools: { files: config.tools.files.filter((f) => f !== file) } })
+					)}
+				{/each}
+				<p class="dim small">
+					Ask Sail about a Markdown or text file, such as your todo list. It asks before it reads a
+					new one.
+				</p>
+			</div>
+		</section>
+
+		<section aria-labelledby="welcome">
+			<h2 id="welcome">When your computer starts</h2>
+			{#if welcome.length}
+				<label class="check">
+					<input
+						type="checkbox"
+						checked={config.welcome.enabled}
+						onchange={(e) => lull.configure({ welcome: { enabled: e.currentTarget.checked } })}
+					/>
+					<span>
+						Welcome me
+						<span class="dim small block">
+							Once after each start, when you are logged in and online. Sail tells you:
+						</span>
+					</span>
+				</label>
+				<div class="list">
+					{#each welcome as item, i (i)}
+						{@render removable(item, () =>
+							lull.configure({ welcome: { items: welcome.filter((_, at) => at !== i) } })
+						)}
+					{/each}
+				</div>
+			{/if}
+			<form class="add" onsubmit={addWelcome}>
+				<input
+					class="field"
+					bind:value={wanted}
+					placeholder="The weather in Antwerp"
+					aria-label="Something Sail tells you when your computer starts"
+					maxlength="300"
+				/>
+				<button class="voice" type="submit" disabled={!wanted.trim()}>Add</button>
+			</form>
+			{#if welcome.length}
+				<div>
+					{#if status?.phase === 'talking' && status.route}
+						<button class="voice" type="button" onclick={lull.cancel}>Stop</button>
+					{:else}
+						<button
+							class="voice"
+							type="button"
+							disabled={status?.phase === 'thinking'}
+							onclick={lull.welcome}
+						>
+							{status?.phase === 'thinking' ? 'Looking it up' : 'Say it now'}
+						</button>
+					{/if}
+				</div>
+			{/if}
 		</section>
 
 		<section aria-labelledby="language">
@@ -649,6 +733,27 @@
 
 	.block {
 		display: block;
+	}
+
+	.list {
+		display: grid;
+		gap: 4px;
+	}
+
+	.item {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 4px 0 4px 16px;
+		border-radius: var(--lull-radius);
+		background: var(--lull-surface);
+		overflow-wrap: anywhere;
+	}
+
+	.add {
+		display: flex;
+		gap: 8px;
 	}
 
 	.confirm {

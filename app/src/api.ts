@@ -17,6 +17,7 @@ export const WINDOW_METHODS = [
 	'toggle',
 	'cancel',
 	'say',
+	'welcome',
 	'history',
 	'clearHistory',
 	'config',
